@@ -29,9 +29,12 @@
 
 import { TRIP_DATES, getCityForDate } from '@/core/dates';
 import { addVisit, confirmVisit, getVisitConfirmations, markVisitCheck } from '@/core/places/visited';
+import { getStoredDefaultTripShareId } from '@/core/storage/gateway';
+import { isDefaultTrip } from '@/core/trips';
 import { cityCoord } from '@/lib/city-coords';
 import { haversineKm } from '@/lib/day-anchor';
 import { countryLabelForDate } from '@/lib/leg-label';
+import { SHARED_TRIP_ID } from '@/lib/shared-trip';
 import { getActiveTraveler } from '@/lib/token-auth';
 import { getTripDayDate, getTodayInTrip, isClockOverridden } from '@/lib/trip-now';
 
@@ -142,6 +145,11 @@ const POSITION_OPTIONS: PositionOptions = {
   maximumAge: 60_000,
 };
 
+// The built-in trip is only a sample unless this device syncs the shared one. Older builds stored other ids.
+export function tripCountsVisits(): boolean {
+  return !isDefaultTrip() || getStoredDefaultTripShareId() === SHARED_TRIP_ID;
+}
+
 /**
  * The boot entry point. Counts every arrived day, then — at most once per trip-clock day, and only
  * while the trip is actually running — asks for one position and confirms a city with it.
@@ -158,6 +166,8 @@ export function runVisitAutocount(): void {
     // Behind the front door. A visitor sitting at the sign-in wall sees no app content, so they
     // must not accrue visits and — much more importantly — must not be shown a location prompt.
     if (getActiveTraveler() === null) return;
+
+    if (!tripCountsVisits()) return;
 
     // The trip-day clock the hero reads (#822): the trip day inside the window, the device's own day
     // outside it, so a city is never credited while the hero still counts down to it (the evening

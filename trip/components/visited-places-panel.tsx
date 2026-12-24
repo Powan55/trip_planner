@@ -15,7 +15,7 @@ import {
   type VisitedPlaces,
 } from '@/core/places/visited';
 import { ISO_COUNTRIES } from '@/lib/iso-countries';
-import { allTripPlaces } from '@/lib/visit-autocount';
+import { allTripPlaces, tripCountsVisits } from '@/lib/visit-autocount';
 
 /**
  * VisitedPlacesPanel — the `/profile` route's body: the countries and cities you had already been
@@ -111,7 +111,8 @@ export default function VisitedPlacesPanel() {
   }, []);
 
   const claimedByTrip = (kind: 'city' | 'country', name: string) =>
-    kind === 'city' ? isTripClaimedCity(name) : tripClaimedCountries.has(foldPlaceName(name));
+    tripCountsVisits() &&
+    (kind === 'city' ? isTripClaimedCity(name) : tripClaimedCountries.has(foldPlaceName(name)));
 
   const submitCountry = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
