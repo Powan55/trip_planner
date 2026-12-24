@@ -62,8 +62,10 @@ describe('default pack shape', () => {
 });
 
 describe('registry resolution (total, never-throw)', () => {
-  it('getTripConfig(unknown) falls back to the default pack', () => {
-    expect(getTripConfig('does-not-exist')).toBe(DEFAULT);
+  it('getTripConfig(unknown) is an empty placeholder trip under that id', () => {
+    const cfg = getTripConfig('does-not-exist');
+    expect(cfg).toMatchObject({ id: 'does-not-exist', contentRef: 'empty' });
+    expect(cfg.legs.map((l) => l.id)).toEqual(['main']);
   });
   it('getActiveTrip() returns the default pack (hardcoded)', () => {
     expect(getActiveTrip()).toBe(DEFAULT);

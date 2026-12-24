@@ -12,6 +12,8 @@ import {
   OWN_ACCOUNT_TOKEN_COPY,
   setTripConfig,
   getKnownTrip,
+  readTripSyncQueue,
+  queueTripMeta,
   unsyncedEditCountFor,
   localPhotoCountFor,
   TRIP_DAYS_MAX,
@@ -285,9 +287,11 @@ export default function TripsHub() {
     const name = renameValue.trim();
     if (name) {
       renameKnownTrip(id, name);
-      // Stays on the page, so fire-and-forget is correct here (and is the recovery path that
-      // makes a rename fix a trip whose create-time meta push was lost) —.
-      void pushMetaFor(id, name, getKnownTrip(id)?.config);
+      // Name only, so the config others stored stays as it is, unless ours never reached the
+      // server: then this push is what gives joiners the dates.
+      const owed = readTripSyncQueue().meta.includes(id);
+      // Stays on the page, so fire-and-forget is correct here.
+      void pushMetaFor(id, name, owed ? getKnownTrip(id)?.config : undefined);
       void pushSyncList();
     }
     setTrips(listKnownTrips());
@@ -351,6 +355,8 @@ export default function TripsHub() {
       return;
     }
     setTripConfig(id, config);
+    // Queued up front: offline the trip doc write below never settles, so the meta push never starts.
+    if (isRemoteConfigured()) queueTripMeta(id);
     // The trip is registered locally above; the remote meta doc is what a JOINER reads to
     // learn the trip's dates/destinations. Navigating without awaiting the push aborted it in
     // flight, so the joiner's /plan rendered no day cells at all. Await both pushes under one

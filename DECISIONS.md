@@ -5243,6 +5243,8 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Why.** A failed push only logged a warning, so a rename made offline never reached the other travellers.
 
+**Amended 2026-12-25 (#1212).** Creating a trip queues its meta before the trip doc write, so a create made offline still publishes its dates. A rename sends only the name, and the config too while that trip is still queued. Config and stop fields this version does not declare are kept as plain JSON in sorted key order, up to 32,000 characters per config and 1,000 per stop. An unlisted trip id resolves to an empty placeholder trip, never the built-in one.
+
 **Trade-off.** Not a real outbox domain: no per-chunk sequence, and an earlier list push can clear a later one's queue entry when the two run in different tabs.
 
 ### D-870 · Home currency accepts every leg currency (issue #1119, 2026-11-10)
