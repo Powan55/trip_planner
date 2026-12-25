@@ -51,7 +51,9 @@ import { buildMapsPlaceUrl } from '@/lib/maps-link';
 import { useExpenses } from '@/hooks/use-expenses';
 import { expensesByDate } from '@/core/budget/burn-rate';
 import { legCurrency, formatMoney } from '@/core/budget/model';
+import { PLACEHOLDER_DATE } from '@/core/trips';
 import {
+  dayInText,
   dayZoneOffsetMin,
   effectiveDurationMinutes,
   effectiveStartMinutes,
@@ -857,7 +859,7 @@ export default function CalendarPlanner() {
       offsetForDate(targetDate),
     );
     if (clash) {
-      const msg = `Can’t copy to ${formatDate(targetDate)} — overlaps ${describeClash(clash)}.`;
+      const msg = `Can’t copy to ${dayInText(targetDate)} — overlaps ${describeClash(clash)}.`;
       toast.error(msg, { duration: readMs(msg) });
       return;
     }
@@ -1357,7 +1359,7 @@ export default function CalendarPlanner() {
                     className={`mr-1.5 inline-block h-2 w-2 align-middle ${dayShade(selectedDate).satellite ? 'rotate-45' : 'rounded-full'}`}
                     style={{ background: swatchFill(dayShade(selectedDate)) }}
                   />
-                  Day {currentIdx + 1} · {dayPlaceLabel(currentPlan)}
+                  {TRIP_DATES_PENDING ? '' : `Day ${currentIdx + 1} · `}{dayPlaceLabel(currentPlan)}
                 </p>
                 {/* Count, first start, spend, weather. */}
                 <div
@@ -1429,7 +1431,7 @@ export default function CalendarPlanner() {
                   // The accessible name carries the time hint in full; the placeholder cannot,
                   // because at 390px this row also holds the submit + Details buttons and
                   // anything longer than ~20 characters truncates mid-word (measured).
-                  label={`Quick-add a plan for ${formatDateLong(selectedDate)} — begin or end with a time like 7pm to set it`}
+                  label={`Quick-add a plan${selectedDate === PLACEHOLDER_DATE ? '' : ` for ${formatDateLong(selectedDate)}`} — begin or end with a time like 7pm to set it`}
                   placeholder="Add a plan…"
                   testId="calendar-quick-add"
                   onAdd={handleQuickAdd}
@@ -1472,7 +1474,7 @@ export default function CalendarPlanner() {
                 <AlertDialogHeader>
                   <AlertDialogTitle>Delete selected items?</AlertDialogTitle>
                   <AlertDialogDescription className="text-t-body text-ink-mid">
-                    This removes the {selectedIds.size} selected item{selectedIds.size === 1 ? '' : 's'} from {formatDateLong(selectedDate)}. You can undo it right after.
+                    This removes the {selectedIds.size} selected item{selectedIds.size === 1 ? '' : 's'} from {dayInText(selectedDate, formatDateLong)}. You can undo it right after.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -1493,7 +1495,7 @@ export default function CalendarPlanner() {
                   <AlertDialogTitle>Clear this day?</AlertDialogTitle>
                   {/* Unfiltered count: it states what will actually be deleted. */}
                   <AlertDialogDescription className="text-t-body text-ink-mid">
-                    This removes all {dayItems.length} item{dayItems.length === 1 ? '' : 's'} planned for {formatDateLong(selectedDate)}. You can undo it right after.
+                    This removes all {dayItems.length} item{dayItems.length === 1 ? '' : 's'} {selectedDate === PLACEHOLDER_DATE ? 'in your plan' : `planned for ${formatDateLong(selectedDate)}`}. You can undo it right after.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -1648,7 +1650,7 @@ export default function CalendarPlanner() {
               detail at lg, sits beside it at xl. Mobile (`<lg`) uses the sheet below. */}
           {showMap && isDesktop && (
             <aside
-              aria-label={`Map of stops for ${formatDateLong(selectedDate)}`}
+              aria-label={`Map of stops for ${dayInText(selectedDate, formatDateLong)}`}
               className="hidden lg:block sticky top-[calc(6rem+var(--safe-top))] h-[480px] xl:h-[560px] overflow-hidden border-hair border-[color:hsl(var(--border))] bg-[rgb(var(--surface-low))]"
             >
               {mapEl}

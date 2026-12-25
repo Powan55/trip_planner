@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { createElement } from 'react';
+import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest';
+import { createElement, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import type { DayPlan } from '@/lib/trip-data';
 import type { TripConfigBlock } from '@/core/trips/registry';
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: () => {}, replace: () => {}, prefetch: () => {} }),
+}));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -158,6 +164,73 @@ describe('a trip that returns to its first country', () => {
     ]);
     expect(plans.map((p) => [p.city, p.country])).toEqual([['Miami', 'main'], ['La Paz', 'bo'], ['Cusco', 'main']]);
   });
+});
+
+describe('the dates shown for a leg', () => {
+  const CHILE = { id: 'cl', name: 'Chile', currency: 'CLP' };
+  const PERU_DATES = 'Sat, May 1 – Mon, May 3 and Fri, May 7 – Sun, May 9';
+
+  async function render(ui: ReactElement, ready: RegExp) {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
+    (await import('@/lib/token-auth')).signIn('tok-legs');
+    const { ItineraryProvider } = await import('@/components/itinerary-provider');
+    const { LazyMotion, domAnimation } = await import('framer-motion');
+    const root = createRoot(document.body.appendChild(document.createElement('div')));
+    onTestFinished(() => {
+      act(() => root.unmount());
+      document.body.replaceChildren();
+      vi.unstubAllGlobals();
+    });
+    await act(async () =>
+      root.render(createElement(LazyMotion, { features: domAnimation, children: createElement(ItineraryProvider, null, ui) })),
+    );
+    await vi.waitFor(async () => {
+      await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+      expect(document.body.textContent).toMatch(ready);
+    }, 10_000);
+  }
+
+  it('list each visit, a one-day visit as one date, and nothing for a leg no stop reaches', async () => {
+    const t = await load({ ...ANDES, legs: [...ANDES.legs, CHILE] });
+    expect(['main', 'bo', 'cl'].map(t.legDates)).toEqual([PERU_DATES, 'Tue, May 4 – Thu, May 6', '']);
+    const short = await load({ ...ANDES, end: '2027-05-07' });
+    expect(short.legDates('main')).toBe('Sat, May 1 – Mon, May 3 and Fri, May 7');
+  });
+
+  it('are the first and last day of each leg on the built-in trip', async () => {
+    const t = await load();
+    expect(t.trip.legs.map((l) => t.legDates(l.id))).toEqual(
+      t.trip.legs.map((l) => `${t.formatDate(l.start)} – ${t.formatDate(l.end)}`),
+    );
+  });
+
+  it('are on the budget cards', async () => {
+    await load({ ...ANDES, legs: [...ANDES.legs, CHILE] });
+    await render(createElement((await import('@/components/budget-panel')).default), /Peru leg/);
+    const subtitles = [...document.querySelectorAll('h3')]
+      .filter((h) => / leg$/.test(h.textContent ?? ''))
+      .map((h) => h.nextElementSibling?.textContent);
+    expect(subtitles).toEqual([`${PERU_DATES} · Lima`, 'Tue, May 4 – Thu, May 6 · La Paz', 'No days yet']);
+  }, 30_000);
+
+  it('are on the Home journey bar', async () => {
+    await load(ANDES);
+    await render(createElement((await import('@/components/home-journey-bar')).default), /The journey/);
+    expect(document.querySelector('[data-testid="home-journey-leg-main"] .mt')?.textContent).toBe(PERU_DATES);
+  }, 30_000);
+
+  it('do not hide saved places: every leg is in one list, known or not', async () => {
+    await load(ANDES);
+    (await import('@/core/places/storage')).saveMyPlaces(
+      ['main', 'bo', 'gone'].map((legId) => ({ id: legId, name: `Place ${legId}`, legId, addedAt: '2027-01-01T00:00:00.000Z' })),
+    );
+    await render(createElement((await import('@/components/custom-trip-my-places')).default), /My places/);
+    expect([...document.querySelectorAll('[data-testid^="myplace-card-"]')].map((c) => c.getAttribute('data-testid'))).toEqual([
+      'myplace-card-main', 'myplace-card-bo', 'myplace-card-gone',
+    ]);
+    expect([...document.querySelectorAll('h2')].filter((h) => h.textContent?.includes('My places'))).toHaveLength(1);
+  }, 30_000);
 });
 
 describe('a trip over three countries', () => {

@@ -17,7 +17,7 @@
 // of it. Cheap (one pass over ~32 dates per leg) but not free — callers memoise, the same
 // way `components/home-stat-row.tsx` memoises `tripShape`.
 
-import { TRIP_DATES, getCityForDate, getCountryForDate } from '@/core/dates';
+import { TRIP_DATES, formatDate, getCityForDate, getCountryForDate } from '@/core/dates';
 import { getActiveTrip } from '@/core/trips';
 
 export interface JourneyLeg {
@@ -68,4 +68,17 @@ export function deriveJourneyLegs(
 /** The active trip's segments. */
 export function journeyLegs(): JourneyLeg[] {
   return deriveJourneyLegs(getActiveTrip().legs, TRIP_DATES, getCityForDate, getCountryForDate);
+}
+
+/** Each visit to a leg, "Sat, May 1 – Mon, May 3 and Fri, May 7"; '' when no day is in it. */
+export function legDates(legId: string): string {
+  const visits: [start: string, end: string][] = [];
+  TRIP_DATES.forEach((d, i) => {
+    if (getCountryForDate(d) !== legId) return;
+    if (i > 0 && getCountryForDate(TRIP_DATES[i - 1]) === legId) visits[visits.length - 1][1] = d;
+    else visits.push([d, d]);
+  });
+  return visits
+    .map(([start, end]) => (start === end ? formatDate(start) : `${formatDate(start)} – ${formatDate(end)}`))
+    .join(' and ');
 }

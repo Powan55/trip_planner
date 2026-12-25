@@ -18,6 +18,7 @@ export {
   getCountryForDate,
   formatDate,
   formatDateLong,
+  dayInText,
   formatWeekdayShort,
   formatRelativeDayLabel,
 } from './trip-dates';
