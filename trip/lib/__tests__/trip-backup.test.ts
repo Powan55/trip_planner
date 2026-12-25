@@ -15,6 +15,8 @@
 //   7. Compression self-check — a 20-photo round-trip through the REAL compress/decompress pipeline.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 // The sync gate, OFF by default so every pre-existing case in this file behaves exactly as before
 // (dormant ⇒ the outbox never writes its slot). The restore-survives-the-first-snapshot case below
@@ -65,6 +67,8 @@ import {
   STORAGE_KEYS,
 } from '@/core/storage/gateway';
 import { myPlacesStore } from '@/core/storage/my-places-store';
+import { getKnownTrip, renameKnownTrip, setTripConfig, upsertKnownTrip, type TripConfigBlock } from '@/core/trips/registry';
+import { addVisit, confirmVisit, markVisitCheck } from '@/core/places/visited';
 import { loadMyPlaces, saveMyPlaces } from '@/core/places/storage';
 import { savePlans, loadPlans } from '@/lib/itinerary-storage';
 import { exportItinerary } from '@/core/vault/export-import';
@@ -1339,5 +1343,92 @@ describe('#573 — expenses commit uses the injected restore-shaped path when su
     expect(res.restored).toContain('expenses');
     expect(restoreSpy).toHaveBeenCalledWith(SEED_EXPENSES);
     expect(expensesStore.get<unknown>(null)).toBeNull();
+  });
+});
+
+describe('the file carries the trip itself', () => {
+  const ID = 'sample-lantern-coast-loop';
+  const CONFIG = {
+    start: '2031-05-03',
+    end: '2031-05-06',
+    destinations: ['Port Alder', 'Merrow Bay'],
+    vibe: 'Slow travel',
+    currency: 'EUR',
+    cityCoords: { 'Port Alder': { latitude: 10.5, longitude: 20.5 } },
+    stops: [{ date: '2031-05-05', city: 'Merrow Bay' }],
+    homeTz: 'Europe/Lisbon',
+    legs: [
+      { id: 'main', name: 'Exampleland', currency: 'EUR' },
+      { id: 'leg-2', name: 'Samplia', currency: 'EUR' },
+    ],
+    updatedAt: 1,
+  };
+  const frozen = () => readFileSync(join(__dirname, '__fixtures__', 'trip-backup-v7.10.3.json'), 'utf8');
+  const exportText = async () => decompressBlobOrText(await exportTripBackup(makeInMemoryBlobStore()));
+
+  function openCustomTrip() {
+    setActiveTripId(ID);
+    gate.tripId = ID;
+    setTripConfig(ID, CONFIG as TripConfigBlock);
+    renameKnownTrip(ID, 'Lantern Coast Loop');
+  }
+
+  it('a custom trip comes back equal, with its legs, home zone and stops, at version 1', async () => {
+    openCustomTrip();
+    const env = JSON.parse(await exportText());
+    expect(env.version).toBe(1);
+    expect(env.trip).toEqual({ name: 'Lantern Coast Loop', config: CONFIG });
+    expect(env.trip.config).toEqual(getKnownTrip(ID)!.config);
+  });
+
+  it('the built-in trip, not renamed and with no history, has exactly the v7.10.3 key set', async () => {
+    upsertKnownTrip('nepal-japan-2026');
+    expect(Object.keys(JSON.parse(await exportText()))).toEqual(Object.keys(JSON.parse(frozen())));
+  });
+
+  it('the built-in trip carries its name once renamed', async () => {
+    renameKnownTrip('nepal-japan-2026', 'Winter break');
+    expect(JSON.parse(await exportText()).trip).toEqual({ name: 'Winter break' });
+  });
+
+  it('carries travel history without the day of the last location check', async () => {
+    const at = '2031-05-03T09:00:00.000Z';
+    addVisit({ city: 'Old Quay', country: 'Samplia' });
+    confirmVisit({ city: 'Port Alder', country: 'Exampleland' }, at);
+    markVisitCheck('2031-05-03');
+    expect(JSON.parse(await exportText()).history).toEqual({
+      cities: ['Old Quay', 'Port Alder'],
+      countries: ['Samplia', 'Exampleland'],
+      confirmed: [{ city: 'Port Alder', country: 'Exampleland', at }],
+    });
+  });
+
+  it('names no other trip on this device', async () => {
+    upsertKnownTrip('sample-other-trip', 'Other trip');
+    localStorage.setItem('trip:sample-other-trip:journal', '[]');
+    openCustomTrip();
+    const text = await exportText();
+    expect(text).toContain(ID);
+    expect(text).not.toContain('sample-other-trip');
+    expect(text).not.toContain('Other trip');
+  });
+
+  it('a file made by v7.10.3 still restores in full', async () => {
+    const { domains, photos } = JSON.parse(frozen());
+    setActiveTripId(ID);
+    const store = makeInMemoryBlobStore();
+
+    const res = await importTripBackup(new Blob([frozen()]), store);
+
+    expect(res).toMatchObject({ ok: true, photosSkipped: 0, refused: [], dropped: [] });
+    if (res.ok) expect([...res.restored].sort()).toEqual([...Object.keys(domains), 'photos'].sort());
+    expect(loadPlans()).toEqual(domains.itinerary.payload);
+    for (const slot of Object.keys(domains).filter((k) => k !== 'itinerary' && k !== 'budget')) {
+      expect(JSON.parse(localStorage.getItem(`trip:${ID}:${slot}`)!), slot).toEqual(domains[slot]);
+    }
+    // This file runs with the built-in trip's legs loaded, so a restored budget also gets their zeros.
+    expect(budgetStore.get<unknown>(null)).toMatchObject(domains.budget);
+    expect(loadPhotos()).toEqual(photos.meta);
+    expect(await bytesOf(await store.get('ph-1'))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 });

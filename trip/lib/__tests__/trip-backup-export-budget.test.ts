@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { buildTripBackup, importTripBackup } from '@/lib/trip-backup';
 import { makeInMemoryBlobStore } from '@/core/photos/blob-store';
 import { savePhotos } from '@/core/photos/storage';
-import { setActiveTripId } from '@/core/storage/gateway';
+import { setActiveTripId, STORAGE_KEYS } from '@/core/storage/gateway';
 import { savePlans } from '@/lib/itinerary-storage';
 import type { PhotoMeta } from '@/core/photos/model';
 
@@ -49,6 +49,18 @@ describe('export byte budget (#749)', () => {
     const res = await importTripBackup(r.blob, makeInMemoryBlobStore());
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.photosSkipped).toBe(r.omitted + r.missing);
+  });
+
+  it('counts travel history before spending the rest on photos', async () => {
+    const store = makeInMemoryBlobStore();
+    await store.putWithId('a', noise(300_000));
+    savePhotos([meta('a')]);
+    const cap = 1024 * 1024 + 500_000;
+    expect((await buildTripBackup(store, cap)).omitted).toBe(0);
+
+    const cities = Array.from({ length: 4000 }, (_, i) => `Sample town ${i} ${'x'.repeat(40)}`);
+    localStorage.setItem(STORAGE_KEYS.lifetimeVisits, JSON.stringify({ cities, countries: [] }));
+    expect((await buildTripBackup(store, cap)).omitted).toBe(1);
   });
 
   it('throws a clear error when even the bare envelope cannot fit', async () => {
