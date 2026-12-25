@@ -21,7 +21,7 @@ import { clockOverride } from '@/core/storage/gateway';
 import { getActiveTrip } from '@/core/trips';
 import { formatRelativeTime } from '@/lib/relative-time';
 import { isIOS, isStandalone } from '@/lib/standalone';
-import { getNow, tripOffsetMinFor } from '@/lib/trip-now';
+import { getNow, tripOffsetMinFor, tripStopFor } from '@/lib/trip-now';
 
 /** `'ok'` = verified true. `'attention'` = verified NOT ready. `'unknown'` = we could not tell. */
 export type PreflightState = 'ok' | 'attention' | 'unknown';
@@ -258,6 +258,8 @@ export interface ClockInput {
   onTrip: boolean;
   /** The `?today=` simulated day, or `null`. */
   simulatedDay: string | null;
+  /** Leave out zone names: the name table only fits the built-in trip (540 is Seoul too, not just JST). */
+  offsetsOnly?: boolean;
 }
 
 /**
@@ -276,7 +278,8 @@ export interface ClockInput {
 export function evaluateClock(input: ClockInput): PreflightCheck[] {
   const { deviceOffsetMin, tripOffsetMin, tripPlace, onTrip, simulatedDay } = input;
   const base = { id: 'clock', label: 'Clock & time zone' };
-  const device = zoneLabel(deviceOffsetMin);
+  const label = input.offsetsOnly ? formatUtcOffset : zoneLabel;
+  const device = label(deviceOffsetMin);
 
   let clock: PreflightCheck;
   if (tripOffsetMin === null) {
@@ -298,14 +301,14 @@ export function evaluateClock(input: ClockInput): PreflightCheck[] {
       ...base,
       state: 'attention',
       headline: "Phone isn't on trip time",
-      detail: `Your phone is on ${device}, but today's leg — ${tripPlace} — runs ${zoneLabel(tripOffsetMin)}. Times may read wrong until your phone picks up the local zone.${CLOCK_CEILING}`,
+      detail: `Your phone is on ${device}, but today's leg — ${tripPlace} — runs ${label(tripOffsetMin)}. Times may read wrong until your phone picks up the local zone.${CLOCK_CEILING}`,
     };
   } else {
     clock = {
       ...base,
       state: 'ok',
       headline: 'Phone is on home time',
-      detail: `Your phone is on ${device}; ${tripPlace} runs ${zoneLabel(tripOffsetMin)}. That's expected before you fly — the app shows trip times in trip time.${CLOCK_CEILING}`,
+      detail: `Your phone is on ${device}; ${tripPlace} runs ${label(tripOffsetMin)}. That's expected before you fly — the app shows trip times in trip time.${CLOCK_CEILING}`,
     };
   }
 
@@ -332,9 +335,11 @@ export function readClockChecks(): PreflightCheck[] {
     deviceOffsetMin: -real.getTimezoneOffset(),
     tripOffsetMin,
     tripPlace:
+      tripStopFor(real)?.city ??
       trip.legs.find((l) => l.utcOffsetMin === tripOffsetMin)?.countryLabel ?? trip.legs[0].countryLabel,
     onTrip: dayInTripFor(real, tripOffsetMin) !== null,
     simulatedDay: clockOverride.get(),
+    offsetsOnly: tripOffsetMin !== null && trip.stops !== undefined,
   });
 }
 

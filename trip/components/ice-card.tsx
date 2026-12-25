@@ -105,8 +105,8 @@ export default function IceCard() {
         </dl>
       ) : (
         <p className="empty" data-testid="ice-empty">
-          Blood type, allergies, medications, insurance and who to call. Kept on this device only:
-          never synced, never in a backup or share link, and it works offline.
+          Blood type, allergies, medications, insurance and who to call. Kept on this device,
+          never synced or shared, and it works offline. A backup file has it only if you tick the box.
         </p>
       )}
 
@@ -125,7 +125,9 @@ export default function IceCard() {
               <h3 id={titleId} className="pr pr--l text-ink-hi">
                 Emergency card
               </h3>
-              <p className="mt-0.5 text-t-sm text-ink-mid">Stays on this device. Never synced or backed up.</p>
+              <p className="mt-0.5 text-t-sm text-ink-mid">
+                Never synced. In a backup file only if you tick the box.
+              </p>
             </div>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close dialog" className={SHEET_CLOSE}>
               <X className="h-5 w-5" />

@@ -8,7 +8,7 @@ import {
   type ItineraryItem,
 } from '@/lib/trip-data';
 import { getNowUtcMsForPlace, getTodayInTrip, type TripToday } from '@/lib/trip-now';
-import { formatTimeAmPm, offsetForCountry } from '@/core/dates';
+import { formatTimeAmPm, offsetForDate } from '@/core/dates';
 import { daySunTimes, endsAfterSunset } from '@/lib/sun-times';
 import { dayShade } from '@/lib/city-palette';
 import { nextUp } from '@/lib/whats-next';
@@ -65,7 +65,7 @@ export default function TodayPanel() {
     const tick = () => {
       const t = getTodayInTrip();
       setTodayInTrip(t);
-      if (t) setNowUtcMs(getNowUtcMsForPlace(t.date, offsetForCountry(t.country)));
+      if (t) setNowUtcMs(getNowUtcMsForPlace(t.date, offsetForDate(t.date)));
     };
     tick();
     const timer = setInterval(tick, 1000);
@@ -131,7 +131,7 @@ export default function TodayPanel() {
   //
   // Not a `useMemo`: this sits after the hydration early-return above, where a hook would break
   // the call-order rule. A 32-day trip's single day is a handful of rows, so the sort is free.
-  const items = sortItemsByTime(dayPlan.items, todayInTrip.date, offsetForCountry(todayInTrip.country));
+  const items = sortItemsByTime(dayPlan.items, todayInTrip.date, offsetForDate(todayInTrip.date));
   const sun = daySunTimes(todayInTrip.date, dayPlan.city, dayPlan.country);
   const afterDark = sun ? items.filter((it) => it.done !== true && endsAfterSunset(it, sun.sunsetMin)) : [];
   const doneCount = items.filter((it) => it.done === true).length;
@@ -140,7 +140,7 @@ export default function TodayPanel() {
   // caught up" (but only when there ARE items; a zero-item day keeps the empty state below).
   const upcoming = nextUp(items, {
     dayDate: todayInTrip.date,
-    placeOffsetMin: offsetForCountry(todayInTrip.country),
+    placeOffsetMin: offsetForDate(todayInTrip.date),
     nowUtcMs,
   });
 
