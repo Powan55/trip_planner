@@ -41,6 +41,8 @@ import TripMap, {
 } from '@/components/trip-map';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import { isDefaultTrip } from '@/core/trips';
+import { getActiveTripCityCoord } from '@/core/trips/registry';
+import { withBasePath } from '@/lib/base-path';
 import { cityCoord } from '@/lib/city-coords';
 import { legLabel } from '@/lib/leg-label';
 import { currentLegMarkers } from '@/lib/map-initial-view';
@@ -339,14 +341,15 @@ export default function MapSection() {
     return m;
   }, [plans]);
 
-  // The trip's own cities. Exact lookup in the city table; unknown cities are left out, not guessed.
+  // The trip's own cities. Exact lookup in the saved coordinates, then the city table; unknown
+  // cities are left out, not guessed.
   const cityHits = useMemo<SearchHit[]>(() => {
     const seen = new Set<string>();
     const hits: SearchHit[] = [];
     for (const day of plans) {
       const key = (day.city ?? '').toLowerCase();
       if (!key || seen.has(key) || curatedNames.has(key)) continue;
-      const coord = cityCoord(day.city);
+      const coord = getActiveTripCityCoord(day.city) ?? cityCoord(day.city);
       if (!coord) continue;
       seen.add(key);
       const id = `city-${key.replace(/\s+/g, '-')}`;
@@ -1150,7 +1153,7 @@ export default function MapSection() {
                                     {row.item.title}
                                   </span>
                                   <a
-                                    href="/plan/"
+                                    href={withBasePath('/plan/')}
                                     data-testid={`map-day-order-locate-${row.item.id}`}
                                     className="ml-auto shrink-0 rounded-r1 text-ink-mid underline underline-offset-2 hover:text-ink-hi outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                                   >

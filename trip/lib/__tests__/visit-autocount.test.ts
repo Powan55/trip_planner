@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { SHARED_TRIP_ID } from '@/lib/shared-trip';
 
 /**
  * Visit auto-counting (issue #30, D-320 amends D-158). Four things are pinned here, and the third
@@ -35,6 +36,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 const VISITS_KEY = 'tripPlannerLifetimeVisits';
 const CONFIRM_KEY = 'tripPlannerVisitConfirmations';
 const TODAY_KEY = 'tripPlannerTodayOverride';
+const SHARE_KEY = 'nepal_japan_default_trip_share';
 
 /** The default pack's per-day cities, for reference: Dec 9 New York (leg 'nepal', label USA — D-315),
  *  Dec 10-18 Kathmandu with Lalitpur/Nagarkot/Bhaktapur day trips, Dec 19-23 Osaka, Dec 24-26 Kyoto,
@@ -44,9 +46,18 @@ const KATHMANDU = { latitude: 27.7172, longitude: 85.324 };
 /**
  * Seed the world, then load a fresh module graph on top of it.
  * `today` fakes the real clock (`vi.setSystemTime`), never the `?today=` override; `signedIn`
- * gates the front door.
+ * gates the front door. `shareId` is the trip the built-in one syncs to; `''` is a non-member.
  */
-async function load({ today, signedIn = true }: { today: string; signedIn?: boolean }) {
+async function load({
+  today,
+  signedIn = true,
+  shareId = SHARED_TRIP_ID,
+}: {
+  today: string;
+  signedIn?: boolean;
+  shareId?: string;
+}) {
+  if (shareId) window.localStorage.setItem(SHARE_KEY, shareId);
   if (signedIn) {
     window.localStorage.setItem('tripPlannerToken', 'Alex');
     window.localStorage.setItem('tripPlannerUserName', 'Alex');
@@ -215,6 +226,7 @@ describe('day-arrival counting — the itinerary credits a city once its day has
   it('a `?today=` demo override writes nothing to the lifetime visit set (#590)', async () => {
     window.localStorage.setItem('tripPlannerToken', 'Alex');
     window.localStorage.setItem('tripPlannerUserName', 'Alex');
+    window.localStorage.setItem(SHARE_KEY, SHARED_TRIP_ID);
     window.sessionStorage.setItem(TODAY_KEY, '2026-12-20'); // the real override path, not a faked clock
     vi.resetModules();
     const { runVisitAutocount } = await import('@/lib/visit-autocount');
@@ -233,6 +245,45 @@ describe('day-arrival counting — the itinerary credits a city once its day has
     expect(window.localStorage.getItem(VISITS_KEY)).toBeNull();
     expect(window.localStorage.getItem(CONFIRM_KEY)).toBeNull();
     expect(getCurrentPosition).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no share id', ''],
+    ['some other share id', 'someone-elses-trip'],
+  ])('the built-in trip with %s credits nothing and never asks for a location', async (_label, shareId) => {
+    const getCurrentPosition = grants(KATHMANDU);
+    setGeolocation({ getCurrentPosition });
+    const { runVisitAutocount } = await load({ today: '2026-12-20', shareId });
+    runVisitAutocount();
+    expect(window.localStorage.getItem(VISITS_KEY)).toBeNull();
+    expect(window.localStorage.getItem(CONFIRM_KEY)).toBeNull();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+  });
+
+  it('the built-in trip credits a member of the shared trip and asks once', async () => {
+    const getCurrentPosition = grants(KATHMANDU);
+    setGeolocation({ getCurrentPosition });
+    const { runVisitAutocount, getVisited } = await load({ today: '2026-12-20', shareId: SHARED_TRIP_ID });
+    runVisitAutocount();
+    expect(getVisited().countries).toEqual(['USA', 'Nepal', 'Japan']);
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+  });
+
+  it('a trip the traveller made is credited without any share id', async () => {
+    const { setTripConfig } = await import('@/core/trips/registry');
+    const { setActiveTripId } = await import('@/core/storage/gateway');
+    setActiveTripId('custom-lisbon');
+    setTripConfig('custom-lisbon', {
+      start: '2026-12-18',
+      end: '2026-12-22',
+      destinations: ['Lisbon'],
+      vibe: 'city',
+      currency: 'EUR',
+      updatedAt: 1000,
+    });
+    const { runVisitAutocount, getVisited } = await load({ today: '2026-12-20', shareId: '' });
+    runVisitAutocount();
+    expect(getVisited().cities).toEqual(['Lisbon']);
   });
 });
 

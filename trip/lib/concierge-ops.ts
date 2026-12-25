@@ -21,8 +21,7 @@ import {
   TRIP_DATES,
   formatDate,
   formatTimeAmPm,
-  getCountryForDate,
-  offsetForCountry,
+  offsetForDate,
 } from '@/core/dates';
 import { firstClashWith, timeFootprintChanged } from '@/lib/sort-items-by-time';
 import type { ItineraryStore } from '@/hooks/use-itinerary';
@@ -59,6 +58,18 @@ const CATEGORY_SET: ReadonlySet<string> = new Set(ALL_CATEGORIES);
 
 // Content fields a patch/add can carry (everything except the addressing fields).
 const CONTENT_KEYS = ['title', 'category', 'notes', 'location', 'startMinutes', 'durationMinutes'] as const;
+
+const TEXT_LIMITS = { title: 200, location: 200, notes: 2000 } as const;
+
+// U+200C and U+200D stay: joined emoji and Devanagari need them.
+const UNSAFE_CHARS =
+  /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200B\u200E\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/g;
+
+function cleanText(s: string, multiline = false): string {
+  const text = s.replace(/\r\n?/g, '\n').replace(UNSAFE_CHARS, '');
+  if (multiline) return text.trim() === '' ? '' : text;
+  return text.replace(/[\n\t]+/g, ' ').trim();
+}
 
 const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
 const isTripDate = (v: unknown): v is string => typeof v === 'string' && TRIP_DATES.includes(v);
@@ -98,6 +109,7 @@ export type DropCode =
   | 'bad-duration' // Rule 7 (durationMinutes)
   | 'date-not-in-trip' // Rule 4
   | 'no-title' // Rule 3 / the title half of a patch
+  | 'too-long' // title, location or notes over TEXT_LIMITS
   | 'bad-category' // Rule 5
   | 'no-such-item' // Rule 3 (itemId) + Rule 6
   | 'nothing-to-change' // Rule 8
@@ -113,9 +125,14 @@ export type DropCode =
 function contentTypeError(o: Record<string, unknown>): DropCode | undefined {
   for (const k of CONTENT_KEYS) {
     if (o[k] == null) continue;
-    if (k === 'title' && !isNonEmptyString(o[k])) return 'no-title';
     if (k === 'category' && !isCategory(o[k])) return 'bad-category'; // Rule 5
-    if ((k === 'notes' || k === 'location') && typeof o[k] !== 'string') return 'unreadable';
+    if (k === 'title' || k === 'notes' || k === 'location') {
+      const value = o[k];
+      if (typeof value !== 'string') return k === 'title' ? 'no-title' : 'unreadable';
+      const text = cleanText(value, k === 'notes');
+      if (k === 'title' && text === '') return 'no-title';
+      if (text.length > TEXT_LIMITS[k]) return 'too-long';
+    }
   }
   return undefined;
 }
@@ -213,13 +230,34 @@ export function validateOps(rawOps: unknown, livePlans: DayPlan[]): Op[] {
 /** Non-null content patch derived from an op (for updateItem / addItem construction). */
 function contentPatch(op: Op): Partial<ItineraryItem> {
   const patch: Partial<ItineraryItem> = {};
-  if (op.title != null) patch.title = op.title;
+  if (op.title != null) patch.title = cleanText(op.title);
   if (op.category != null) patch.category = op.category as ItineraryCategory;
-  if (op.notes != null) patch.notes = op.notes;
-  if (op.location != null) patch.location = op.location;
+  if (op.notes != null) patch.notes = cleanText(op.notes, true);
+  if (op.location != null) patch.location = cleanText(op.location);
   if (op.startMinutes != null) patch.startMinutes = op.startMinutes;
   if (op.durationMinutes != null) patch.durationMinutes = op.durationMinutes;
   return patch;
+}
+
+const DETAIL_LABELS = {
+  title: 'Title',
+  category: 'Category',
+  notes: 'Notes',
+  location: 'Location',
+  startMinutes: 'Time',
+  durationMinutes: 'Duration',
+} as const;
+
+/** Every field Apply will write, in full. Empty for the verbs that write no content. */
+export function opDetails(op: Op): { key: keyof typeof DETAIL_LABELS; label: string; value: string }[] {
+  if (op.type !== 'addItem' && op.type !== 'updateItem') return [];
+  const patch = contentPatch(op);
+  return (Object.keys(patch) as (keyof typeof DETAIL_LABELS)[]).map((key) => {
+    let value = String(patch[key]);
+    if (key === 'startMinutes') value = formatTimeAmPm(patch.startMinutes as number);
+    if (key === 'durationMinutes') value = formatDurationText(patch.durationMinutes as number);
+    return { key, label: DETAIL_LABELS[key], value: value || 'none' };
+  });
 }
 
 /**
@@ -281,10 +319,10 @@ function describePatch(patch: Partial<ItineraryItem>): string {
  */
 export function describeOp(op: Op, plans: DayPlan[]): string {
   const timeSuffix = op.startMinutes != null ? ` · ${formatTimeAmPm(op.startMinutes)}` : '';
-  if (op.type === 'addItem') return `Add “${op.title}” to ${formatDate(op.date as string)}${timeSuffix}`;
+  if (op.type === 'addItem') return `Add “${contentPatch(op).title}” to ${formatDate(op.date as string)}${timeSuffix}`;
 
   const found = resolveLive(plans, op.itemId as string);
-  const title = found?.item.title ?? 'item';
+  const title = found ? cleanText(found.item.title) : 'item';
   const onDate = found?.date ?? (op.date ?? op.fromDate) as string;
   switch (op.type) {
     case 'updateItem': {
@@ -347,7 +385,7 @@ export function clashForOp(op: Op, plans: DayPlan[]): ItineraryItem | undefined 
       // The day's stored items, or none — a day the traveller has never touched has no entry.
       plans.find((p) => p.date === date)?.items ?? [],
       date,
-      offsetForCountry(getCountryForDate(date)),
+      offsetForDate(date),
     );
 
   switch (op.type) {
