@@ -17,7 +17,7 @@
 // of it. Cheap (one pass over ~32 dates per leg) but not free — callers memoise, the same
 // way `components/home-stat-row.tsx` memoises `tripShape`.
 
-import { TRIP_DATES, getCityForDate } from '@/core/dates';
+import { TRIP_DATES, getCityForDate, getCountryForDate } from '@/core/dates';
 import { getActiveTrip } from '@/core/trips';
 
 export interface JourneyLeg {
@@ -34,15 +34,17 @@ export interface JourneyLeg {
   cities: string[];
 }
 
-/** PURE: pack legs + the trip's date list + the per-day city answer → the rail's segments. */
+/** PURE: pack legs + the trip's date list + the per-day city answer → the rail's segments. Spans
+ * overlap when a trip returns to a leg, so pass `legIdFor` to count each day once. */
 export function deriveJourneyLegs(
   legs: readonly { id: string; countryLabel: string; start: string; end: string }[],
   dates: readonly string[],
   cityFor: (dateStr: string) => string,
+  legIdFor?: (dateStr: string) => string,
 ): JourneyLeg[] {
   const out: JourneyLeg[] = [];
   for (const leg of legs) {
-    const own = dates.filter((d) => d >= leg.start && d <= leg.end);
+    const own = dates.filter((d) => (legIdFor ? legIdFor(d) === leg.id : d >= leg.start && d <= leg.end));
     // A leg the trip's date list never reaches has no segment to draw, and a zero-weight
     // segment on a flex rail is an invisible element with a visible gap either side.
     if (own.length === 0) continue;
@@ -65,5 +67,5 @@ export function deriveJourneyLegs(
 
 /** The active trip's segments. */
 export function journeyLegs(): JourneyLeg[] {
-  return deriveJourneyLegs(getActiveTrip().legs, TRIP_DATES, getCityForDate);
+  return deriveJourneyLegs(getActiveTrip().legs, TRIP_DATES, getCityForDate, getCountryForDate);
 }
