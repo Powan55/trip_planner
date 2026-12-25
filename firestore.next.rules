@@ -1,0 +1,157 @@
+rules_version = '2';
+// An account reaches its own documents and the trips whose member list names it.
+// Everything else is refused, including paths this file does not name.
+// Checked by scripts/rules-next-check.mjs.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Signed in with an account: an anonymous session carries no email.
+    function me() { return request.auth != null && request.auth.token.get('email', '') != ''; }
+    function isUuid(s) { return s is string && s.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'); }
+    function inData() { return request.resource.data; }
+    function len(f) { return inData().get(f, []).size(); }
+    // Counts, not bytes: rules cannot measure bytes, and Firestore stops a document at 1 MiB.
+    function bounded() {
+      return inData().size() <= 32
+        && len('items') <= 5000
+        && len('trips') <= 1000
+        && len('removed') <= 1000
+        && len('fields') <= 2000
+        && len('entries') <= 1000;
+    }
+    // Absent, or a short string.
+    function text(data, f) { return data.get(f, '') is string && data.get(f, '').size() <= 120; }
+
+    match /users/{uid} {
+      function self() { return me() && request.auth.uid == uid; }
+
+      match /profile/{docId} {
+        // identity exists once sign-up has finished. deletingAt marks an account being deleted.
+        function identityOk() {
+          return inData().keys().hasOnly(['version', 'name', 'createdAt', 'deletingAt'])
+            && inData().version is int
+            && text(inData(), 'name')
+            && inData().get('createdAt', request.time) is timestamp
+            && inData().get('deletingAt', request.time) is timestamp;
+        }
+        allow get, list, delete: if self();
+        allow create, update: if self() && bounded()
+          && ((docId == 'identity' && identityOk())
+            || docId in ['tripList', 'prefs'] || docId.matches('journal_.{1,128}'));
+      }
+
+      // One slot per trip created. 50 ids exist and a taken slot cannot be rewritten, so 50 trips at a time.
+      match /slots/{n} {
+        function tripPath(id) { return /databases/$(database)/documents/trips/$(id); }
+        allow get, list: if self();
+        allow create: if self() && n.matches('[0-9]|[1-4][0-9]')
+          && inData().keys().hasOnly(['tripId'])
+          && !exists(tripPath(inData().tripId))
+          && getAfter(tripPath(inData().tripId)).data.slot == n;
+        // A missing slot deletes cleanly, so an interrupted cleanup can be repeated.
+        allow delete: if self()
+          && (resource == null || !(uid in getAfter(tripPath(resource.data.tripId)).data.get('members', {})));
+      }
+    }
+
+    match /trips/{tripId} {
+      function path() { return /databases/$(database)/documents/trips/$(tripId); }
+      // No trip document, or no usable member list: the read errors, which refuses the request.
+      function role() {
+        let list = get(path()).data.members;
+        return list.values().hasAny(['owner']) ? list.get(request.auth.uid, '') : null;
+      }
+      function member() { return me() && role() in ['owner', 'member']; }
+      function owner() { return me() && role() == 'owner'; }
+      function after() { return inData().members; }
+      function changed() { return inData().diff(resource.data).affectedKeys(); }
+      function onlySelfChanged() {
+        return after().diff(resource.data.members).affectedKeys() == [request.auth.uid].toSet();
+      }
+      function listOk() {
+        return after().size() <= 50
+          && after().values().hasOnly(['owner', 'member'])
+          && after().values().hasAny(['owner']);
+      }
+
+      // Also refused when the trip does not exist: create it before reading it.
+      allow get: if member();
+      allow create: if me() && isUuid(tripId)
+        && inData().keys().hasOnly(['schemaVersion', 'createdAt', 'members', 'slot'])
+        && inData().schemaVersion is int
+        && inData().createdAt == request.time
+        && after() == {request.auth.uid: 'owner'}
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/slots/$(inData().slot)).data.tripId == tripId;
+      allow update: if manages() || closes() || leaves() || joins();
+      // No delete: a freed id could be created again by anyone who still knows it.
+
+      function manages() {
+        return owner() && listOk()
+          && changed().hasOnly(['schemaVersion', 'members'])
+          && inData().schemaVersion is int;
+      }
+      // Drops the member list, so nobody can reach the content afterwards. Delete that first.
+      function closes() {
+        return owner() && inData().keys().hasOnly(['deletedAt']) && inData().deletedAt == request.time;
+      }
+      function leaves() {
+        return member() && listOk() && changed().hasOnly(['members'])
+          && onlySelfChanged() && !(request.auth.uid in after());
+      }
+      // Lands together with the invite update below, which checks that the invite still works.
+      function joins() {
+        return me() && role() == '' && listOk() && changed().hasOnly(['members', 'joinInvite'])
+          && onlySelfChanged() && after()[request.auth.uid] == 'member'
+          && isUuid(inData().joinInvite)
+          && !('redeemedBy' in get(invitePath()).data)
+          && getAfter(invitePath()).data.redeemedBy == request.auth.uid;
+      }
+      function invitePath() { return /databases/$(database)/documents/trips/$(tripId)/invites/$(inData().joinInvite); }
+
+      match /invites/{token} {
+        function live() {
+          return !('redeemedBy' in resource.data)
+            && request.time < resource.data.createdAt + duration.value(7, 'd');
+        }
+        // Whoever holds the token can read a working invite until they are in. Members cannot.
+        allow get: if owner() || (me() && role() == '' && live());
+        allow list, delete: if owner();
+        allow create: if owner() && isUuid(token)
+          && inData().keys().hasOnly(['createdBy', 'createdAt', 'tripName'])
+          && inData().createdBy == request.auth.uid
+          && inData().createdAt == request.time
+          && inData().tripName is string && text(inData(), 'tripName');
+        allow update: if me() && live()
+          && changedInvite().hasOnly(['redeemedBy', 'redeemedAt'])
+          && inData().redeemedBy == request.auth.uid
+          && inData().redeemedAt == request.time
+          && getAfter(path()).data.members.get(request.auth.uid, '') == 'member'
+          && getAfter(path()).data.get('joinInvite', '') == token;
+        function changedInvite() { return inData().diff(resource.data).affectedKeys(); }
+      }
+
+      function content(sub) { return sub in ['days', 'expenses', 'budget', 'docs', 'places', 'meta', 'presence']; }
+      function knownDoc(sub, id) {
+        return (sub == 'days' && id.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'))
+          || (sub == 'expenses' && id.matches('[A-Za-z0-9_-]{1,40}'))
+          || (sub == 'budget' && id == 'model')
+          || (sub == 'docs' && id == 'checklist')
+          || (sub == 'places' && id == 'list')
+          || (sub == 'meta' && id == 'info' && infoOk())
+          || (sub == 'presence' && id.matches('[A-Za-z0-9_-]{1,64}'));
+      }
+      function infoOk() {
+        let config = inData().get('config', {});
+        return inData().keys().hasOnly(['name', 'updatedAt', 'config'])
+          && inData().name is string && text(inData(), 'name')
+          && inData().get('updatedAt', 0) is number
+          && config is map && config.size() <= 32
+          && text(config, 'start') && text(config, 'end')
+          && text(config, 'vibe') && text(config, 'currency');
+      }
+      match /{sub}/{id} {
+        allow get, list, delete: if content(sub) && member();
+        allow create, update: if knownDoc(sub, id) && bounded() && member();
+      }
+    }
+  }
+}
