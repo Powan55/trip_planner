@@ -72,16 +72,16 @@ describe('expensesToSpent — the budget SpentInput seam consumer', () => {
     });
   });
 
-  it('is TOTAL — malformed entries (bad leg/category/amount) contribute nothing, never throws', () => {
+  it('is TOTAL — malformed entries contribute nothing and an unknown leg counts as unassigned', () => {
     const spent = expensesToSpent([
       exp({ leg: 'nepal', category: 'food', amount: 1000 }),
-      { ...exp(), leg: 'atlantis' as unknown as Expense['leg'] }, // invalid leg → skipped
+      { ...exp(), leg: 'atlantis' as unknown as Expense['leg'] }, // unknown leg → unassigned
       { ...exp(), category: 'bogus' as unknown as Expense['category'] }, // invalid category → skipped
       exp({ amount: NaN }), // NaN → safeAmount 0 → skipped
       exp({ amount: -50 }), // negative → skipped
       null as unknown as Expense, // non-object → skipped
     ]);
-    expect(spent).toEqual({ byLeg: { nepal: 1000 }, byCategory: { nepal: { food: 1000 } } });
+    expect(spent).toEqual({ byLeg: { nepal: 1000 }, byCategory: { nepal: { food: 1000 } }, unassigned: 1000 });
   });
 
   it('feeds rollUp(model, spent) so remaining = budget − spent with NO reshape', () => {
@@ -208,7 +208,7 @@ describe('sanitizers — TOTAL (a corrupt slot never crashes the store)', () => 
   });
 });
 
-describe('an UNKNOWN leg is retained by the sanitizers and excluded from the aggregates', () => {
+describe('an UNKNOWN leg is retained by the sanitizers and counted as unassigned', () => {
   it("sanitizeExpense KEEPS a 'main' row verbatim, every other field intact", () => {
     const e = sanitizeExpense({
       id: 'm1',
@@ -242,17 +242,18 @@ describe('an UNKNOWN leg is retained by the sanitizers and excluded from the agg
     expect(restored.map((e) => e.leg)).toEqual(['main', 'main', 'main']);
   });
 
-  it('expensesToSpent still EXCLUDES the retained unknown-leg row from every total', () => {
+  it('expensesToSpent counts the retained unknown-leg row in the total but in no leg', () => {
     const spent = expensesToSpent([
       exp({ id: 'n', leg: 'nepal', category: 'food', amount: 1000 }),
-      exp({ id: 'm', leg: 'main', category: 'food', amount: 9999 }), // retained on disk, not counted
+      exp({ id: 'm', leg: 'main', category: 'food', amount: 9999 }),
     ]);
-    expect(spent).toEqual({ byLeg: { nepal: 1000 }, byCategory: { nepal: { food: 1000 } } });
+    expect(spent).toEqual({ byLeg: { nepal: 1000 }, byCategory: { nepal: { food: 1000 } }, unassigned: 9999 });
     expect(spent.byLeg).not.toHaveProperty('main');
-    // …and therefore contributes nothing to the rollup the panel renders.
     const roll = rollUp(budget({ legBudgets: { nepal: 5000, japan: 0 } }), spent);
     expect(roll.legs.find((l) => l.leg === 'nepal')!.spentLocal).toBe(1000);
     expect(roll.legs.map((l) => l.leg)).toEqual(['nepal', 'japan']); // no 'main' line appears
+    expect(roll.unassignedSpentHome).toBe(9999);
+    expect(roll.totalSpentHome).toBeCloseTo(1000 / 138 + 9999, 6);
   });
 });
 

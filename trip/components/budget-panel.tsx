@@ -333,7 +333,9 @@ function Ledger({
     return { category, no: String(i + 1).padStart(2, '0'), perLeg, homeTotal };
   });
   const legTotals = LEGS.map((_, j) => rows.reduce((sum, r) => sum + r.perLeg[j], 0));
-  const homeGrand = rows.reduce((sum, r) => sum + r.homeTotal, 0);
+  const unassigned = spent.unassigned ?? 0;
+  const unassignedHome = convert(unassigned, 'USD', home, model.rates);
+  const homeGrand = rows.reduce((sum, r) => sum + r.homeTotal, 0) + unassignedHome;
   const unwritten = entries === 0;
   const cell = 'px-2 py-1.5 text-right whitespace-nowrap border-b-hair border-[color:hsl(var(--border))]';
 
@@ -408,6 +410,24 @@ function Ledger({
                 </tr>
               );
             })}
+            {unassigned > 0 && (
+              <tr data-testid="budget-ledger-unassigned">
+                <td className="num px-2 py-1.5 border-b-hair border-[color:hsl(var(--border))] text-ink-mid">
+                  {String(rows.length + 1).padStart(2, '0')}
+                </td>
+                <td className="px-2 py-1.5 border-b-hair border-[color:hsl(var(--border))] text-t-body text-ink-hi">
+                  Unassigned, counted as USD
+                  {/* No leg column carries this amount, so it is printed here when the home column is hidden. */}
+                  <span className="num block min-[560px]:hidden">{formatMoney(unassigned, 'USD')}</span>
+                </td>
+                {LEGS.map((leg) => (
+                  <td key={leg} className={`num ${cell} text-ink-lo`}>—</td>
+                ))}
+                <td className={`num hidden min-[560px]:table-cell ${cell} text-ink-hi`}>
+                  {formatMoney(unassignedHome, home)}
+                </td>
+              </tr>
+            )}
             {/* The double rule is the ledger's own convention for a closing total. */}
             <tr data-testid="budget-ledger-total" className="border-t-[3px] border-double border-[color:hsl(var(--border))]">
               <td className="px-2 py-2" />
