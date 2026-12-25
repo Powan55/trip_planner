@@ -59,7 +59,11 @@ function seed(plans: DayPlan[]) {
 }
 
 describe('buildTripDigest (S327)', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-26T15:00:00Z'));
+  });
   // S367: buildTripDigest() is now clock-dependent (the "Today is …" line). Any test in this file
   // that calls vi.setSystemTime/useFakeTimers must not leak a frozen clock into the next test.
   afterEach(() => vi.useRealTimers());
