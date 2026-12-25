@@ -267,6 +267,13 @@ jobs:
             "node scripts/rules-check.mjs && touch \"$RUNNER_TEMP/rules-ok\"" || true
           test -f "$RUNNER_TEMP/rules-ok"
 
+      # Same sentinel as above, for the same reason.
+      - name: Validate firestore.next.rules against the emulator
+        run: |
+          ./tools/node_modules/.bin/firebase emulators:exec --only firestore --project demo-rules \
+            "node scripts/rules-next-check.mjs && touch \"$RUNNER_TEMP/rules-next-ok\"" || true
+          test -f "$RUNNER_TEMP/rules-next-ok"
+
   # Only on a pull request INTO main. `base_ref` is populated on pull_request and is
   # empty on every push, including the push that reaches this file through
   # deploy.yml's workflow_call — so this job is structurally absent from the deploy
