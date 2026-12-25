@@ -17,6 +17,7 @@ import {
   keyForTrip,
   readJson,
   readString,
+  writeJson,
   isSafeTripSegment,
   STORAGE_KEYS,
   type TripScopedSlot,
@@ -79,6 +80,32 @@ function isoDayMs(iso: string): number {
     : NaN;
 }
 
+const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'stops', 'updatedAt'];
+const STOP_KEYS = ['date', 'city'];
+const CONFIG_EXTRA_MAX = 32_000;
+const STOP_EXTRA_MAX = 1_000;
+
+/**
+ * Fields a newer version stored that this one does not declare, as plain JSON in sorted key order,
+ * so the same config always serialises to the same text. Whatever isn't JSON or doesn't fit in
+ * `budget` characters is dropped.
+ */
+function unknownKeys(raw: object, known: string[], budget: number): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(raw).sort()) {
+    if (key === '__proto__' || known.includes(key)) continue;
+    try {
+      const text = JSON.stringify({ [key]: (raw as Record<string, unknown>)[key] });
+      if (text.length > budget) continue;
+      budget -= text.length;
+      Object.assign(out, JSON.parse(text));
+    } catch {
+      // circular or bigint
+    }
+  }
+  return out;
+}
+
 /**
  * Clean config or undefined; the entry survives without it. Never throws. Every config source
  * (form, peer doc, synced list, storage) passes through here, so the date checks live here.
@@ -111,7 +138,7 @@ export function sanitizeTripConfig(raw: unknown): TripConfigBlock | undefined {
   if (cityCoords) out.cityCoords = cityCoords;
   const stops = sanitizeStops(c.stops, destinations);
   if (stops) out.stops = stops;
-  return out;
+  return Object.assign(out, unknownKeys(c, CONFIG_KEYS, CONFIG_EXTRA_MAX));
 }
 
 const STOPS_MAX = 50;
@@ -131,7 +158,7 @@ function sanitizeStops(raw: unknown, destinations: string[]): TripConfigBlock['s
     if (typeof city !== 'string' || city === '__proto__' || !destinations.includes(city)) continue;
     if (seen.has(date)) continue;
     seen.add(date);
-    out.push({ date, city });
+    out.push({ date, city, ...unknownKeys(s, STOP_KEYS, STOP_EXTRA_MAX) });
   }
   out.sort((a, b) => (a.date < b.date ? -1 : 1));
   return out.length > 0 ? out.slice(0, STOPS_MAX) : undefined;
@@ -382,10 +409,13 @@ export function applyRemoteTripMeta(
     changed = true;
   }
   if (remote.config && (newer || !hit.config)) {
-    const config = { ...remote.config };
     // Coordinates are geocoded per device and not always pushed; keep ours rather than drop them.
-    if (!config.cityCoords && hit.config?.cityCoords) config.cityCoords = hit.config.cityCoords;
-    if (JSON.stringify(config) !== JSON.stringify(hit.config)) {
+    // Sanitised again so the keys are in stored order for the text compare.
+    const config = sanitizeTripConfig({
+      ...remote.config,
+      cityCoords: remote.config.cityCoords ?? hit.config?.cityCoords,
+    });
+    if (config && JSON.stringify(config) !== JSON.stringify(hit.config)) {
       hit.config = config;
       changed = true;
     }
@@ -577,6 +607,12 @@ export function readTripSyncQueue(): TripSyncQueue {
   const raw = readJson<{ meta?: unknown; list?: unknown } | null>('local', STORAGE_KEYS.tripSyncQueue, null);
   const meta = Array.isArray(raw?.meta) ? raw.meta.filter((id): id is string => typeof id === 'string') : [];
   return typeof raw?.list === 'string' && raw.list ? { meta, list: raw.list } : { meta };
+}
+
+/** Mark a trip's name/config as waiting to push. */
+export function queueTripMeta(id: string): void {
+  const q = readTripSyncQueue();
+  if (!q.meta.includes(id)) writeJson('local', STORAGE_KEYS.tripSyncQueue, { ...q, meta: [...q.meta, id] });
 }
 
 /** Journal days waiting to push (#631). They queue in key 50, not the outbox, and the wipe drops them too. */

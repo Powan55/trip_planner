@@ -82,16 +82,14 @@ export function vibeFor(key: string | undefined): Vibe {
 /**
  * Synthesize a single-leg `TripConfig` from a TripMeta's config block, or a PLACEHOLDER
  * single-leg config when the meta is registered but carries no config yet, or `null` when the
- * id isn't a known trip at all (⇒ the caller falls through to the default pack). PURE + TOTAL.
+ * meta itself is absent (`getTripConfig` passes a stand-in for an unlisted id). PURE + TOTAL.
  *
  * A-2 (SB-6): join-by-Trip-Token / the `?trip=` handshake register a `TripMeta` with NO
  * `config` block — that is the NORMAL state for a joiner, not an edge case (`TripMeta.config`'s
  * own doc comment: "Absent for … join-by-key"). The old code returned `null` here for that case,
  * so `getTripConfig` fell through to `NEPAL_JAPAN_2026` — the joiner's own trip silently became a
  * 32-day Nepal×Japan itinerary, and `reconcileFirstSnapshot`'s seed branch (`lib/itinerary-remote.ts`)
- * then wrote those 32 Nepal/Japan day shells into the joiner's OWN (empty) Firestore trip. A
- * genuinely unknown id (`meta` itself absent — never joined) still returns `null` so an unrelated
- * lookup keeps falling to the default pack (unchanged, pinned by `trips-pack.test.ts`).
+ * then wrote those 32 Nepal/Japan day shells into the joiner's OWN (empty) Firestore trip.
  */
 export function customTripConfig(meta: TripMeta | undefined | null): TripConfig | null {
   if (!meta) return null;
