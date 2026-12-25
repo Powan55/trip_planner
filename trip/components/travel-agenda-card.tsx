@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { getNowUtcMsForPlace, getTodayInTrip, type TripToday } from '@/lib/trip-now';
 import { useTravelTick } from '@/lib/travel-tick';
-import { offsetForCountry, getCountryForDate, getCityForDate, TRIP_DATES } from '@/core/dates';
+import { offsetForDate, getCityForDate, TRIP_DATES } from '@/core/dates';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import TripAgenda from '@/components/trip-agenda';
 import { sortItemsByTime } from '@/lib/sort-items-by-time';
@@ -19,7 +19,7 @@ import { sortItemsByTime } from '@/lib/sort-items-by-time';
  *
  * @param date optional ISO `YYYY-MM-DD` to force a specific day; when
  * omitted it tracks the live day-in-trip. When passed, the "now" instant / place offset and
- * the header (day number / city) are resolved for THAT day (`getCountryForDate(date)`),
+ * the header (day number / city) are resolved for THAT day (`offsetForDate(date)`),
  * never today's — so a preview across the Dec 18/19 NPT→JST leg boundary derives correctly.
  */
 export default function TravelAgendaCard({ date }: { date?: string } = {}) {
@@ -35,7 +35,7 @@ export default function TravelAgendaCard({ date }: { date?: string } = {}) {
     const t = getTodayInTrip();
     setTodayInTrip(t);
     const target = date ?? t?.date;
-    if (target) setNowUtcMs(getNowUtcMsForPlace(target, offsetForCountry(getCountryForDate(target))));
+    if (target) setNowUtcMs(getNowUtcMsForPlace(target, offsetForDate(target)));
   }, [tickN, date]);
 
   // Reserve height before hydration so the island mount doesn't collapse→expand.
@@ -52,7 +52,6 @@ export default function TravelAgendaCard({ date }: { date?: string } = {}) {
   if (!todayInTrip && !date) return null;
 
   const resolvedDate = date ?? todayInTrip!.date;
-  const resolvedCountry = getCountryForDate(resolvedDate);
   // CHRONOLOGICAL (owner-instructed), matching the planner's day list and the Today panel: timed
   // items ascend by absolute instant (which is what gets the 2027-01-09 date-line day right),
   // untimed ones sink to a stable trailing run. Travel mode used to print the STORED order, so a
@@ -63,7 +62,7 @@ export default function TravelAgendaCard({ date }: { date?: string } = {}) {
   const items = sortItemsByTime(
     getDayPlan(resolvedDate).items,
     resolvedDate,
-    offsetForCountry(resolvedCountry),
+    offsetForDate(resolvedDate),
   );
 
   return (
@@ -76,7 +75,7 @@ export default function TravelAgendaCard({ date }: { date?: string } = {}) {
       onToggle={(item) => updateItem(resolvedDate, item.id, { done: !item.done })}
       ctx={{
         dayDate: resolvedDate,
-        placeOffsetMin: offsetForCountry(resolvedCountry),
+        placeOffsetMin: offsetForDate(resolvedDate),
         nowUtcMs,
       }}
     />

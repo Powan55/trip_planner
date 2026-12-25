@@ -24,6 +24,7 @@
     "loop-check": "node scripts/motion-loops.mjs",
     "marker-check": "node scripts/marker-check.mjs",
     "token-check": "node scripts/token-wrappers.mjs",
+    "country-check": "node scripts/country-words.mjs",
     "budget-check": "node scripts/asset-budget.mjs",
     "precache-budget": "node scripts/precache-budget.mjs",
     "credits-check": "node scripts/credits-check.mjs"

@@ -21,8 +21,7 @@ import {
   TRIP_DATES,
   formatDate,
   formatTimeAmPm,
-  getCountryForDate,
-  offsetForCountry,
+  offsetForDate,
 } from '@/core/dates';
 import { firstClashWith, timeFootprintChanged } from '@/lib/sort-items-by-time';
 import type { ItineraryStore } from '@/hooks/use-itinerary';
@@ -386,7 +385,7 @@ export function clashForOp(op: Op, plans: DayPlan[]): ItineraryItem | undefined 
       // The day's stored items, or none — a day the traveller has never touched has no entry.
       plans.find((p) => p.date === date)?.items ?? [],
       date,
-      offsetForCountry(getCountryForDate(date)),
+      offsetForDate(date),
     );
 
   switch (op.type) {

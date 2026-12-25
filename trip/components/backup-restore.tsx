@@ -6,6 +6,7 @@ import { downloadTripBackup, importTripBackup, backupAgeDays, STALE_BACKUP_DAYS 
 import { savePlans } from '@/lib/itinerary-storage';
 import { isTripRemoteConfigured } from '@/lib/firebase-config';
 import { getActiveTraveler } from '@/lib/token-auth';
+import { loadIce } from '@/core/ice/ice';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import { useMyPlaces } from '@/hooks/use-my-places';
 import { useDocs } from '@/hooks/use-docs';
@@ -117,6 +118,8 @@ export default function BackupRestore() {
   // Guards the confirm button while the async restore runs (a restore reads/writes IndexedDB blobs).
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [hasIce, setHasIce] = useState(false);
+  const [includeIce, setIncludeIce] = useState(false);
   // The FAB seam (see the note above). Radix does not set it.
   useDialogOpenFlag(!!pendingImport);
   // Radix keeps the panel mounted through its close animation, by which point `pendingImport` is
@@ -136,6 +139,7 @@ export default function BackupRestore() {
   const [synced, setSynced] = useState(false);
   useEffect(() => {
     setSynced(isTripRemoteConfigured() && !!getActiveTraveler());
+    setHasIce(Object.keys(loadIce()).length > 0);
   }, []);
 
   const handleExport = async () => {
@@ -146,13 +150,15 @@ export default function BackupRestore() {
       // existing compression pipeline (falls back to plain JSON where CompressionStream is absent).
       // the download mechanics were lifted to `downloadTripBackup()` (a pure lift, same
       // behaviour/error surface) so the sign-out confirm dialog's backup offer can reuse them.
-      const { filename, missing, omitted } = await downloadTripBackup();
+      const { filename, missing, omitted } = await downloadTripBackup(undefined, includeIce);
       const left = missing + omitted;
       const note =
         left > 0
           ? ` ${left} photo${left === 1 ? ' was' : 's were'} left out${omitted > 0 ? ' (the file would be too large to restore)' : ' (not found on this device)'}.`
           : '';
-      setStatus({ kind: 'success', message: `Backed up your trip to ${filename}.${note}` });
+      const withIce = includeIce ? ' with your emergency card' : '';
+      setStatus({ kind: 'success', message: `Backed up your trip to ${filename}${withIce}.${note}` });
+      setIncludeIce(false);
     } catch (e) {
       const tooLarge = e instanceof Error && e.message.startsWith('This trip is too large');
       setStatus({ kind: 'error', message: tooLarge ? e.message : 'Could not back up your trip. Please try again.' });
@@ -251,10 +257,23 @@ export default function BackupRestore() {
           <div className="flex flex-col gap-2 border-hair border-border bg-surface-low px-gut py-4">
             <h3 className="pr pr--l text-ink-hi">Export</h3>
             <p className="text-t-body text-ink-mid">
-              Download your entire trip — <strong className="font-semibold text-ink-hi">journal and
-              photos</strong> too — as a single backup file. Photos beyond the size limit are left out, and
-              you will be told.
+              Download your entire trip — <strong className="font-semibold text-ink-hi">journal,
+              photos and places you have been</strong> too — as a single backup file. Photos
+              beyond the size limit are left out, and you will be told.
             </p>
+            {hasIce && (
+              <label className="flex min-h-tap cursor-pointer items-center gap-2.5 text-t-body text-ink-hi">
+                <input
+                  type="checkbox"
+                  checked={includeIce}
+                  onChange={(e) => setIncludeIce(e.target.checked)}
+                  disabled={exporting}
+                  data-testid="backup-include-ice"
+                  className="h-5 w-5 shrink-0 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+                />
+                Include my emergency card (medical and contact details)
+              </label>
+            )}
             <button
               type="button"
               onClick={handleExport}

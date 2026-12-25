@@ -36,6 +36,20 @@ export type AccountExport = {
 const TRIP_DOCS = ['meta/info', 'budget/model', 'docs/checklist', 'places/list'];
 const TRIP_COLLECTIONS = ['days', 'expenses'];
 
+/** A rescue slot without its copy of the emergency card, or null when nothing else is in it. */
+function rescueWithoutIce(raw: string): string | null {
+  try {
+    const kept = JSON.parse(raw);
+    delete kept.ice;
+    return Object.keys(kept).length > 0 ? JSON.stringify(kept) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Any key ending in `ice`, escaped or not, so a quarantined backup or older account export matches.
+const HOLDS_ICE = /["_:]ice\\*"\s*:/;
+
 function localAppStorage(): Record<string, string> {
   const out: Record<string, string> = {};
   const known = new Set<string>(Object.values(STORAGE_KEYS));
@@ -43,7 +57,14 @@ function localAppStorage(): Record<string, string> {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       // The origin is shared with other sites on the same host, so only this app's keys.
-      if (k !== null && (known.has(k) || k.startsWith('trip:'))) out[k] = localStorage.getItem(k) ?? '';
+      if (k === null || !(known.has(k) || k.startsWith('trip:'))) continue;
+      // D-917: the emergency card only goes in a trip backup, and only when ticked there.
+      if (k === STORAGE_KEYS.ice || k.endsWith(':ice')) continue;
+      const raw = localStorage.getItem(k) ?? '';
+      if (/corrupt$/i.test(k) && HOLDS_ICE.test(raw)) continue;
+      const rescue = k === STORAGE_KEYS.localRescue || k.endsWith(':localRescue');
+      const value = rescue ? rescueWithoutIce(raw) : raw;
+      if (value !== null) out[k] = value;
     }
   } catch {
     /* storage disabled */
