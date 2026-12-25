@@ -2720,6 +2720,8 @@ D-326 measured the auth panel's **fill** against the cover — 1.74:1 — and ru
 
 ---
 
+**Amended 2026-12-25 (#1217), also for D-340.** Two clauses end: "any new aggregate must carry the `isLeg` skip" and "chunks are `LEGS`". Money on a leg this device does not know is now kept and synced. Spending on it shows as "Unassigned", counts as USD in the total and settles on its own; a budget set for it is kept but not counted, and per-day views still skip it. A snapshot never makes the device create a remote expense doc for such a leg. A budget amount for it is sent only under the stamp that amount already has, and never as a clear. Known limit: a category budget cleared offline just before its leg disappears is not sent, so the old amount comes back. The first rule stands: no leg check in a sanitizer.
+
 ### D-340 · Amends D-339 (fulfils its own "Changes if" — the remote layer stopped hardcoding its leg list, for expenses) · (issue #85, root-caused in #43, 2026-08-17) · The expenses remote-sync seam derives its chunk set from the ACTIVE pack's real `LEGS` instead of a private `['nepal', 'japan']` copy, and no dual-read window is needed because no client has ever written a custom trip's expense chunk under any key
 
 **Decision.** `lib/expenses-remote.ts:35` (`const LEGS: readonly Leg[] = ['nepal', 'japan'] as const`) and `lib/expenses-ports.ts:34` (`for (const leg of ['nepal', 'japan'] as const)`) are deleted. Both files now `import { LEGS } from '@/core/budget/model'` — the same pack-derived, module-load-resolved constant D-339's `isLeg` already reads (`nepal`/`japan` for the default pack, `main` for a custom single-leg trip). Every `leg !== 'nepal' && leg !== 'japan'` / `d.id !== 'nepal' && d.id !== 'japan'` guard becomes `!LEGS.includes(...)`.

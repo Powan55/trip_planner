@@ -21,7 +21,8 @@ function legRows(list: Expense[], leg: Leg): Expense[] {
 
 /**
  * Expense `ChunkSync` for the offline outbox. Chunk = a leg of the ACTIVE pack — `LEGS` from
- * `core/budget/model.ts` (`'nepal'` | `'japan'` for the default pack; `'main'` for a custom trip).
+ * `core/budget/model.ts` (`'nepal'` | `'japan'` for the default pack; `'main'` for a custom trip),
+ * plus any other leg the rows carry.
  * - `chunkDiff` = the legs whose row-set changed prev→next (per-leg JSON compare, inlined so
  * this module keeps NOT statically importing `expenses-remote` — firebase stays off the
  * dormant hot path).
@@ -32,7 +33,7 @@ const expensesChunkSync: ChunkSync<Expense[]> = {
   domain: 'expenses',
   chunkDiff(prev, next) {
     const changed: string[] = [];
-    for (const leg of LEGS) {
+    for (const leg of new Set<Leg>([...LEGS, ...prev.map((e) => e.leg), ...next.map((e) => e.leg)])) {
       if (JSON.stringify(legRows(prev, leg)) !== JSON.stringify(legRows(next, leg))) {
         changed.push(leg);
       }
