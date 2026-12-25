@@ -129,6 +129,10 @@ jobs:
       - name: Install
         run: npm ci
 
+      # After Install because it reads the source with TypeScript. Counts per file may fall, not rise.
+      - name: Country words
+        run: node scripts/country-words.mjs --self-test && node scripts/country-words.mjs
+
       # next.config.js has typescript.ignoreBuildErrors: false, so this also
       # runs during the build. Running it first gives a clearer failure.
       - name: Typecheck

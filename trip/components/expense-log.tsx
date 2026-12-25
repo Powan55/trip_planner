@@ -5,6 +5,8 @@ import { Plus, Pencil, Trash2, ReceiptText, Users } from 'lucide-react';
 import { CATEGORY_COLORS, type ItineraryCategory } from '@/lib/trip-data';
 import { legCurrency, formatMoney, isLeg } from '@/core/budget/model';
 import type { Expense } from '@/core/budget/expenses';
+import { isDefaultTrip } from '@/core/trips';
+import { legLabel } from '@/lib/leg-label';
 
 /**
  * The expense log (extracted from budget-panel in a light module split — behavior
@@ -29,6 +31,8 @@ export default function ExpenseLog({
     () => [...expenses].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0)),
     [expenses],
   );
+  // On a phone the category gets its own line, so a leg name of any length has room to wrap.
+  const stacked = !isDefaultTrip();
 
   return (
     <div className="mt-6 border-hair border-[color:hsl(var(--border))] bg-[rgb(var(--surface-low))]" data-testid="expense-log">
@@ -85,9 +89,9 @@ export default function ExpenseLog({
               <li
                 key={e.id}
                 data-testid={`expense-item-${e.id}`}
-                className="r [--cols:auto_1fr_auto_auto] !items-center"
+                className={`r !items-center ${stacked ? '[--cols:1fr_auto_auto] sm:[--cols:auto_1fr_auto_auto]' : '[--cols:auto_1fr_auto_auto]'}`}
               >
-                <span className={`chip shrink-0 capitalize ${colors.text}`}>{e.category}</span>
+                <span className={`chip shrink-0 capitalize ${stacked ? 'max-sm:col-span-3 max-sm:justify-self-start' : ''} ${colors.text}`}>{e.category}</span>
                 {/* 🔴 — MOBILE-ONLY UNCLIP. Measured on a real 390px shoot: this row spends
                     ~150 of its ~241px inner width on the shrink-0 category chip + the two 44px
                     (a11y-floor) icon buttons + three 12px gaps, leaving the text column ~89px. With
@@ -103,7 +107,7 @@ export default function ExpenseLog({
                 <div className="min-w-0 flex-1">
                   <p className="num text-t-body text-ink-hi sm:truncate" data-testid={`expense-item-${e.id}-amount`}>
                     {formatMoney(e.amount, cur)}
-                    <span className="ml-1.5 font-machine text-t-micro uppercase tracking-[0.11em] text-ink-mid">· {isLeg(e.leg) ? e.leg : 'Unassigned'}</span>
+                    <span className={`ml-1.5 font-machine text-t-micro uppercase tracking-[0.11em] text-ink-mid${stacked ? ' [overflow-wrap:anywhere]' : ''}`}>· {isLeg(e.leg) ? legLabel(e.leg) : 'Unassigned'}</span>
                     {splitCount > 0 && (
                       <span
                         data-testid={`expense-item-${e.id}-split`}
