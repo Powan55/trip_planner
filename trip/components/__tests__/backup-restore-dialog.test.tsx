@@ -39,7 +39,8 @@ vi.mock('@/lib/trip-backup', () => ({
 }));
 
 import BackupRestore from '@/components/backup-restore';
-import { importTripBackup } from '@/lib/trip-backup';
+import { downloadTripBackup, importTripBackup } from '@/lib/trip-backup';
+import { clearIce, saveIce } from '@/core/ice/ice';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -278,5 +279,64 @@ describe('BackupRestore — the outcome reports what was actually restored', () 
     const text = must('backup-status').textContent ?? '';
     expect(text).toContain('Trip restored — itinerary is back.');
     expect(text).toContain('Not restored (storage is full): photos and expenses.');
+  });
+});
+
+describe('BackupRestore — the emergency card box', () => {
+  const box = () => q<HTMLInputElement>('backup-include-ice');
+  const remount = () => {
+    act(() => root.unmount());
+    root = createRoot(container);
+    act(() => root.render(createElement(BackupRestore)));
+  };
+  const backUp = () => act(async () => must('backup-export-button').click());
+
+  beforeEach(() => {
+    vi.mocked(downloadTripBackup).mockReset();
+    vi.mocked(downloadTripBackup).mockResolvedValue({ filename: 'f', missing: 0, omitted: 0 });
+  });
+  afterEach(() => clearIce());
+
+  it('is not shown when the card is empty', async () => {
+    expect(box()).toBeNull();
+    await backUp();
+    expect(downloadTripBackup).toHaveBeenLastCalledWith(undefined, false);
+  });
+
+  it('is a labelled native box, off at first and off again after a backup that worked', async () => {
+    saveIce({ bloodType: 'O neg' });
+    remount();
+    expect(box()!.type).toBe('checkbox');
+    expect(box()!.tabIndex).toBe(0);
+    expect(box()!.labels![0].textContent).toBe('Include my emergency card (medical and contact details)');
+    expect(box()!.checked).toBe(false);
+
+    const stored = JSON.stringify({ ...localStorage });
+    act(() => box()!.click());
+    expect(box()!.checked).toBe(true);
+    await backUp();
+    expect(downloadTripBackup).toHaveBeenLastCalledWith(undefined, true);
+    expect(must('backup-status').textContent).toBe('Backed up your trip to f with your emergency card.');
+    expect(box()!.checked).toBe(false);
+    await backUp();
+    expect(must('backup-status').textContent).toBe('Backed up your trip to f.');
+    expect(downloadTripBackup).toHaveBeenLastCalledWith(undefined, false);
+
+    act(() => box()!.click());
+    remount();
+    expect(box()!.checked).toBe(false);
+    expect(JSON.stringify({ ...localStorage })).toBe(stored);
+  });
+
+  it('stays ticked when the backup fails, so a retry still includes the card', async () => {
+    saveIce({ bloodType: 'O neg' });
+    remount();
+    act(() => box()!.click());
+    vi.mocked(downloadTripBackup).mockRejectedValueOnce(new Error('nope'));
+    await backUp();
+    expect(q('backup-error')).not.toBeNull();
+    expect(box()!.checked).toBe(true);
+    await backUp();
+    expect(downloadTripBackup).toHaveBeenLastCalledWith(undefined, true);
   });
 });
