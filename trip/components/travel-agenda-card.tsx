@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { getNowUtcMsForPlace, getTodayInTrip, type TripToday } from '@/lib/trip-now';
 import { useTravelTick } from '@/lib/travel-tick';
-import { offsetForDate, getCityForDate, TRIP_DATES } from '@/core/dates';
+import { offsetForDate, getCityForDate, TRIP_DATES, TRIP_DATES_PENDING } from '@/core/dates';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import TripAgenda from '@/components/trip-agenda';
 import { sortItemsByTime } from '@/lib/sort-items-by-time';
@@ -70,7 +70,7 @@ export default function TravelAgendaCard({ date }: { date?: string } = {}) {
       variant="travel"
       items={items}
       date={resolvedDate}
-      dayNumber={TRIP_DATES.indexOf(resolvedDate) + 1}
+      dayNumber={TRIP_DATES_PENDING ? '—' : TRIP_DATES.indexOf(resolvedDate) + 1}
       city={getCityForDate(resolvedDate)}
       onToggle={(item) => updateItem(resolvedDate, item.id, { done: !item.done })}
       ctx={{

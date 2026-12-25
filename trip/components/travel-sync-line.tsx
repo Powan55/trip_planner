@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getCountryForDate, TRIP_DATES } from '@/core/dates';
+import { getCountryForDate, TRIP_DATES, TRIP_DATES_PENDING } from '@/core/dates';
 import { useOnline } from '@/hooks/use-online';
 
 /**
@@ -64,8 +64,8 @@ export default function TravelSyncLine({ date }: { date: string }) {
       <div className="f">
         <dt className="k">Day</dt>
         <dd className="v">
-          {dayNumber > 0 ? dayNumber : '—'}
-          <span className="text-ink-lo"> / {TRIP_DATES.length}</span>
+          {dayNumber > 0 && !TRIP_DATES_PENDING ? dayNumber : '—'}
+          {!TRIP_DATES_PENDING && <span className="text-ink-lo"> / {TRIP_DATES.length}</span>}
         </dd>
       </div>
       <div className="f f--now">

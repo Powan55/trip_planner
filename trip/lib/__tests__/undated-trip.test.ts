@@ -177,8 +177,8 @@ async function wordsOn(screen: string): Promise<string> {
   return [document.body.textContent, spacedText(), ...labels].join('\n').replace(/\s+/g, ' ');
 }
 
-/** A day nobody chose: the placeholder in any form, a one-day trip, or a count towards it. */
-const MADE_UP = /2099|\bDec(ember)? 31\b|\bThu(rsday)?,? (Dec|31)|\b1 ?(trip )?days?\b|\/ ?1\b|T−|\bNaN\b|Invalid Date|undefined|\bon No date|countdown is on/i;
+/** A day nobody chose: the placeholder in any form, a one-day trip, or a count towards it. "1 Day —" is a plan count beside an empty day. */
+const MADE_UP = /2099|\bDec(ember)? 31\b|\bThu(rsday)?,? (Dec|31)|\b1 ?(trip )?days?\b(?! ?—)|\/ ?1\b|T−|\bNaN\b|Invalid Date|undefined|\bon No date|countdown is on/i;
 
 describe('screens of a trip without dates', () => {
   beforeEach(() => {

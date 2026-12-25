@@ -119,8 +119,14 @@ export default function TravelHeroCard({ date }: { date?: string } = {}) {
         <h2 id="travel-hero-title">
           <span className="l">Day</span>{' '}
           <span className="v !text-n-lg">
-            {resolvedDayNumber}
-            <small>/{TRIP_DATES.length}</small>
+            {TRIP_DATES_PENDING ? (
+              <>&mdash;</>
+            ) : (
+              <>
+                {resolvedDayNumber}
+                <small>/{TRIP_DATES.length}</small>
+              </>
+            )}
           </span>{' '}
           <span className="f">{resolvedCity}</span>
         </h2>
