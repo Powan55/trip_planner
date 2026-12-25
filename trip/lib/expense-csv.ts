@@ -1,5 +1,6 @@
-import { legCurrency } from '@/core/budget/model';
+import { isLeg, legCurrency } from '@/core/budget/model';
 import type { Expense } from '@/core/budget/expenses';
+import { legLabel } from '@/lib/leg-label';
 
 /**
  * Expense → CSV export — a pure, framework-free serializer (no CSV dependency;
@@ -62,7 +63,7 @@ export function expensesToCsv(expenses: readonly Expense[]): string {
   for (const e of expenses) {
     const fields = [
       e.date ?? '',
-      e.leg,
+      isLeg(e.leg) ? legLabel(e.leg) : 'Unassigned',
       e.category,
       legCurrency(e.leg),
       String(e.amount),

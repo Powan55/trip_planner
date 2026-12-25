@@ -5343,6 +5343,18 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** the new address goes live, which ends the hotfix line.
 
+### D-917 · Changes D-790, extends D-227 · One backup format that carries the trip (issue #1222, 2026-12-25)
+
+**Decision.** The backup file gains optional top-level keys: `trip` (name and stored config), `history` (visited cities, countries and confirmations, without the last-check day), `ice`, and `log` (reserved, not written yet, no trip ids). `version` stays 1 and the keys stay outside `domains`, so v7.10.3 restores the file for the same trip and refuses it for another without writing anything. The built-in trip writes `trip` only once it was renamed or configured. No other trip's id goes in the file. The new keys count towards the size budget, ahead of the photos. Restore ignores them for now (#1243).
+
+**Changes D-790.** The emergency card may go in a backup, only when its box is ticked for that file. The box starts off and is never stored. The sign-out backup and the account export never include it, and the export also skips a quarantined file that holds one. Deleting the card does not reach such a quarantined copy; it goes with sign-out or with forgetting the trip.
+
+**Extends D-227.** The file also carries the trip and the travel history. D-314 and D-320 stand: the history is never synced, and the file is the person's own copy.
+
+**Why.** A backup without the trip's dates, stops and currency could not rebuild a custom trip on another device.
+
+**Changes if:** a key has to change meaning, which needs a version bump and a migration.
+
 ### D-905 · Replaces D-005 · Amends D-012, D-797, D-511, D-339, D-340 · A trip is one record; stops carry dates, legs are money buckets (issue #1217, 2026-12-25)
 
 **Decision.** A trip's config may hold `legs: {id, name, currency}[]`, and each stop may name one with `legId`. The city and leg for a date come from the last stop on or before it. Before the first stop, or for a stop without a `legId`, it is the first leg. A leg stores no dates, so returning to a country reuses its leg. A config without `legs` still gives the single `main` leg. Leg ids are permanent, never renamed or reused. A leg with a bad name or an unsupported currency is kept, because money is stored under its id.
@@ -5377,3 +5389,25 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Trips without dates (issue #1218; changes D-342).** A trip may have no dates: `start` and `end` are both absent, and its stops keep their order without a `date` (dates left on the stops are dropped). One missing, empty or malformed date is still refused, and destinations stay required. The trip opens on D-342's placeholder day, marked `undated`, and `tripPhase` reads it as an idea. That day is never shown as a date, and a new expense gets none. Plans, map anchors and shared links set to that day stay there until dates are set, and must all be moved then. A trip whose details are still loading uses the same day but is labelled differently. D-342's rule stands: such a trip is never in progress. Versions before this one drop an undated config, v7.10.3 included, so no released build may create one before this ships.
 
 **Changes if:** an item gets its own zone control, or a trip must cross more than 24 hours of offset.
+
+### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
+
+**Decision.** The new site uses its own Firebase project with the rules in `firestore.next.rules`. Every request needs an account with an email. A trip is open only to the accounts in its `members` map; a missing trip, or a list that is missing, malformed or has no owner, is closed to everyone. Only owners manage members, a trip always keeps one, and owners are equal: any of them can add an account directly or remove another. Joining otherwise takes a single-use invite that lasts 7 days. An account's own documents are readable by that account only. Each trip holds one of 50 numbered slots, which caps trips per account. A deleted trip keeps a dated marker, so its id cannot be used again. An unverified email is enough to sync.
+
+**Why.** One list decides who gets in, an owner controls it, and damaged data closes a trip.
+
+**Consequences.** A trip has to be created before it can be read, and its content deleted before it is closed. A new top-level field on `profile/identity` or `meta/info` needs the rules published first. Rules cannot count writes per day, so that limit lives elsewhere. D-662's single-use invites carry over.
+
+**Proof.** `scripts/rules-next-check.mjs` runs on every pull request in the `rules-check` job. It repeats each guarded refusal with the guard taken out and expects it to go through.
+
+**Changes if:** the free plan's daily quota forces a different document layout, or a public read of a trip is ever wanted.
+
+### D-921 · Amends D-379, cites D-302 · Browser checks run in three shards, and screenshots are advisory on pull requests into `dev` (issue #1221, 2026-12-25)
+
+**Decision.** The behavioural suite runs in three shards. One job with the existing required name collects them and passes only if every shard succeeded; failed, cancelled and skipped all fail it. Off pull requests that job has another name, so a skipped check from a branch push cannot satisfy the requirement. On a pull request into `dev`, any failure of the screenshot compare step is a warning, a crash or an empty run included; install and build are not excused. It still fails a pull request into `main` and a push to `dev`. D-302 clause 5 stands: both E2E jobs keep the pull-request condition and stay off the deploy.
+
+**Why.** A green pull request took about 35 minutes, and nearly half of the failed runs were screenshot differences. No required check name changes, so branch protection does not either.
+
+**Consequences.** Screenshot drift can collect on `dev` and has to be cleared before a release into `main`. Branches cut before this must take `dev` before their next push. Merge a hotfix into `main` before opening its pull request into `dev`: checks belong to the commit, and an excused screenshot check would count for both.
+
+**Changes if:** drift on `dev` regularly holds up a release.

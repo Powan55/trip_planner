@@ -1,4 +1,4 @@
-import { test, expect, isConciergeWired } from './fixtures';
+import { test, expect, isConciergeWired, seedTrip } from './fixtures';
 import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -13,29 +13,10 @@ import AxeBuilder from '@axe-core/playwright';
  * direct visit to a gated route shows an honest empty-state card (no redirect — static
  * export). The default trip's nav is proven unchanged (spot-check only; the full net is
  * `nav-consolidation.spec.ts`).
- *
- * Seeding a custom trip is a plain localStorage write (`tripPlannerActiveTrip` = any
- * non-default id) — `isDefaultTrip()` only compares the pointer, so no Settings-UI
- * round-trip is needed (mirrors the traveler-stance tests in
- * `multi-trip-isolation.spec.ts`).
  */
 
 const PHONE = { width: 390, height: 844 } as const;
 const DESKTOP = { width: 1280, height: 900 } as const;
-const CUSTOM_TRIP_ID = '11111111-2222-4333-8444-555566667777';
-
-async function seedCustomTrip(page: Page) {
-  await page.addInitScript(
-    ({ id }: { id: string }) => {
-      window.localStorage.setItem('tripPlannerActiveTrip', id);
-      window.localStorage.setItem(
-        'tripPlannerKnownTrips',
-        JSON.stringify([{ id, name: 'Bali Getaway', joinedAt: 1 }]),
-      );
-    },
-    { id: CUSTOM_TRIP_ID },
-  );
-}
 
 async function goto(page: Page, path: string) {
   await page.goto(path, { waitUntil: 'load' });
@@ -62,11 +43,11 @@ test.describe('custom trip — nav gating', () => {
   test('navbar desktop row shows the custom four, brand is the trip name, N×J links are gone', async ({
     page,
   }) => {
-    await seedCustomTrip(page);
+    await seedTrip(page);
     await page.setViewportSize(DESKTOP);
     await goto(page, '/');
 
-    await expect(page.getByTestId('navbar-brand')).toHaveText('Bali Getaway');
+    await expect(page.getByTestId('navbar-brand')).toHaveText('Harbour Loop');
 
     // D-231: custom-trip primaries = Today · Plan · Map · Journal (Guides is
     // defaultTripOnly → dropped; the vacated seat is refilled by the promoted Journal).
@@ -135,12 +116,12 @@ test.describe('custom trip — nav gating', () => {
     );
 
     // Now switch to the custom trip. `addInitScript` applies from the NEXT navigation on.
-    await seedCustomTrip(page);
+    await seedTrip(page);
     await goto(page, '/');
     // Guard the guard: prove the custom trip is really the active one, so a seed that silently
     // failed would show up as a red here instead of turning the assertion below into "the
     // concierge is present on the default trip" (which the probe already established).
-    await expect(page.getByTestId('navbar-brand')).toHaveText('Bali Getaway');
+    await expect(page.getByTestId('navbar-brand')).toHaveText('Harbour Loop');
 
     // The actual claim. Fixtures seed a signed-in traveler, so the traveler gate is satisfied and
     // the trip gate is the only one left under test.
@@ -154,7 +135,7 @@ test.describe('custom trip — nav gating', () => {
   test('the bottom tab bar is the 5-tab custom set: Today/Plan/Map/Journal/More (D-231)', async ({
     page,
   }) => {
-    await seedCustomTrip(page);
+    await seedTrip(page);
     await page.setViewportSize(PHONE);
     await goto(page, '/');
 
@@ -183,7 +164,7 @@ test.describe('custom trip — nav gating', () => {
   test('the command palette lacks Nepal/Japan/Flights (and their sub-anchors) on a custom trip', async ({
     page,
   }) => {
-    await seedCustomTrip(page);
+    await seedTrip(page);
     await page.setViewportSize(DESKTOP);
     await goto(page, '/');
 
@@ -198,7 +179,7 @@ test.describe('custom trip — nav gating', () => {
   test('a direct visit to /nepal/ shows the empty-state card with working links, no redirect', async ({
     page,
   }) => {
-    await seedCustomTrip(page);
+    await seedTrip(page);
     await goto(page, '/nepal/');
 
     await expect(page).toHaveURL(/\/nepal\/?$/);
@@ -218,8 +199,8 @@ test.describe('custom trip: expense split roster is derived, not the hardcoded N
   test('the split payer chips offer the signed-in traveler (self) and NOT Alina/Rhea/Milo', async ({
     page,
   }) => {
-    // Sign in a traveler on a fresh custom trip (no expenses yet) ⇒ the derived roster is [self].
-    await seedCustomTrip(page);
+    // Sign in a traveler on a custom trip whose expenses name nobody ⇒ the derived roster is [self].
+    await seedTrip(page);
     await page.addInitScript(() => {
       window.localStorage.setItem('tripPlannerToken', 'Kenji');
       window.localStorage.setItem('tripPlannerUserName', 'Kenji');
