@@ -1357,7 +1357,10 @@ describe('the file carries the trip itself', () => {
     cityCoords: { 'Port Alder': { latitude: 10.5, longitude: 20.5 } },
     stops: [{ date: '2031-05-05', city: 'Merrow Bay' }],
     homeTz: 'Europe/Lisbon',
-    legs: [{ id: 'main', name: 'Exampleland' }, { id: 'leg-2', name: 'Samplia' }],
+    legs: [
+      { id: 'main', name: 'Exampleland', currency: 'EUR' },
+      { id: 'leg-2', name: 'Samplia', currency: 'EUR' },
+    ],
     updatedAt: 1,
   };
   const frozen = () => readFileSync(join(__dirname, '__fixtures__', 'trip-backup-v7.10.3.json'), 'utf8');
