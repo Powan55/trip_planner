@@ -232,8 +232,8 @@ export const STORAGE_KEYS = {
    */
   localRescue: 'nepal_japan_local_rescue',
   /**
-   * local (key 55, D-790): emergency card, medical and contact details. Device-only: no sync,
-   * share, backup or concierge path reads it. Trip-scoped. core/ice/ice.ts.
+   * local (key 55, D-790): emergency card, medical and contact details. No sync, share or
+   * concierge path reads it; a backup only when asked (D-917). Trip-scoped. core/ice/ice.ts.
    */
   ice: 'nepal_japan_ice',
   /** local (key 56, D-801): values this device lost in a merge. Device-only. core/sync/conflict-store.ts. */
