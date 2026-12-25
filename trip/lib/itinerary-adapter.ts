@@ -1,4 +1,5 @@
 import { formatDate, type ItineraryCategory } from '@/lib/trip-data';
+import { PLACEHOLDER_DATE } from '@/core/trips';
 import type { Recommendation } from '@/lib/nepal-data';
 import type { PhotoSpot } from '@/lib/photography-data';
 import type { MapMarker } from '@/lib/map-data';
@@ -76,6 +77,7 @@ export function nightlifeSourceId(id: string): string {
 export function formatPlacementSummary(placements: ReadonlyArray<{ date: string }>): string {
   if (placements.length === 0) return '';
   if (placements.length === 1) {
+    if (placements[0].date === PLACEHOLDER_DATE) return 'In your plan';
     // formatDate -> "Tue, Dec 12"; drop the weekday for a tight pill.
     return `On ${formatDate(placements[0].date).replace(/^[A-Za-z]+,\s*/, '')}`;
   }

@@ -38,6 +38,8 @@ export interface TripConfig {
    * (enforced by a unit assertion, not runtime code). */
   start: string;
   end: string;
+  /** The trip has no dates yet; `start` and `end` are the placeholder day. */
+  undated?: true;
   /** ≥ 1 ordered legs. The DEFAULT pack has exactly the two legacy legs. */
   legs: TripLeg[];
   /** Content-bundle key resolved by core/content/registry.ts. Default: 'nepal-japan-2026'. */

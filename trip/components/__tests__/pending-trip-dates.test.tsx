@@ -9,11 +9,11 @@ import { act } from 'react-dom/test-utils';
 
 const PENDING = 'Trip details not loaded yet';
 
-vi.mock('@/core/dates', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/core/dates')>()),
-  TRIP_DATES_PENDING: true,
-  TRIP_DATE_LABEL: 'Trip details not loaded yet',
-}));
+vi.mock('@/core/trips', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('@/core/trips')>();
+  const day = orig.PLACEHOLDER_DATE;
+  return { ...orig, getActiveTrip: () => ({ ...orig.getActiveTrip(), start: day, end: day }) };
+});
 
 vi.mock('@/lib/trip-now', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/trip-now')>()),

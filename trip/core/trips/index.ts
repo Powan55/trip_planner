@@ -18,7 +18,7 @@ import { customTripConfig } from './custom';
 
 export type { TripConfig, TripLeg } from './model';
 export { legForDate, cityForDate } from './model';
-export { buildDayShells, isPlaceholderSpan } from './custom';
+export { buildDayShells, isPlaceholderSpan, tripPhase, PLACEHOLDER_DATE, type TripPhase } from './custom';
 
 /** Default pack id — LOCAL-ONLY since #10 (no remote path; lib/firebase-config's getTripId()
  * returns '' for it). Single source of truth is the gateway; re-exported for existing importers. */

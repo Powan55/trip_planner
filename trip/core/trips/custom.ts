@@ -82,21 +82,27 @@ export function vibeFor(key: string | undefined): Vibe {
 
 const dayBefore = (iso: string) => new Date(Date.parse(iso) - 86_400_000).toISOString().slice(0, 10);
 
+type DatedStops = NonNullable<TripConfig['stops']>;
+
 /** The stored legs with their first and last day in the trip; a leg no stop reaches spans all of it. */
-function legsFromStops(c: TripConfigBlock, legs: NonNullable<TripConfigBlock['legs']>): TripLeg[] {
-  const stops = c.stops ?? [];
+function legsFromStops(
+  c: TripConfigBlock,
+  legs: NonNullable<TripConfigBlock['legs']>,
+  trip: { start: string; end: string },
+  stops: DatedStops,
+): TripLeg[] {
   const first = legs[0].id;
   const spans = new Map<string, { start: string; end: string }>();
   // Until the first stop the trip is on its first leg.
-  [{ date: c.start, legId: first }, ...stops].forEach(({ date, legId = first }, i) => {
-    const last = i < stops.length ? dayBefore(stops[i].date) : c.end;
-    const start = date < c.start ? c.start : date;
-    const end = last > c.end ? c.end : last;
+  [{ date: trip.start, legId: first }, ...stops].forEach(({ date, legId = first }, i) => {
+    const last = i < stops.length ? dayBefore(stops[i].date) : trip.end;
+    const start = date < trip.start ? trip.start : date;
+    const end = last > trip.end ? trip.end : last;
     if (start > end) return;
     spans.set(legId, { start: spans.get(legId)?.start ?? start, end });
   });
   return legs.map((leg) => {
-    const { start, end } = spans.get(leg.id) ?? c;
+    const { start, end } = spans.get(leg.id) ?? trip;
     return {
       id: leg.id,
       countryLabel: leg.name,
@@ -105,7 +111,7 @@ function legsFromStops(c: TripConfigBlock, legs: NonNullable<TripConfigBlock['le
       end,
       contentKey: leg.id,
       utcOffsetMin: 0,
-      fallbackCity: stops.find((s) => (s.legId ?? first) === leg.id)?.city ?? c.destinations[0],
+      fallbackCity: c.stops?.find((s) => (s.legId ?? first) === leg.id)?.city ?? c.destinations[0],
     };
   });
 }
@@ -128,28 +134,33 @@ export function customTripConfig(meta: TripMeta | undefined | null): TripConfig 
   if (!c) return placeholderTripConfig(meta);
   const countryLabel = c.destinations.join(' × ');
   const currency = c.currency ?? 'USD';
+  const undated = c.start === undefined;
+  const start = c.start ?? PLACEHOLDER_DATE;
+  const end = c.end ?? PLACEHOLDER_DATE;
+  const stops = c.stops?.filter((s): s is DatedStops[number] => s.date !== undefined) ?? [];
   return {
     id: meta.id,
     label: meta.name,
-    start: c.start,
-    end: c.end,
+    start,
+    end,
     contentRef: 'empty',
     legs: c.legs
-      ? legsFromStops(c, c.legs)
+      ? legsFromStops(c, c.legs, { start, end }, stops)
       : [
           {
             id: 'main',
             countryLabel,
             currency,
-            start: c.start,
-            end: c.end,
+            start,
+            end,
             contentKey: 'main',
             utcOffsetMin: 0,
             fallbackCity: c.destinations[0],
           },
         ],
-    // Conditional spread: a config without stops yields a TripConfig with no `stops` key at all.
-    ...(c.stops ? { stops: c.stops } : {}),
+    // Conditional spread: a config without dated stops yields a TripConfig with no `stops` key at all.
+    ...(stops.length > 0 ? { stops } : {}),
+    ...(undated ? { undated } : {}),
   };
 }
 
@@ -193,10 +204,19 @@ const PLACEHOLDER_CITY = 'Somewhere';
  * `new Date(TRIP_DATES[0] + 'T12:00:00')`, which on `[]` is `new Date('undefinedT12:00:00')` →
  * Invalid Date), so a zero-day span would be a fresh crash of exactly the class SB-6 fixed.
  */
-const PLACEHOLDER_DATE = '2099-12-31';
+export const PLACEHOLDER_DATE = '2099-12-31';
 
-export function isPlaceholderSpan(trip: { start: string; end: string }): boolean {
+export function isPlaceholderSpan(trip: { start?: string; end?: string }): boolean {
   return trip.start === PLACEHOLDER_DATE && trip.end === PLACEHOLDER_DATE;
+}
+
+export type TripPhase = 'idea' | 'upcoming' | 'active' | 'past';
+
+/** Where a trip stands on the day `today` ('YYYY-MM-DD'). For the open trip pass `getTripDayDate()`. */
+export function tripPhase(trip: { start?: string; end?: string }, today: string): TripPhase {
+  if (!trip.start || !trip.end || isPlaceholderSpan(trip)) return 'idea';
+  if (today < trip.start) return 'upcoming';
+  return today > trip.end ? 'past' : 'active';
 }
 
 /**

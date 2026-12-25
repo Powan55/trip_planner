@@ -2,7 +2,7 @@
 
 import { useItineraryContext } from '@/components/itinerary-provider';
 import PrintButton from '@/components/print-button';
-import { offsetForDate } from '@/core/dates';
+import { offsetForDate, TRIP_DATES_PENDING } from '@/core/dates';
 import { getActiveTrip, isDefaultTrip } from '@/core/trips';
 import { JOURNEYS, BOOKED_STAYS } from '@/lib/booking-data';
 import { describeItemTime } from '@/lib/item-time-display';
@@ -53,7 +53,8 @@ export default function PrintItinerary() {
               trip name — the same leak class the bookings block below is gated against. */}
           <h2>{getActiveTrip().label} — day by day</h2>
           <p className="print-meta">
-            {TRIP_DATE_LABEL} · {days.length} days
+            {TRIP_DATE_LABEL}
+            {!TRIP_DATES_PENDING && ` · ${days.length} days`}
           </p>
         </header>
 

@@ -18,9 +18,10 @@ import { getSyncCode, setSyncCode, nameHintFlag } from '@/core/storage/gateway';
 import { parseTripToken } from '@/core/trips/registry';
 import { useActiveTraveler } from '@/hooks/use-active-traveler';
 import { withBasePath } from '@/lib/utils';
-import { TRIP_START, TRIP_END } from '@/lib/trip-data';
-import { TRIP_DATE_LABEL, TRIP_DATES_PENDING } from '@/core/dates';
-import { getNow } from '@/lib/trip-now';
+import { getActiveTrip, tripPhase } from '@/core/trips';
+import { TRIP_START } from '@/lib/trip-data';
+import { TRIP_DATE_LABEL } from '@/core/dates';
+import { getNow, getTripDayDate } from '@/lib/trip-now';
 import { computeCountdown, type Countdown } from '@/lib/countdown';
 import { usePathname } from 'next/navigation';
 import { isLegalRoute } from '@/lib/legal-route';
@@ -1221,14 +1222,15 @@ function CompactCountdown() {
   // Reserve height before hydration so the card doesn't jump (no layout shift / overflow).
   if (!cd) return <div className="h-[58px]" aria-hidden="true" />;
 
-  if (TRIP_DATES_PENDING) {
+  const phase = tripPhase(getActiveTrip(), getTripDayDate());
+  if (phase === 'idea') {
     return <p className="text-t-body text-ink-hi text-center">{TRIP_DATE_LABEL}</p>;
   }
 
-  if (cd.isPast) {
+  if (phase !== 'upcoming') {
     return (
       <p className="text-t-body text-ink-hi text-center">
-        {getNow() > TRIP_END ? 'The trip has ended.' : 'The trip is under way.'}
+        {phase === 'past' ? 'The trip has ended.' : 'The trip is under way.'}
       </p>
     );
   }

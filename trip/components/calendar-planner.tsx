@@ -57,6 +57,8 @@ import {
   effectiveStartMinutes,
   formatTimeAmPm,
   offsetForDate,
+  TRIP_DATE_LABEL,
+  TRIP_DATES_PENDING,
 } from '@/core/dates';
 import { daySunTimes } from '@/lib/sun-times';
 import { unplannedGapsByItemId } from '@/lib/unplanned-gap';
@@ -117,7 +119,7 @@ function PlanDensity({ meta, selectedDate }: { meta: DayStripDateMeta[]; selecte
       <div className="sec">
         <h3 className="pr pr--l text-ink-hi">Plan density</h3>
         <span className="sub">
-          {total} items · {meta.length} days
+          {total} items · {TRIP_DATES_PENDING ? TRIP_DATE_LABEL : `${meta.length} days`}
         </span>
       </div>
       <div
@@ -125,9 +127,11 @@ function PlanDensity({ meta, selectedDate }: { meta: DayStripDateMeta[]; selecte
         role="img"
         data-testid="plan-density"
         aria-label={
-          `Plan density: ${total} items across ${meta.length} days, ` +
-          `mean ${mean.toFixed(1)} per planned day. ` +
-          `${unplanned} ${unplanned === 1 ? 'day is' : 'days are'} unplanned.`
+          TRIP_DATES_PENDING
+            ? `Plan density: ${total} items. ${TRIP_DATE_LABEL}.`
+            : `Plan density: ${total} items across ${meta.length} days, ` +
+              `mean ${mean.toFixed(1)} per planned day. ` +
+              `${unplanned} ${unplanned === 1 ? 'day is' : 'days are'} unplanned.`
         }
       >
         {meta.map((m) => {
@@ -1168,7 +1172,7 @@ export default function CalendarPlanner() {
         >
           <div className="f">
             <span className="k">Day</span>
-            <span className="v">{currentIdx + 1} / {TRIP_DATES.length}</span>
+            <span className="v">{TRIP_DATES_PENDING ? '—' : `${currentIdx + 1} / ${TRIP_DATES.length}`}</span>
           </div>
           <div className="f f--now">
             <span className="k">{formatDate(selectedDate)}</span>
@@ -1184,7 +1188,7 @@ export default function CalendarPlanner() {
           </div>
           <div className="f f--drop">
             <span className="k">Trip</span>
-            <span className="v">{TRIP_DATES.length} days</span>
+            <span className="v">{TRIP_DATES_PENDING ? TRIP_DATE_LABEL : `${TRIP_DATES.length} days`}</span>
           </div>
         </header>
 

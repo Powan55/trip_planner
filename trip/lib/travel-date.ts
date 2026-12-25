@@ -50,7 +50,7 @@ export function resolveTravelDate(opts: {
   const { dateParam, todayDate, now } = opts;
 
   if (dateParam !== null) {
-    if (TRIP_DATES.includes(dateParam)) {
+    if (!TRIP_DATES_PENDING && TRIP_DATES.includes(dateParam)) {
       return {
         date: dateParam,
         ...NOT_PREVIEW,

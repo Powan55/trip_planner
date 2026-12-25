@@ -5374,4 +5374,6 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - Seen from New York, day 1 in Auckland shows the countdown until New York reaches that date.
 - On an arrival day the trip day can step back if the phone leaves the next stop's time, or if its own clock changes then.
 
+**Trips without dates (issue #1218; changes D-342).** A trip may have no dates: `start` and `end` are both absent, and its stops keep their order without a `date` (dates left on the stops are dropped). One missing, empty or malformed date is still refused, and destinations stay required. The trip opens on D-342's placeholder day, marked `undated`, and `tripPhase` reads it as an idea. That day is never shown as a date, and a new expense gets none. Plans, map anchors and shared links set to that day stay there until dates are set, and must all be moved then. A trip whose details are still loading uses the same day but is labelled differently. D-342's rule stands: such a trip is never in progress. Versions before this one drop an undated config, v7.10.3 included, so no released build may create one before this ships.
+
 **Changes if:** an item gets its own zone control, or a trip must cross more than 24 hours of offset.
