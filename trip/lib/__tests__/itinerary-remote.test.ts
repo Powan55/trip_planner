@@ -5,9 +5,12 @@
 // adding `export` to their declarations — zero behavior change). It does NOT
 // exercise pushDayChunk, subscribeRemote, or reconcileFirstSnapshot (Firestore I/O,
 // echo-suppression, reconciliation) — those stay untouched by design.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { docToDayPlan, sanitizeDayForWrite } from '../itinerary-remote';
 import type { DayPlan } from '../trip-data';
+import { setActiveTripId } from '@/core/storage/gateway';
+
+afterEach(() => localStorage.clear());
 
 describe('docToDayPlan', () => {
   it('happy path: maps a well-formed doc verbatim', () => {
@@ -44,7 +47,7 @@ describe('docToDayPlan', () => {
   // value back to Firestore. The mapper now mirrors the Vault read schema's `z.string().min(1)`.
   // The DEFAULT-pack rows below are unchanged, which is the point: nepal/japan still map exactly
   // as before, so this is a widening, not a behavior swap.
-  it('`country` passes a leg id through; missing/blank/wrong-typed defaults to "nepal"', () => {
+  it('`country` passes a leg id through; on the built-in trip missing/blank/wrong-typed defaults to "nepal"', () => {
     expect(docToDayPlan('id1', { country: 'nepal' }).country).toBe('nepal');
     expect(docToDayPlan('id2', { country: 'japan' }).country).toBe('japan');
     // The custom-trip leg id — the case the old coercion silently destroyed.
@@ -57,6 +60,14 @@ describe('docToDayPlan', () => {
     expect(docToDayPlan('id5', {}).country).toBe('nepal');
     expect(docToDayPlan('id6', { country: '' }).country).toBe('nepal');
     expect(docToDayPlan('id7', { country: 42 }).country).toBe('nepal');
+  });
+
+  it('on a custom trip a missing/blank/wrong-typed `country` defaults to "main"', () => {
+    setActiveTripId('11111111-2222-4333-8444-555566667777');
+    for (const data of [{}, { country: '' }, { country: 42 }]) {
+      expect(docToDayPlan('2027-05-01', data).country).toBe('main');
+    }
+    expect(docToDayPlan('2027-05-01', { country: 'lab12cd34' }).country).toBe('lab12cd34');
   });
 
   it('missing `city` defaults to empty string', () => {

@@ -15,7 +15,7 @@ import {
   type VisitedPlaces,
 } from '@/core/places/visited';
 import { ISO_COUNTRIES } from '@/lib/iso-countries';
-import { allTripPlaces } from '@/lib/visit-autocount';
+import { allTripPlaces, tripCountsVisits } from '@/lib/visit-autocount';
 
 /**
  * VisitedPlacesPanel — the `/profile` route's body: the countries and cities you had already been
@@ -111,7 +111,8 @@ export default function VisitedPlacesPanel() {
   }, []);
 
   const claimedByTrip = (kind: 'city' | 'country', name: string) =>
-    kind === 'city' ? isTripClaimedCity(name) : tripClaimedCountries.has(foldPlaceName(name));
+    tripCountsVisits() &&
+    (kind === 'city' ? isTripClaimedCity(name) : tripClaimedCountries.has(foldPlaceName(name)));
 
   const submitCountry = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -316,7 +317,7 @@ export default function VisitedPlacesPanel() {
 
       <p className="mt-8 max-w-2xl px-gut text-t-sm text-ink-lo">
         This list is yours, not the trip&rsquo;s: it stays on this device when a trip is cleared or
-        you sign out. It never leaves the device.
+        you sign out. It is never synced. A backup file you download includes it.
       </p>
     </section>
   );

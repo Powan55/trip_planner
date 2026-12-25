@@ -2720,6 +2720,8 @@ D-326 measured the auth panel's **fill** against the cover — 1.74:1 — and ru
 
 ---
 
+**Amended 2026-12-25 (#1217), also for D-340.** Two clauses end: "any new aggregate must carry the `isLeg` skip" and "chunks are `LEGS`". Money on a leg this device does not know is now kept and synced. Spending on it shows as "Unassigned", counts as USD in the total and settles on its own; a budget set for it is kept but not counted, and per-day views still skip it. A snapshot never makes the device create a remote expense doc for such a leg. A budget amount for it is sent only under the stamp that amount already has, and never as a clear. Known limit: a category budget cleared offline just before its leg disappears is not sent, so the old amount comes back. The first rule stands: no leg check in a sanitizer.
+
 ### D-340 · Amends D-339 (fulfils its own "Changes if" — the remote layer stopped hardcoding its leg list, for expenses) · (issue #85, root-caused in #43, 2026-08-17) · The expenses remote-sync seam derives its chunk set from the ACTIVE pack's real `LEGS` instead of a private `['nepal', 'japan']` copy, and no dual-read window is needed because no client has ever written a custom trip's expense chunk under any key
 
 **Decision.** `lib/expenses-remote.ts:35` (`const LEGS: readonly Leg[] = ['nepal', 'japan'] as const`) and `lib/expenses-ports.ts:34` (`for (const leg of ['nepal', 'japan'] as const)`) are deleted. Both files now `import { LEGS } from '@/core/budget/model'` — the same pack-derived, module-load-resolved constant D-339's `isLeg` already reads (`nepal`/`japan` for the default pack, `main` for a custom single-leg trip). Every `leg !== 'nepal' && leg !== 'japan'` / `d.id !== 'nepal' && d.id !== 'japan'` guard becomes `!LEGS.includes(...)`.
@@ -5243,6 +5245,8 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Why.** A failed push only logged a warning, so a rename made offline never reached the other travellers.
 
+**Amended 2026-12-25 (#1212).** Creating a trip queues its meta before the trip doc write, so a create made offline still publishes its dates. A rename sends only the name, and the config too while that trip is still queued. Config and stop fields this version does not declare are kept as plain JSON in sorted key order, up to 32,000 characters per config and 1,000 per stop. An unlisted trip id resolves to an empty placeholder trip, never the built-in one.
+
 **Trade-off.** Not a real outbox domain: no per-chunk sequence, and an earlier list push can clear a later one's queue entry when the two run in different tabs.
 
 ### D-870 · Home currency accepts every leg currency (issue #1119, 2026-11-10)
@@ -5338,6 +5342,50 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Why.** The current site is in use, and every push to `main` deploys. The deploy also waits for the unit suite (D-302), so tests that read today's date could hold up a hotfix. Browser tests and the date-sensitive unit tests now run at a fixed date; pull requests also run the unit suite with the clock 60 days ahead.
 
 **Changes if:** the new address goes live, which ends the hotfix line.
+
+### D-917 · Changes D-790, extends D-227 · One backup format that carries the trip (issue #1222, 2026-12-25)
+
+**Decision.** The backup file gains optional top-level keys: `trip` (name and stored config), `history` (visited cities, countries and confirmations, without the last-check day), `ice`, and `log` (reserved, not written yet, no trip ids). `version` stays 1 and the keys stay outside `domains`, so v7.10.3 restores the file for the same trip and refuses it for another without writing anything. The built-in trip writes `trip` only once it was renamed or configured. No other trip's id goes in the file. The new keys count towards the size budget, ahead of the photos. Restore ignores them for now (#1243).
+
+**Changes D-790.** The emergency card may go in a backup, only when its box is ticked for that file. The box starts off and is never stored. The sign-out backup and the account export never include it, and the export also skips a quarantined file that holds one. Deleting the card does not reach such a quarantined copy; it goes with sign-out or with forgetting the trip.
+
+**Extends D-227.** The file also carries the trip and the travel history. D-314 and D-320 stand: the history is never synced, and the file is the person's own copy.
+
+**Why.** A backup without the trip's dates, stops and currency could not rebuild a custom trip on another device.
+
+**Changes if:** a key has to change meaning, which needs a version bump and a migration.
+### D-905 · Replaces D-005 · Amends D-012, D-797, D-511, D-339, D-340 · A trip is one record; stops carry dates, legs are money buckets (issue #1217, 2026-12-25)
+
+**Decision.** A trip's config may hold `legs: {id, name, currency}[]`, and each stop may name one with `legId`. The city and leg for a date come from the last stop on or before it. Before the first stop, or for a stop without a `legId`, it is the first leg. A leg stores no dates, so returning to a country reuses its leg. A config without `legs` still gives the single `main` leg. Leg ids are permanent, never renamed or reused. A leg with a bad name or an unsupported currency is kept, because money is stored under its id.
+
+**Why.** Dated legs cannot express going back to a country without a second leg, which would split its budget and expenses.
+
+**What changes.**
+- D-005: destinations are no longer two fixed ones.
+- D-012: only `DayPlan.country`, which is a leg id and not a two-value union.
+- D-797: "one `main` leg" and "create-time only" end. Its stop rules stay: city in `destinations`, first per date wins, 50 at most.
+- D-511: the local-first merge stays. Day documents still carry city and country, but a custom trip with several legs does not use them for display on days inside the trip.
+- D-339 and D-340: money on an unknown leg counts as unassigned, in USD, and syncs like any other. "No leg check in a sanitizer" stays. See the amendment there for the known limit.
+- D-303 stands: `country` is still written and passes through unchanged.
+
+**Limits.** The built-in trip has legs but no stops, so its stored days are shown as they are. The lifetime record takes a custom leg's name as a country only when it is in `lib/iso-countries.ts`.
+
+**Changes if:** a leg needs its own dates, two countries must share one budget, or a leg must be deletable while it holds money.
+
+### D-906 · Changes the fixed offsets; cites D-420, D-679 · A stop carries its IANA time zone (issue #1218, 2026-12-25)
+
+**Decision.** A stop may hold `tz`. A date's offset is its stop's zone at that local time, else the leg's fixed offset, else the phone's. An item's own offset still wins. The trip moves to the next stop once that date has begun both there and at the current stop, or once it has begun there if the phone is already on that stop's time. A zone the device does not know stays in storage and shows as no zone. The built-in trip keeps its fixed 345 and 540, and zone names are shown only there: 540 is Seoul as well as Japan.
+
+**Why.** Fixed offsets cannot express a clock change, and the old two-pass started the arrival day late going west.
+
+**Stands.** The trip window follows the phone's calendar (D-420). The hold for an item still in progress (D-679) now also applies to custom trips, on days with a known zone.
+
+**Limits.**
+- Screens use one offset per day, at noon; only the calendar file uses each item's own time. On a clock-change day, items before the change are an hour off against "now".
+- Seen from New York, day 1 in Auckland shows the countdown until New York reaches that date.
+- On an arrival day the trip day can step back if the phone leaves the next stop's time, or if its own clock changes then.
+
+**Changes if:** an item gets its own zone control, or a trip must cross more than 24 hours of offset.
 ### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
 
 **Decision.** The new site uses its own Firebase project with the rules in `firestore.next.rules`. Every request needs an account with an email. A trip is open only to the accounts in its `members` map; a missing trip, or a list that is missing, malformed or has no owner, is closed to everyone. Only owners manage members, a trip always keeps one, and owners are equal: any of them can add an account directly or remove another. Joining otherwise takes a single-use invite that lasts 7 days. An account's own documents are readable by that account only. Each trip holds one of 50 numbered slots, which caps trips per account. A deleted trip keeps a dated marker, so its id cannot be used again. An unverified email is enough to sync.

@@ -22,7 +22,7 @@ import { LEGS, DEFAULT_BUDGET, legCurrency } from '@/core/budget/model';
  *  - sanitizeTripConfig accepts a good block + drops every malformed shape (entry-kept policy);
  *  - customTripConfig synthesizes the single-leg TripConfig (Plan D2);
  *  - buildDayShells produces one empty DayPlan per date in range (Plan D4);
- *  - getTripConfig resolves pack → custom → default (Plan D2), default path byte-identical;
+ *  - getTripConfig resolves pack → custom → empty placeholder, default path byte-identical;
  *  - the budget LEGS/DEFAULT_BUDGET/legCurrency derive from the active pack (default parity + custom).
  */
 
@@ -284,7 +284,7 @@ describe('customTripConfig — single-leg synthesis (Plan D2)', () => {
     expect(cfg!.legs[0].currency).toBe('USD');
   });
 
-  it('returns null only when the id is not a known trip at all (⇒ caller falls to the default pack)', () => {
+  it('returns null only when there is no trip meta at all', () => {
     expect(customTripConfig(undefined)).toBeNull();
     expect(customTripConfig(null)).toBeNull();
   });
@@ -353,7 +353,7 @@ describe('VIBES — CSS-only presets', () => {
   }
 });
 
-describe('getTripConfig — pack → custom → default fallthrough (Plan D2)', () => {
+describe('getTripConfig — pack → custom → placeholder', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
@@ -364,8 +364,12 @@ describe('getTripConfig — pack → custom → default fallthrough (Plan D2)', 
     expect(TRIP_PACKS[DEFAULT_TRIP_ID]).toBe(NEPAL_JAPAN_2026);
   });
 
-  it('an unknown id with NO stored config falls back to the default pack', () => {
-    expect(getTripConfig('ghost')).toBe(NEPAL_JAPAN_2026);
+  it('an unlisted id resolves to an empty placeholder trip under that id', () => {
+    const cfg = getTripConfig('ghost');
+    expect(cfg.id).toBe('ghost');
+    expect(cfg.legs.map((l) => l.id)).toEqual(['main']);
+    expect(cfg.contentRef).toBe('empty');
+    expect(isPlaceholderSpan(cfg)).toBe(true);
   });
 
   it('a custom id with a stored config resolves to its synthesized single-leg config', () => {
@@ -394,12 +398,12 @@ describe('getTripConfig — prototype-pollution-shaped ids never leak a function
   });
 
   for (const poison of ['constructor', '__proto__', 'toString']) {
-    it(`getTripConfig('${poison}') never joined ⇒ safe fallback to the default pack, never a function`, () => {
+    it(`getTripConfig('${poison}') never joined ⇒ the placeholder, never a function`, () => {
       const cfg = getTripConfig(poison);
       expect(typeof cfg).toBe('object');
       expect(Array.isArray(cfg.legs)).toBe(true);
-      expect(cfg.legs.length).toBeGreaterThan(0);
-      expect(cfg).toBe(NEPAL_JAPAN_2026); // unregistered id ⇒ same as any other unknown id
+      expect(cfg.id).toBe(poison);
+      expect(cfg.legs.map((l) => l.id)).toEqual(['main']); // same as any other unknown id
     });
 
     it(`getTripConfig('${poison}') once it is on disk ⇒ the config-less placeholder, never a crash`, () => {
@@ -420,17 +424,9 @@ describe('getTripConfig — prototype-pollution-shaped ids never leak a function
       // was TRIP_PACKS[poison] === the Object constructor (typeof 'function') pre-fix.
       expect(typeof cfg).not.toBe('function');
       expect(Array.isArray(cfg.legs)).toBe(true);
-      if (poison === '__proto__') {
-        // #476 moved the reserved-id check into `sanitizeTripMetaEntry`, which runs when the list
-        // is READ — so forcing the entry onto disk no longer registers it and this case collapses
-        // onto the never-joined one above. A-4's property (total, never a function, never a crash)
-        // is what this test is for and it is unchanged. Nor does the wider fallback leak anywhere:
-        // `getTripId()` is '' for a pointer of this shape, so the pack's day shells cannot be
-        // pushed to Firestore under it.
-        expect(cfg).toBe(NEPAL_JAPAN_2026);
-      } else {
-        expect(cfg.legs[0].id).toBe('main'); // the placeholder, not NEPAL_JAPAN_2026's 'nepal'/'japan'
-      }
+      // `__proto__` is refused when the list is read (#476), so it resolves as an unlisted id.
+      expect(cfg.id).toBe(poison);
+      expect(cfg.legs[0].id).toBe('main'); // the placeholder, not NEPAL_JAPAN_2026's 'nepal'/'japan'
       // The old bug crashed HERE: `activeTrip.legs.find(...)` at module load
       // (core/dates/trip-dates.ts:33) on a `.legs === undefined` config. Prove it no longer throws.
       expect(() => cfg.legs.find((l) => l.id === 'nepal')).not.toThrow();

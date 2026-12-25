@@ -17,6 +17,7 @@ import {
   keyForTrip,
   readJson,
   readString,
+  writeJson,
   isSafeTripSegment,
   STORAGE_KEYS,
   type TripScopedSlot,
@@ -35,11 +36,13 @@ export type TripConfigBlock = {
   currency?: string;
   /** Geocoded coordinates per destination, filled lazily by lib/city-geocode.ts. Optional. */
   cityCoords?: Record<string, CityCoord>;
+  /** Currency buckets, usually one per country. No dates: those come from `stops`. Absent = one `main` leg. */
+  legs?: { id: string; name: string; currency: string }[];
   /**
-   * Multi-city trips: from `date` on, the city is `city` (one of `destinations`). Before the first
-   * stop it's `destinations[0]`. Optional; older clients ignore it.
+   * Multi-city trips: from `date` on, the city is `city` (one of `destinations`) and the leg is
+   * `legId`, else the first leg. `tz` is the city's IANA zone. Optional; older clients ignore it.
    */
-  stops?: { date: string; city: string }[];
+  stops?: { date: string; city: string; legId?: string; tz?: string }[];
   updatedAt: number;
 };
 
@@ -79,6 +82,34 @@ function isoDayMs(iso: string): number {
     : NaN;
 }
 
+const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'legs', 'stops', 'updatedAt'];
+const LEG_KEYS = ['id', 'name', 'currency'];
+const STOP_KEYS = ['date', 'city', 'legId', 'tz'];
+const CONFIG_EXTRA_MAX = 32_000;
+const LEG_EXTRA_MAX = 1_000;
+const STOP_EXTRA_MAX = 1_000;
+
+/**
+ * Fields a newer version stored that this one does not declare, as plain JSON in sorted key order,
+ * so the same config always serialises to the same text. Whatever isn't JSON or doesn't fit in
+ * `budget` characters is dropped.
+ */
+function unknownKeys(raw: object, known: string[], budget: number): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(raw).sort()) {
+    if (key === '__proto__' || known.includes(key)) continue;
+    try {
+      const text = JSON.stringify({ [key]: (raw as Record<string, unknown>)[key] });
+      if (text.length > budget) continue;
+      budget -= text.length;
+      Object.assign(out, JSON.parse(text));
+    } catch {
+      // circular or bigint
+    }
+  }
+  return out;
+}
+
 /**
  * Clean config or undefined; the entry survives without it. Never throws. Every config source
  * (form, peer doc, synced list, storage) passes through here, so the date checks live here.
@@ -109,29 +140,71 @@ export function sanitizeTripConfig(raw: unknown): TripConfigBlock | undefined {
   if (typeof c.currency === 'string' && c.currency.trim().length > 0) out.currency = c.currency.trim();
   const cityCoords = sanitizeCityCoords(c.cityCoords);
   if (cityCoords) out.cityCoords = cityCoords;
-  const stops = sanitizeStops(c.stops, destinations);
+  const legs = sanitizeLegs(c.legs, out.currency ?? 'USD');
+  if (legs) out.legs = legs;
+  const stops = sanitizeStops(c.stops, destinations, legs);
   if (stops) out.stops = stops;
-  return out;
+  return Object.assign(out, unknownKeys(c, CONFIG_KEYS, CONFIG_EXTRA_MAX));
+}
+
+const LEGS_MAX = 50;
+/** No dots: the id is also one segment of a budget field path. */
+const LEG_ID = /^[\w-]{1,40}$/;
+
+/** Validate raw `legs`: unique safe ids, first wins. Money hangs off the id, so a bad name or
+ *  currency gets a fallback instead of dropping the leg, and an unsupported currency is kept. */
+function sanitizeLegs(raw: unknown, fallbackCurrency: string): TripConfigBlock['legs'] {
+  if (!Array.isArray(raw)) return undefined;
+  const text = (v: unknown) => (typeof v === 'string' && v.trim()) || undefined;
+  const out: { id: string; name: string; currency: string }[] = [];
+  for (const l of raw) {
+    if (out.length === LEGS_MAX) break;
+    if (l === null || typeof l !== 'object') continue;
+    const { id, name, currency } = l as Record<string, unknown>;
+    if (typeof id !== 'string' || !LEG_ID.test(id) || !isSafeTripSegment(id) || id in {}) continue;
+    if (out.some((o) => o.id === id)) continue;
+    out.push({
+      id,
+      name: text(name) ?? id,
+      currency: text(currency) ?? fallbackCurrency,
+      ...unknownKeys(l, LEG_KEYS, LEG_EXTRA_MAX),
+    });
+  }
+  return out.length > 0 ? out : undefined;
 }
 
 const STOPS_MAX = 50;
+const TZ_MAX = 64;
 
 /** Validate raw `stops`: keep only entries with a real ISO day and a city that is verbatim in
- *  `destinations`; sort by date, one per date (first wins), cap at STOPS_MAX. `undefined` when
- *  nothing survives. TOTAL, never throws. */
-function sanitizeStops(raw: unknown, destinations: string[]): TripConfigBlock['stops'] {
+ *  `destinations`; drop a `legId` that names no leg; sort by date, one per date (first wins), cap at
+ *  STOPS_MAX. `undefined` when nothing survives. TOTAL, never throws. */
+function sanitizeStops(
+  raw: unknown,
+  destinations: string[],
+  legs: TripConfigBlock['legs'],
+): TripConfigBlock['stops'] {
   if (!Array.isArray(raw)) return undefined;
   const seen = new Set<string>();
-  const out: { date: string; city: string }[] = [];
+  const out: { date: string; city: string; legId?: string; tz?: string }[] = [];
   for (const s of raw) {
     if (s === null || typeof s !== 'object') continue;
-    const { date, city } = s as Record<string, unknown>;
+    const { date, city, legId, tz } = s as Record<string, unknown>;
     if (typeof date !== 'string' || !ISO_DATE.test(date) || Number.isNaN(isoDayMs(date))) continue;
     // `__proto__` guard as in `sanitizeCityCoords`; `includes` already rejects it as a city, kept explicit.
     if (typeof city !== 'string' || city === '__proto__' || !destinations.includes(city)) continue;
     if (seen.has(date)) continue;
     seen.add(date);
-    out.push({ date, city });
+    const leg = legs?.find((l) => l.id === legId);
+    // Not checked against Intl: dropping a zone this device doesn't know would erase it for everyone.
+    const zone = typeof tz === 'string' && tz.trim().length <= TZ_MAX ? tz.trim() : '';
+    out.push({
+      date,
+      city,
+      ...(leg ? { legId: leg.id } : {}),
+      ...(zone ? { tz: zone } : {}),
+      ...unknownKeys(s, STOP_KEYS, STOP_EXTRA_MAX),
+    });
   }
   out.sort((a, b) => (a.date < b.date ? -1 : 1));
   return out.length > 0 ? out.slice(0, STOPS_MAX) : undefined;
@@ -382,10 +455,13 @@ export function applyRemoteTripMeta(
     changed = true;
   }
   if (remote.config && (newer || !hit.config)) {
-    const config = { ...remote.config };
     // Coordinates are geocoded per device and not always pushed; keep ours rather than drop them.
-    if (!config.cityCoords && hit.config?.cityCoords) config.cityCoords = hit.config.cityCoords;
-    if (JSON.stringify(config) !== JSON.stringify(hit.config)) {
+    // Sanitised again so the keys are in stored order for the text compare.
+    const config = sanitizeTripConfig({
+      ...remote.config,
+      cityCoords: remote.config.cityCoords ?? hit.config?.cityCoords,
+    });
+    if (config && JSON.stringify(config) !== JSON.stringify(hit.config)) {
       hit.config = config;
       changed = true;
     }
@@ -577,6 +653,12 @@ export function readTripSyncQueue(): TripSyncQueue {
   const raw = readJson<{ meta?: unknown; list?: unknown } | null>('local', STORAGE_KEYS.tripSyncQueue, null);
   const meta = Array.isArray(raw?.meta) ? raw.meta.filter((id): id is string => typeof id === 'string') : [];
   return typeof raw?.list === 'string' && raw.list ? { meta, list: raw.list } : { meta };
+}
+
+/** Mark a trip's name/config as waiting to push. */
+export function queueTripMeta(id: string): void {
+  const q = readTripSyncQueue();
+  if (!q.meta.includes(id)) writeJson('local', STORAGE_KEYS.tripSyncQueue, { ...q, meta: [...q.meta, id] });
 }
 
 /** Journal days waiting to push (#631). They queue in key 50, not the outbox, and the wipe drops them too. */
