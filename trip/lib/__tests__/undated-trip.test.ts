@@ -138,7 +138,7 @@ const SCREENS: Record<string, [ready: RegExp, load: () => Promise<{ default: Com
   passport: [/1 item\b/, () => import('@/components/passport-stamps')],
   recap: [/Your story unlocks/, () => import('@/components/trip-story-recap')],
   wrapped: [/Days lived/, () => import('@/components/wrapped-story')],
-  travel: [/Not a trip day|1 thing planned/, () => import('@/components/travel-date-picker')],
+  travel: [/1 thing planned/, () => import('@/components/travel-date-picker')],
   trips: [/Andes/, () => import('@/components/trips-hub')],
 };
 
@@ -174,11 +174,12 @@ async function wordsOn(screen: string): Promise<string> {
   const labels = [...document.body.querySelectorAll('*')].flatMap((el) =>
     ['aria-label', 'title', 'alt', 'placeholder'].map((a) => el.getAttribute(a) ?? ''),
   );
-  return [document.body.textContent, spacedText(), ...labels].join('\n').replace(/\s+/g, ' ');
+  // The day strip's plan count can sit right before Travel's "Day —", which is not one day.
+  return [document.body.textContent, spacedText(), ...labels].join('\n').replace(/\s+/g, ' ').replace(/1 ?Day —/g, 'Day —');
 }
 
-/** A day nobody chose: the placeholder in any form, a one-day trip, or a count towards it. "1 Day —" is a plan count beside an empty day. */
-const MADE_UP = /2099|\bDec(ember)? 31\b|\bThu(rsday)?,? (Dec|31)|\b1 ?(trip )?days?\b(?! ?—)|\/ ?1\b|T−|\bNaN\b|Invalid Date|undefined|\bon No date|countdown is on/i;
+/** A day nobody chose: the placeholder in any form, a one-day trip, or a count towards it. */
+const MADE_UP = /2099|\bDec(ember)? 31\b|\bThu(rsday)?,? (Dec|31)|\b1 ?(trip )?days?\b|\/ ?1\b|T−|\bNaN\b|Invalid Date|undefined|\bon No date|countdown is on/i;
 
 describe('screens of a trip without dates', () => {
   beforeEach(() => {
@@ -262,4 +263,30 @@ describe('screens of a trip without dates', () => {
     await open(DATED);
     expect((await import('@/components/expense-log-host')).resolveDate()).toBe('2027-05-01');
   });
+
+  it('an expense logged in Travel gets no date either', async () => {
+    const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="travel-expense-quickadd-${id}"]`)!;
+    const log = async (config: object) => {
+      const date = await open(config);
+      const { default: QuickAdd } = await import('@/components/travel-expense-quickadd');
+      root = createRoot(document.body.appendChild(document.createElement('div')));
+      await act(async () => root!.render(createElement(QuickAdd, { date })));
+      await act(async () => byId('trigger').click());
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(byId('amount'), '12');
+        byId('amount').dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => byId('save').click());
+      act(() => root!.unmount());
+      root = undefined;
+      return (await import('@/core/budget/storage')).loadExpenses().map((e) => [e.amount, e.date]);
+    };
+    expect(await log(IDEA)).toEqual([[12, undefined]]);
+    expect(await log(DATED)).toEqual([[12, '2027-05-01']]);
+  });
+
+  it('Travel names its agenda without a day number', async () => {
+    search = `date=${await open(IDEA)}`;
+    expect(await wordsOn('travel')).toContain('Agenda — Day —, Lima');
+  }, 30_000);
 });
