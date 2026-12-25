@@ -4,15 +4,16 @@
  * no React/Next/`window`. Import arrow stays one-way — this imports only `./model` (the
  * pack shape + `legForDate`) and the `DayPlan` / `TripMeta` TYPES (erased at runtime, no cycle).
  *
- * A custom trip is a SINGLE-leg pack: `id: 'main'`, `countryLabel` = destinations joined with
+ * A custom trip has the legs stored in its config, dated from its stops (`legsFromStops`). Without
+ * stored legs it is a SINGLE-leg pack: `id: 'main'`, `countryLabel` = destinations joined with
  * ' × ', currency from the config (default 'USD'), `utcOffsetMin: 0`, `fallbackCity` =
  * destinations[0], `contentRef: 'empty'` (so it inherits NO Nepal×Japan guide content — the
  * 'empty' content pack, `core/content/registry.ts`). Its itinerary is EMPTY: `buildDayShells`
  * produces one blank `DayPlan` per date in range (the vault fallback for a custom trip — no writes).
  */
 import type { DayPlan } from '@/lib/trip-data';
-import type { TripMeta } from './registry';
-import { cityForDate, legForDate, type TripConfig } from './model';
+import type { TripConfigBlock, TripMeta } from './registry';
+import { cityForDate, legForDate, type TripConfig, type TripLeg } from './model';
 
 /**
  * Vibe presets — CSS-only visual identity for a custom trip (gradient + accent, no images).
@@ -79,8 +80,44 @@ export function vibeFor(key: string | undefined): Vibe {
   return (Object.prototype.hasOwnProperty.call(VIBES, k) ? VIBES[k] : undefined) ?? VIBES[DEFAULT_VIBE];
 }
 
+const dayBefore = (iso: string) => new Date(Date.parse(iso) - 86_400_000).toISOString().slice(0, 10);
+
+type DatedStops = NonNullable<TripConfig['stops']>;
+
+/** The stored legs with their first and last day in the trip; a leg no stop reaches spans all of it. */
+function legsFromStops(
+  c: TripConfigBlock,
+  legs: NonNullable<TripConfigBlock['legs']>,
+  trip: { start: string; end: string },
+  stops: DatedStops,
+): TripLeg[] {
+  const first = legs[0].id;
+  const spans = new Map<string, { start: string; end: string }>();
+  // Until the first stop the trip is on its first leg.
+  [{ date: trip.start, legId: first }, ...stops].forEach(({ date, legId = first }, i) => {
+    const last = i < stops.length ? dayBefore(stops[i].date) : trip.end;
+    const start = date < trip.start ? trip.start : date;
+    const end = last > trip.end ? trip.end : last;
+    if (start > end) return;
+    spans.set(legId, { start: spans.get(legId)?.start ?? start, end });
+  });
+  return legs.map((leg) => {
+    const { start, end } = spans.get(leg.id) ?? trip;
+    return {
+      id: leg.id,
+      countryLabel: leg.name,
+      currency: leg.currency,
+      start,
+      end,
+      contentKey: leg.id,
+      utcOffsetMin: 0,
+      fallbackCity: c.stops?.find((s) => (s.legId ?? first) === leg.id)?.city ?? c.destinations[0],
+    };
+  });
+}
+
 /**
- * Synthesize a single-leg `TripConfig` from a TripMeta's config block, or a PLACEHOLDER
+ * Synthesize a `TripConfig` from a TripMeta's config block, or a PLACEHOLDER
  * single-leg config when the meta is registered but carries no config yet, or `null` when the
  * meta itself is absent (`getTripConfig` passes a stand-in for an unlisted id). PURE + TOTAL.
  *
@@ -97,26 +134,33 @@ export function customTripConfig(meta: TripMeta | undefined | null): TripConfig 
   if (!c) return placeholderTripConfig(meta);
   const countryLabel = c.destinations.join(' × ');
   const currency = c.currency ?? 'USD';
+  const undated = c.start === undefined;
+  const start = c.start ?? PLACEHOLDER_DATE;
+  const end = c.end ?? PLACEHOLDER_DATE;
+  const stops = c.stops?.filter((s): s is DatedStops[number] => s.date !== undefined) ?? [];
   return {
     id: meta.id,
     label: meta.name,
-    start: c.start,
-    end: c.end,
+    start,
+    end,
     contentRef: 'empty',
-    legs: [
-      {
-        id: 'main',
-        countryLabel,
-        currency,
-        start: c.start,
-        end: c.end,
-        contentKey: 'main',
-        utcOffsetMin: 0,
-        fallbackCity: c.destinations[0],
-      },
-    ],
-    // Conditional spread: a config without stops yields a TripConfig with no `stops` key at all.
-    ...(c.stops ? { stops: c.stops } : {}),
+    legs: c.legs
+      ? legsFromStops(c, c.legs, { start, end }, stops)
+      : [
+          {
+            id: 'main',
+            countryLabel,
+            currency,
+            start,
+            end,
+            contentKey: 'main',
+            utcOffsetMin: 0,
+            fallbackCity: c.destinations[0],
+          },
+        ],
+    // Conditional spread: a config without dated stops yields a TripConfig with no `stops` key at all.
+    ...(stops.length > 0 ? { stops } : {}),
+    ...(undated ? { undated } : {}),
   };
 }
 
@@ -160,10 +204,19 @@ const PLACEHOLDER_CITY = 'Somewhere';
  * `new Date(TRIP_DATES[0] + 'T12:00:00')`, which on `[]` is `new Date('undefinedT12:00:00')` →
  * Invalid Date), so a zero-day span would be a fresh crash of exactly the class SB-6 fixed.
  */
-const PLACEHOLDER_DATE = '2099-12-31';
+export const PLACEHOLDER_DATE = '2099-12-31';
 
-export function isPlaceholderSpan(trip: { start: string; end: string }): boolean {
+export function isPlaceholderSpan(trip: { start?: string; end?: string }): boolean {
   return trip.start === PLACEHOLDER_DATE && trip.end === PLACEHOLDER_DATE;
+}
+
+export type TripPhase = 'idea' | 'upcoming' | 'active' | 'past';
+
+/** Where a trip stands on the day `today` ('YYYY-MM-DD'). For the open trip pass `getTripDayDate()`. */
+export function tripPhase(trip: { start?: string; end?: string }, today: string): TripPhase {
+  if (!trip.start || !trip.end || isPlaceholderSpan(trip)) return 'idea';
+  if (today < trip.start) return 'upcoming';
+  return today > trip.end ? 'past' : 'active';
 }
 
 /**

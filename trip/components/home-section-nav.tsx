@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { TRIP_DATES_PENDING } from '@/core/dates';
+import { isDefaultTrip } from '@/core/trips';
 
 /**
  * Home in-page sticky section nav — a slim `position:sticky` strip jumping to Home's
@@ -33,17 +35,18 @@ import { useEffect, useState } from 'react';
 // the 32-day timeline moved off Home to /plan/, so its in-page anchor is gone.
 // DOM ORDER, always — the observer sets `aria-current` from whichever target occupies the
 // reading band, so a link out of page order would report the wrong section. `journey` and
-// `chapters` are issue #92's two new bands. `chapters` rides the same default-pack gate
-// `inspiration` already does: on a custom trip neither element is in the DOM, so both links
-// are inert jumps and the poll below just runs out its tries. That is the existing behaviour
-// of the `inspiration` entry, not something the new one introduces.
+// `chapters` are issue #92's two new bands. `chapters` and `inspiration` only exist on the
+// built-in trip, so a custom trip leaves both links out. The journey bar is empty until the trip
+// has dates, so its link waits for them too.
 const SECTIONS = [
   { id: 'hero', label: 'Overview' },
   { id: 'journey', label: 'Journey' },
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'chapters', label: 'Chapters' },
   { id: 'inspiration', label: 'Inspiration' },
-] as const;
+]
+  .filter(({ id }) => isDefaultTrip() || (id !== 'chapters' && id !== 'inspiration'))
+  .filter(({ id }) => id !== 'journey' || !TRIP_DATES_PENDING);
 
 const POLL_MS = 250;
 const POLL_MAX_TRIES = 20; // ~5s ceiling; LazyVisible's idle fallback mounts within ~200ms anyway

@@ -9,7 +9,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import {
-  TRIP_DATES, formatDate, getCountryForDate,
+  TRIP_DATES, formatDate,
   ItineraryItem, ItineraryCategory, CATEGORY_COLORS,
 } from '@/lib/trip-data';
 import { ALL_CATEGORIES } from '@/lib/itinerary-category';
@@ -21,7 +21,7 @@ import { showUndoToast } from '@/lib/undo-toast';
 import { flyChip } from '@/lib/fly-chip';
 import type { ItineraryDraft } from '@/lib/itinerary-adapter';
 import { buildMapsSearchUrl, buildMapsPlaceUrl } from '@/lib/maps-link';
-import { effectiveStartMinutes, offsetForCountry } from '@/core/dates';
+import { dayInText, effectiveStartMinutes, offsetForDate } from '@/core/dates';
 import { describeClash, firstClashWith, timeFootprintChanged } from '@/lib/sort-items-by-time';
 import { minutesToHHMM, formatDurationText } from '@/lib/time-picker-format';
 import { describeItemTime } from '@/lib/item-time-display';
@@ -321,7 +321,7 @@ export default function AddToItineraryDialog({
       candidate,
       getDayPlan(selectedDate).items ?? [],
       selectedDate,
-      offsetForCountry(getCountryForDate(selectedDate)),
+      offsetForDate(selectedDate),
     );
   };
 
@@ -364,14 +364,14 @@ export default function AddToItineraryDialog({
           const landedId = moveItem(editingPlacementId, original.date, selectedDate);
           if (!landedId) return; // refused write: stay open, the quota toast explains
           updateItem(selectedDate, landedId, patch);
-          toast.success(`Moved “${title}” to ${formatDate(selectedDate)}`);
+          toast.success(`Moved “${title}” to ${dayInText(selectedDate)}`);
         } else {
           if (!updateItem(selectedDate, editingPlacementId, patch)) return;
-          toast.success(`Updated “${title}” on ${formatDate(selectedDate)}`);
+          toast.success(`Updated “${title}” on ${dayInText(selectedDate)}`);
         }
       } else {
         if (!addItem(selectedDate, { ...patch, id: generateItemId() })) return;
-        toast.success(`Added “${title}” to ${formatDate(selectedDate)}`);
+        toast.success(`Added “${title}” to ${dayInText(selectedDate)}`);
         launchChip(title);
       }
       onClose();
@@ -400,15 +400,15 @@ export default function AddToItineraryDialog({
         const landedId = moveItem(editingPlacementId, original.date, selectedDate);
         if (!landedId) return; // refused write: stay open, the quota toast explains
         updateItem(selectedDate, landedId, patch);
-        toast.success(`Moved “${draft.title}” to ${formatDate(selectedDate)}`);
+        toast.success(`Moved “${draft.title}” to ${dayInText(selectedDate)}`);
       } else {
         if (!updateItem(selectedDate, editingPlacementId, patch)) return;
-        toast.success(`Updated “${draft.title}” on ${formatDate(selectedDate)}`);
+        toast.success(`Updated “${draft.title}” on ${dayInText(selectedDate)}`);
       }
     } else {
       // Add a brand-new placement.
       if (!addItem(selectedDate, { ...patch, id: generateItemId() })) return;
-      toast.success(`Added “${draft.title}” to ${formatDate(selectedDate)}`);
+      toast.success(`Added “${draft.title}” to ${dayInText(selectedDate)}`);
       launchChip(draft.title);
     }
     onClose();
@@ -536,14 +536,14 @@ export default function AddToItineraryDialog({
                       const removedDate = p.date;
                       removeItem(removedDate, removed.id);
                       showUndoToast(
-                        `Removed “${draft.title}” from ${formatDate(removedDate)}`,
+                        `Removed “${draft.title}” from ${dayInText(removedDate)}`,
                         () => restoreItem(removedDate, removed),
                       );
                       // If the placement we were editing is the one removed, reset
                       // the form to "add new" so it doesn't target a gone item.
                       if (editingPlacementId === p.item.id) startAddingNew();
                     }}
-                    aria-label={`Remove from ${formatDate(p.date)}`}
+                    aria-label={`Remove from ${dayInText(p.date)}`}
                     className="shrink-0 inline-flex items-center justify-center min-h-tap min-w-tap rounded-r1 text-ink-mid hover:text-[color:hsl(var(--destructive))] hover:bg-[hsl(var(--destructive)/0.08)] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <Trash2 className="w-4 h-4" />

@@ -6,9 +6,12 @@ import { loadIce, saveIce, clearIce, sanitizeIce } from '@/core/ice/ice';
 import { STORAGE_KEYS, TRIP_SCOPED_SLOTS, wipeAllTripData, wipeTripData, setActiveTripId } from '@/core/storage/gateway';
 import { hasDeviceOnlyData, upsertKnownTrip, joinTrip, importRemoteTrips, listKnownTrips } from '@/core/trips/registry';
 import { DEFAULT_TRIP_ID } from '@/core/trips';
-import { exportTripBackup } from '@/lib/trip-backup';
+import { downloadTripBackup, exportTripBackup } from '@/lib/trip-backup';
 import { decompressBlobOrText } from '@/core/vault/compression';
 import { makeInMemoryBlobStore } from '@/core/photos/blob-store';
+
+const downloads: Blob[] = [];
+vi.mock('@/lib/download-blob', () => ({ downloadBlob: (b: Blob) => downloads.push(b) }));
 
 const CARD = {
   bloodType: 'O neg',
@@ -74,7 +77,7 @@ describe('ICE card (key 55)', () => {
     expect(JSON.parse(localStorage.getItem('trip:gone:ice')!)).toEqual(CARD);
   });
 
-  it('never reaches a backup file', async () => {
+  it('is not in a backup file by default', async () => {
     saveIce(CARD);
     const text = await decompressBlobOrText(await exportTripBackup(makeInMemoryBlobStore()));
     expect(text).not.toContain('FAKE-POLICY-000123');
@@ -82,7 +85,21 @@ describe('ICE card (key 55)', () => {
     expect(text).not.toContain(STORAGE_KEYS.ice);
   });
 
-  it('is referenced by no sync, share, backup or concierge code', () => {
+  it('is in a downloaded backup only when that download asks for it', async () => {
+    saveIce(CARD);
+    downloads.length = 0;
+    await downloadTripBackup(makeInMemoryBlobStore(), true);
+    await downloadTripBackup(makeInMemoryBlobStore());
+    clearIce();
+    await downloadTripBackup(makeInMemoryBlobStore(), true);
+    const [asked, plain, empty] = await Promise.all(downloads.map(async (b) => JSON.parse(await decompressBlobOrText(b))));
+    expect(asked.ice).toEqual(CARD);
+    expect(asked.domains).not.toHaveProperty('ice');
+    expect(plain).not.toHaveProperty('ice');
+    expect(empty).not.toHaveProperty('ice');
+  });
+
+  it('is referenced by no sync, share or concierge code', () => {
     const root = join(__dirname, '..', '..');
     const files = [
       ...readdirSync(join(root, 'lib')).filter((f) => /remote|share|concierge|presence/.test(f)).map((f) => join(root, 'lib', f)),

@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { TRIP_START } from '@/lib/trip-data';
 import { TRIP_DATES_PENDING } from '@/core/dates';
-import { computeCountdown } from '@/lib/countdown';
+import { getActiveTrip, tripPhase } from '@/core/trips';
 import { getNow, getTodayInTrip, getTripDayDate } from '@/lib/trip-now';
 import { tripShape, daysToGo } from '@/lib/home-stats';
 import { deriveWrapped } from '@/core/recap/wrapped';
@@ -16,11 +15,9 @@ import HomeMilestone from '@/components/home-milestone';
  *
  * EVERY NUMBER HERE IS READ, NOT RE-DERIVED. The three fixed cells come from
  * `lib/home-stats.ts`, which counts the app's own per-day city/country answers over the
- * app's own trip-date list. The live cell comes from `computeCountdown`, the one countdown
- * implementation in the repo (D-313 governs its calendar-month arithmetic and its
- * `totalDays`); this file passes it a clock and formats the result. There is deliberately
+ * app's own trip-date list. The live cell's state comes from `tripPhase`. There is deliberately
  * no second piece of date maths in this component, and adding one would be the exact defect
- * D-313 was ruled on. The one exception is the pre-trip "Days to go" count, which is
+ * D-313 was ruled on. The pre-trip "Days to go" count is
  * `daysToGo()` from `lib/home-stats.ts` — the ONE derivation of that number, shared with the
  * hero's ring and `/travel` (A-23), and the reason those surfaces no longer disagree by a day.
  *
@@ -92,10 +89,11 @@ export function liveCell(now: Date, days: number): StatCell {
   if (today) {
     return { testId: 'home-stat-live', value: String(today.dayNumber), caption: 'Day on trip' };
   }
-  if (TRIP_DATES_PENDING) {
+  const phase = tripPhase(getActiveTrip(), getTripDayDate());
+  if (phase === 'idea') {
     return { testId: 'home-stat-live', value: '—', caption: 'Dates not set' };
   }
-  if (computeCountdown(TRIP_START, now).isPast) {
+  if (phase === 'past') {
     return { testId: 'home-stat-live', value: String(days), caption: 'Days travelled' };
   }
   return { testId: 'home-stat-live', value: String(daysToGo(now)), caption: 'Days to go' };
@@ -144,7 +142,7 @@ export default function HomeStatRow() {
   );
 
   const cells: StatCell[] = [
-    { testId: 'home-stat-days', value: String(shape.days), caption: 'Days' },
+    { testId: 'home-stat-days', value: TRIP_DATES_PENDING ? '—' : String(shape.days), caption: 'Days' },
     { testId: 'home-stat-countries', value: String(shape.countries), caption: 'Countries' },
     { testId: 'home-stat-cities', value: String(shape.cities), caption: 'Cities' },
     live,

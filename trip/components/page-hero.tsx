@@ -1,7 +1,8 @@
 'use client';
 
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import OptimizedImage from '@/components/optimized-image';
+import { isDefaultTrip } from '@/core/trips';
 import { cn } from '@/lib/utils';
 
 /**
@@ -213,6 +214,9 @@ export default function PageHero({
 }: PageHeroProps) {
   const { accent, titleClass, photo, wash } = VARIANTS[variant];
   const Heading = as;
+  // Set after mount so the first render matches the static page.
+  const [custom, setCustom] = useState(false);
+  useEffect(() => setCustom(!isDefaultTrip()), []);
 
   const copy = (
     <>
@@ -271,14 +275,19 @@ export default function PageHero({
   return (
     <header
       data-tier="2-header"
-      data-country={photo.country}
+      data-country={custom ? undefined : photo.country}
       className={`photo-header ${className}`}
       style={{ ['--photo-focus']: photo.focus } as CSSProperties}
     >
       <div className="photo-header__media" aria-hidden="true">
-        <OptimizedImage src={photo.src} alt="" fill sizes="100vw" priority />
-        <span className="photo-header__duo-lo" />
-        <span className="photo-header__duo-hi" />
+        {/* The photos are of Nepal and Japan. A trip you made keeps the band without one. */}
+        {!custom && (
+          <>
+            <OptimizedImage src={photo.src} alt="" fill sizes="100vw" priority />
+            <span className="photo-header__duo-lo" />
+            <span className="photo-header__duo-hi" />
+          </>
+        )}
         <span className="photo-header__scrim" />
       </div>
 

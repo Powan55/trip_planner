@@ -19,10 +19,9 @@ import type { DayPlan, ItineraryCategory, ItineraryItem } from '@/lib/trip-data'
 import { ALL_CATEGORIES } from '@/lib/itinerary-category';
 import {
   TRIP_DATES,
-  formatDate,
+  dayInText,
   formatTimeAmPm,
-  getCountryForDate,
-  offsetForCountry,
+  offsetForDate,
 } from '@/core/dates';
 import { firstClashWith, timeFootprintChanged } from '@/lib/sort-items-by-time';
 import type { ItineraryStore } from '@/hooks/use-itinerary';
@@ -320,7 +319,7 @@ function describePatch(patch: Partial<ItineraryItem>): string {
  */
 export function describeOp(op: Op, plans: DayPlan[]): string {
   const timeSuffix = op.startMinutes != null ? ` · ${formatTimeAmPm(op.startMinutes)}` : '';
-  if (op.type === 'addItem') return `Add “${contentPatch(op).title}” to ${formatDate(op.date as string)}${timeSuffix}`;
+  if (op.type === 'addItem') return `Add “${contentPatch(op).title}” to ${dayInText(op.date as string)}${timeSuffix}`;
 
   const found = resolveLive(plans, op.itemId as string);
   const title = found ? cleanText(found.item.title) : 'item';
@@ -330,15 +329,15 @@ export function describeOp(op: Op, plans: DayPlan[]): string {
       // NOT `timeSuffix`: the change summary already names the time when time is what's changing,
       // and a bare ` · 2:30 PM` on a notes-only edit read as if the time were changing too.
       const changes = describePatch(contentPatch(op));
-      const frame = `Update “${title}” on ${formatDate(onDate)}`;
+      const frame = `Update “${title}” on ${dayInText(onDate)}`;
       // Validation (Rule 8) guarantees ≥1 patch field for any op that reaches a chip; the empty
       // fallback exists because `describeOp` is exported and callable on an unvalidated op.
       return changes ? `${frame} · ${changes}` : frame;
     }
     case 'removeItem':
-      return `Remove “${title}” from ${formatDate(onDate)}`;
+      return `Remove “${title}” from ${dayInText(onDate)}`;
     case 'moveItem':
-      return `Move “${title}” to ${formatDate(op.toDate as string)}`;
+      return `Move “${title}” to ${dayInText(op.toDate as string)}`;
   }
 }
 
@@ -386,7 +385,7 @@ export function clashForOp(op: Op, plans: DayPlan[]): ItineraryItem | undefined 
       // The day's stored items, or none — a day the traveller has never touched has no entry.
       plans.find((p) => p.date === date)?.items ?? [],
       date,
-      offsetForCountry(getCountryForDate(date)),
+      offsetForDate(date),
     );
 
   switch (op.type) {

@@ -52,8 +52,8 @@ git switch lax && git merge dev
 
 ## What CI runs
 
-Six jobs, in `.github/workflows/ci.yml`: Checks, Firestore rules, E2E, WebKit,
-Visual regression and Release gate.
+Six checks, in `.github/workflows/ci.yml`: Checks, Firestore rules, E2E, WebKit,
+Visual regression and Release gate. E2E shows up as three shards and one result.
 
 **Checks** (about 5 minutes) runs on every push to any branch except `main`, on
 every pull request into `dev` or `main`, and again on the push to `main` that
@@ -73,21 +73,23 @@ on nothing conditional — it must not be skippable, because the deploy publishe
 engine in a local emulator. No credentials: the emulator is aimed at a fake
 project id, so it cannot touch the live one.
 
-**E2E** (about 13 minutes) runs on pull requests only, after Checks passes:
-`npm run build`, then the behavioural Playwright suite against the built
-static export, grep-excluding the visual specs. It must pass.
+**E2E** (about 10 minutes) runs on pull requests only, after Checks passes, in
+three parallel shards. Each runs `npm run build`, then its third of the behavioural
+Playwright suite against the built static export, grep-excluding the visual specs.
+The required check, `E2E (behavioural · visual advisory)`, passes only when all
+three shards do.
 
 **WebKit** (Safari engine) is its own job, gated on Checks and pull requests only,
 the same as E2E.
 
-**Visual regression** is its own job, gated on Checks and pull requests, and it is
-**not advisory** on a pull request: it runs on `windows-latest` because the
-committed screenshot baselines are Windows-canonical (`-win32`), which makes
-this a real pixel compare instead of a guaranteed miss on a Linux runner, and
-it carries no `continue-on-error` — a genuine diff fails the pull request. The
-report and any diff are uploaded as an artifact on failure. On push to `dev` the same job
-runs as an advisory check under its own context name (`Visual drift on dev (advisory)`), so
-drift shows without blocking anything.
+**Visual regression** is its own job, gated on Checks and pull requests. It runs on
+`windows-latest` because the committed screenshot baselines are Windows-canonical
+(`-win32`), which makes this a real pixel compare instead of a guaranteed miss on a
+Linux runner. On a pull request into `dev` a difference is only a warning: the check
+stays green, so look at the run. On a pull request into `main` it fails the check. The
+report and any diff are uploaded as an artifact either way. On push to `dev` the same job
+goes red on a difference, under its own context name (`Visual drift on dev (advisory)`),
+so drift shows without blocking anything.
 
 **Release gate** (seconds) runs on a pull request into `main` only, and again on the
 push to `main` that deploys. It needs no dependencies, so it answers before anything

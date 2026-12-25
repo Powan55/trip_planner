@@ -12,6 +12,8 @@
 
 import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import { formatDate } from '@/core/dates';
+import { PLACEHOLDER_DATE } from '@/core/trips';
 import { dayShade, cellPaint, shadeLabel } from '@/lib/city-palette';
 
 /** Per-date presentation meta the parent precomputes from the store (pure consumer). */
@@ -37,8 +39,9 @@ export interface DayStripProps {
   todayDate: string | null;
 }
 
-/** Local, tz-safe parts from a 'YYYY-MM-DD' trip date (noon avoids day-edge slips). */
-function parseDay(dateStr: string): { weekday: string; dayNum: number; month: string } {
+/** Local, tz-safe parts from a 'YYYY-MM-DD' trip date (noon avoids day-edge slips); only words on a trip without dates. */
+function parseDay(dateStr: string): { weekday: string; dayNum?: number; month?: string } {
+  if (dateStr === PLACEHOLDER_DATE) return { weekday: formatDate(dateStr) };
   const d = new Date(dateStr + 'T12:00:00');
   return {
     weekday: d.toLocaleDateString('en-US', { weekday: 'short' }),
@@ -134,7 +137,7 @@ export default function DayStrip({ dates, selectedDate, onSelect, meta, todayDat
             aria-pressed={isSelected}
             // Opens with the chip's visible text in DOM order (stamp, weekday, day, count) so
             // a voice-control user can say what they see (WCAG 2.5.3).
-            aria-label={`${todayLabel}${weekday} ${dayNum}${activityLabel}, ${month}${shadeLabel(shade)}`}
+            aria-label={`${todayLabel}${weekday}${dayNum ? ` ${dayNum}` : ''}${activityLabel}${month ? `, ${month}` : ''}${shadeLabel(shade)}`}
             data-testid={`day-strip-${date}`}
             style={isSelected ? undefined : cellPaint(shade, { planned: count > 0, tint: 0, border: 100 })}
             // A DAY TAB (SPEC 9.9). MATERIAL carries the active state — a lighter surface,
@@ -166,7 +169,7 @@ export default function DayStrip({ dates, selectedDate, onSelect, meta, todayDat
                 a real user and must clear contrast on its own. */}
             {' '}
             <span className="pr pr--lo">{weekday}</span>{' '}
-            <span className="num text-n-sm">{dayNum}</span>{' '}
+            {dayNum && <span className="num text-n-sm">{dayNum}</span>}{' '}
             {/* The country mark: FILLED when the day carries items, an unfilled ring when
                 it does not. Same disc, same place — only the fill says which. */}
             <span

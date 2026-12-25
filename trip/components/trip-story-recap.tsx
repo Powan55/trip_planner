@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { m } from 'framer-motion';
 import { BookOpen, Camera, ImageOff, Sparkles, Wallet } from 'lucide-react';
 import { formatDateLong } from '@/lib/trip-data';
-import { getCityForDate, getCountryForDate, TRIP_DATES } from '@/core/dates';
+import { getCityForDate, getCountryForDate, TRIP_DATES, TRIP_DATES_PENDING } from '@/core/dates';
 import { getTripDayDate } from '@/lib/trip-now';
 import { useTravelTick } from '@/lib/travel-tick';
 import { useItineraryContext } from '@/components/itinerary-provider';
@@ -202,7 +202,9 @@ function StoryLocked({ nowDateStr }: { nowDateStr: string }) {
           Your story unlocks after the trip
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-t-lead leading-relaxed text-ink-mid">
-          Once the last day in {LAST_TRIP_COUNTRY} wraps on {formatDateLong(LAST_TRIP_DATE)}, this page becomes a
+          {TRIP_DATES_PENDING
+            ? 'Once the trip is over'
+            : `Once the last day in ${LAST_TRIP_COUNTRY} wraps on ${formatDateLong(LAST_TRIP_DATE)}`}, this page becomes a
           full day-by-day narrative of the trip — weaving what was planned, what actually happened,
           your journal reflections, and what was spent.
         </p>

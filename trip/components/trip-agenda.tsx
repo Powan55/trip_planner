@@ -30,7 +30,7 @@ const NO_TIME = '—';
 type CommonProps = {
   items: ItineraryItem[];
   date: string;
-  dayNumber: number;
+  dayNumber: number | '—';
   city: string;
   onToggle: (item: ItineraryItem) => void;
 };
@@ -74,7 +74,7 @@ function AgendaEmpty({
   className = '',
 }: {
   testId: string;
-  dayNumber: number;
+  dayNumber: number | '—';
   city: string;
   line: string;
   className?: string;

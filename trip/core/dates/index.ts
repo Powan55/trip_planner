@@ -18,6 +18,7 @@ export {
   getCountryForDate,
   formatDate,
   formatDateLong,
+  dayInText,
   formatWeekdayShort,
   formatRelativeDayLabel,
 } from './trip-dates';
@@ -28,6 +29,9 @@ export {
   NPT_OFFSET_MIN,
   JST_OFFSET_MIN,
   offsetForCountry,
+  offsetForDate,
+  hasZoneForDate,
+  zoneOffsetMin,
   declaredOffsetForCountry,
   zoneAbbrevForOffset,
   type ZoneAbbrev,

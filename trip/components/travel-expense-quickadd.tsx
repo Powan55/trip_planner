@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { Plus, X, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDateLong, getCountryForDate } from '@/core/dates';
+import { PLACEHOLDER_DATE } from '@/core/trips';
 import { useExpenses } from '@/hooks/use-expenses';
 import { BUDGET_CATEGORIES, legCurrency, currencySymbol, formatMoney, parseAmountInput, type Leg } from '@/core/budget/model';
 
@@ -54,7 +55,7 @@ export default function TravelExpenseQuickAdd({ date }: { date: string }) {
     if (parsedAmount === null) return; // guard (the button is also disabled)
     const value = parsedAmount;
     const trimmedNote = note.trim();
-    addExpense({ leg, category, amount: value, date, note: trimmedNote || undefined });
+    addExpense({ leg, category, amount: value, date: date === PLACEHOLDER_DATE ? undefined : date, note: trimmedNote || undefined });
     toast.success(`Logged ${formatMoney(value, cur)} ${category}`);
     // Clear + stay expanded, same as TravelLogDifferent, so several expenses can be logged in a row.
     setAmount('');

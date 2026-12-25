@@ -24,7 +24,7 @@
 // unit suites gate that parity. `new Date('YYYY-MM-DDThh:mm:ss')` parses as LOCAL time (no
 // trailing Z), exactly as the old literals did, so every downstream value is unchanged.
 import { differenceInCalendarDays } from 'date-fns';
-import { getActiveTrip, isPlaceholderSpan, legForDate } from '@/core/trips';
+import { getActiveTrip, isPlaceholderSpan, legForDate, PLACEHOLDER_DATE } from '@/core/trips';
 
 const activeTrip = getActiveTrip();
 // A single-leg pack has neither a 'nepal' nor a 'japan' leg — the old
@@ -69,7 +69,9 @@ function formatLabelPart(d: Date): string {
 }
 export const TRIP_DATES_PENDING = isPlaceholderSpan(activeTrip);
 export const TRIP_DATE_LABEL = TRIP_DATES_PENDING
-  ? 'Trip details not loaded yet'
+  ? activeTrip.undated
+    ? 'No dates yet'
+    : 'Trip details not loaded yet'
   : `${formatLabelPart(TRIP_START)} – ${formatLabelPart(TRIP_END)}`;
 
 // B-01 fix: country classification must be timezone-independent. The input is NEVER
@@ -85,15 +87,23 @@ export function getCountryForDate(dateStr: string): string {
   return legForDate(activeTrip, dateStr).id;
 }
 
+const NO_DATE = 'No date yet';
+
 export function formatDate(dateStr: string): string {
+  if (dateStr === PLACEHOLDER_DATE) return NO_DATE;
   const d = new Date(dateStr + 'T12:00:00');
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 export function formatDateLong(dateStr: string): string {
+  if (dateStr === PLACEHOLDER_DATE) return NO_DATE;
   const d = new Date(dateStr + 'T12:00:00');
   return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 }
+
+/** A day inside a sentence: "Added to Tue, Dec 12", or "Added to your plan" when it has no date. */
+export const dayInText = (dateStr: string, format = formatDate): string =>
+  dateStr === PLACEHOLDER_DATE ? 'your plan' : format(dateStr);
 
 /**
  * 'YYYY-MM-DD' → the short weekday name ("Wed"). Same two rules as `formatDate` above: LOCAL NOON
@@ -102,6 +112,7 @@ export function formatDateLong(dateStr: string): string {
  * copy on a device set to Japanese. TOTAL: an unparsable input comes back verbatim.
  */
 export function formatWeekdayShort(dateStr: string): string {
+  if (dateStr === PLACEHOLDER_DATE) return NO_DATE;
   const d = new Date(dateStr + 'T12:00:00');
   if (Number.isNaN(d.getTime())) return dateStr;
   return d.toLocaleDateString('en-US', { weekday: 'short' });

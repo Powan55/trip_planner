@@ -13,7 +13,7 @@ import { PackingChecklist } from './sections';
 
 export const metadata = {
   title: 'Packing Checklist · Trip Journey',
-  description: 'Country-specific packing checklist for the Nepal and Japan legs — check off items as you pack, saved on this device.',
+  description: 'Packing checklist for your trip — check off items as you pack, saved on this device.',
 };
 
 export default function PackingPage() {
