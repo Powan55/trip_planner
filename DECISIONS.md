@@ -5340,3 +5340,14 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Why.** The current site is in use, and every push to `main` deploys. The deploy also waits for the unit suite (D-302), so tests that read today's date could hold up a hotfix. Browser tests and the date-sensitive unit tests now run at a fixed date; pull requests also run the unit suite with the clock 60 days ahead.
 
 **Changes if:** the new address goes live, which ends the hotfix line.
+### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
+
+**Decision.** The new site uses its own Firebase project with the rules in `firestore.next.rules`. Every request needs an account with an email. A trip is open only to the accounts in its `members` map; a missing trip, or a list that is missing, malformed or has no owner, is closed to everyone. Only owners manage members, a trip always keeps one, and owners are equal: any of them can add an account directly or remove another. Joining otherwise takes a single-use invite that lasts 7 days. An account's own documents are readable by that account only. Each trip holds one of 50 numbered slots, which caps trips per account. A deleted trip keeps a dated marker, so its id cannot be used again. An unverified email is enough to sync.
+
+**Why.** One list decides who gets in, an owner controls it, and damaged data closes a trip.
+
+**Consequences.** A trip has to be created before it can be read, and its content deleted before it is closed. A new top-level field on `profile/identity` or `meta/info` needs the rules published first. Rules cannot count writes per day, so that limit lives elsewhere. D-662's single-use invites carry over.
+
+**Proof.** `scripts/rules-next-check.mjs` runs on every pull request in the `rules-check` job. It repeats each guarded refusal with the guard taken out and expects it to go through.
+
+**Changes if:** the free plan's daily quota forces a different document layout, or a public read of a trip is ever wanted.
