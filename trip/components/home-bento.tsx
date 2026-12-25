@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Compass, CloudSun, Map as MapIcon, ArrowRight } from 'lucide-react';
 import { getTodayInTrip, getNowUtcMsForPlace, type TripToday } from '@/lib/trip-now';
-import { offsetForCountry, formatDate } from '@/core/dates';
+import { offsetForDate, formatDate } from '@/core/dates';
 import { nextUp } from '@/lib/whats-next';
 import { earliestTimedItem } from '@/lib/phase-of-day';
 import { useItineraryContext } from '@/components/itinerary-provider';
@@ -40,7 +40,7 @@ export default function HomeBento() {
     const tick = () => {
       const t = getTodayInTrip();
       setTodayInTrip(t);
-      if (t) setNowUtcMs(getNowUtcMsForPlace(t.date, offsetForCountry(t.country)));
+      if (t) setNowUtcMs(getNowUtcMsForPlace(t.date, offsetForDate(t.date)));
     };
     tick();
     const timer = setInterval(tick, 30_000);
@@ -65,7 +65,7 @@ export default function HomeBento() {
     todayInTrip && itineraryHydrated
       ? nextUp(todayItems, {
           dayDate: todayInTrip.date,
-          placeOffsetMin: offsetForCountry(todayInTrip.country),
+          placeOffsetMin: offsetForDate(todayInTrip.date),
           nowUtcMs,
         })
       : null;

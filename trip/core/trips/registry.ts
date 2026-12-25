@@ -40,9 +40,9 @@ export type TripConfigBlock = {
   legs?: { id: string; name: string; currency: string }[];
   /**
    * Multi-city trips: from `date` on, the city is `city` (one of `destinations`) and the leg is
-   * `legId`, else the first leg. Optional; older clients ignore it.
+   * `legId`, else the first leg. `tz` is the city's IANA zone. Optional; older clients ignore it.
    */
-  stops?: { date: string; city: string; legId?: string }[];
+  stops?: { date: string; city: string; legId?: string; tz?: string }[];
   updatedAt: number;
 };
 
@@ -84,7 +84,7 @@ function isoDayMs(iso: string): number {
 
 const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'legs', 'stops', 'updatedAt'];
 const LEG_KEYS = ['id', 'name', 'currency'];
-const STOP_KEYS = ['date', 'city', 'legId'];
+const STOP_KEYS = ['date', 'city', 'legId', 'tz'];
 const CONFIG_EXTRA_MAX = 32_000;
 const LEG_EXTRA_MAX = 1_000;
 const STOP_EXTRA_MAX = 1_000;
@@ -174,6 +174,7 @@ function sanitizeLegs(raw: unknown, fallbackCurrency: string): TripConfigBlock['
 }
 
 const STOPS_MAX = 50;
+const TZ_MAX = 64;
 
 /** Validate raw `stops`: keep only entries with a real ISO day and a city that is verbatim in
  *  `destinations`; drop a `legId` that names no leg; sort by date, one per date (first wins), cap at
@@ -185,17 +186,25 @@ function sanitizeStops(
 ): TripConfigBlock['stops'] {
   if (!Array.isArray(raw)) return undefined;
   const seen = new Set<string>();
-  const out: { date: string; city: string; legId?: string }[] = [];
+  const out: { date: string; city: string; legId?: string; tz?: string }[] = [];
   for (const s of raw) {
     if (s === null || typeof s !== 'object') continue;
-    const { date, city, legId } = s as Record<string, unknown>;
+    const { date, city, legId, tz } = s as Record<string, unknown>;
     if (typeof date !== 'string' || !ISO_DATE.test(date) || Number.isNaN(isoDayMs(date))) continue;
     // `__proto__` guard as in `sanitizeCityCoords`; `includes` already rejects it as a city, kept explicit.
     if (typeof city !== 'string' || city === '__proto__' || !destinations.includes(city)) continue;
     if (seen.has(date)) continue;
     seen.add(date);
     const leg = legs?.find((l) => l.id === legId);
-    out.push({ date, city, ...(leg ? { legId: leg.id } : {}), ...unknownKeys(s, STOP_KEYS, STOP_EXTRA_MAX) });
+    // Not checked against Intl: dropping a zone this device doesn't know would erase it for everyone.
+    const zone = typeof tz === 'string' && tz.trim().length <= TZ_MAX ? tz.trim() : '';
+    out.push({
+      date,
+      city,
+      ...(leg ? { legId: leg.id } : {}),
+      ...(zone ? { tz: zone } : {}),
+      ...unknownKeys(s, STOP_KEYS, STOP_EXTRA_MAX),
+    });
   }
   out.sort((a, b) => (a.date < b.date ? -1 : 1));
   return out.length > 0 ? out.slice(0, STOPS_MAX) : undefined;

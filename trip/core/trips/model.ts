@@ -45,11 +45,11 @@ export interface TripConfig {
   /** #1052 — custom multi-destination trips only: from `date` onward the day's city is `city` and
    * its leg is `legId`, else the first leg. Sorted ascending by date; absent ⇒ every day uses its
    * leg's `fallbackCity`. */
-  stops?: { date: string; city: string; legId?: string }[];
+  stops?: { date: string; city: string; legId?: string; tz?: string }[];
 }
 
 /** The last stop with `date <= dateStr`. Lexicographic, same TZ-safety rule as `legForDate`. */
-function stopForDate(config: TripConfig, dateStr: string) {
+export function stopForDate(config: TripConfig, dateStr: string) {
   let stop: NonNullable<TripConfig['stops']>[number] | undefined;
   for (const s of config.stops ?? []) {
     if (s.date <= dateStr) stop = s;
