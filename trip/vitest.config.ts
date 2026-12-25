@@ -32,6 +32,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: false,
+    setupFiles: process.env.SHIFT_DAYS ? ['./lib/__tests__/clock-shift.setup.ts'] : [],
     // Three modules ASSERT in their own comments that this suite runs under
     // `TZ=America/New_York` — `core/dates/trip-dates.ts`, `lib/__tests__/core-clock.test.ts` and
     // `lib/__tests__/burn-rate-core.test.ts` — and until now nothing set it. Tests inherited the

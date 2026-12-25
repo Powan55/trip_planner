@@ -375,18 +375,15 @@ test.describe('?today=off restores the real clock', () => {
     await expect(page.getByTestId('countdown-total-days')).toHaveText('61');
 
     // ...then explicitly clear it. Per trip-now.ts, `?today=off` removes the
-    // sessionStorage key and falls through to `new Date()`. This test assumes only that the
-    // real clock is still PRE-trip (before TRIP_START, 2026-12-09), so the real clock must
-    // show the countdown grid rather than travel mode. It stops being meaningful once the
-    // real date reaches the trip window, which is a property of the fixture trip, not
-    // something a threshold here can paper over.
+    // sessionStorage key and falls through to `new Date()`, which the fixture pins to a
+    // pre-trip date, so the countdown grid must show rather than travel mode.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/?today=off', { waitUntil: 'load' });
 
     await expect(page.getByTestId('hero-travel-mode')).toHaveCount(0);
-    // The HOURS cell, not the days cell: this test runs on the REAL clock, and a calendar
-    // unit that is zero is not rendered, so `days` (or `weeks`/`months`) can legitimately be
-    // absent depending on where the real date happens to land. The clock cells always render.
+    // The HOURS cell, not the days cell: a calendar unit that is zero is not
+    // rendered, so `days` (or `weeks`/`months`) can legitimately be absent depending on
+    // where the pinned date lands. The clock cells always render.
     await expect(page.getByTestId('countdown-hours')).toBeVisible();
     await expect(page.getByTestId('countdown-total-days')).toBeVisible();
 

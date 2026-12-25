@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { anonTest as test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 
 /** #755: one unbroken pasted string must not widen the page past a 393px phone viewport. */

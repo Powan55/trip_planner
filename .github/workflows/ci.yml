@@ -156,6 +156,12 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Unit tests, clock 60 days ahead
+        if: github.event_name == 'pull_request'
+        env:
+          SHIFT_DAYS: '60'
+        run: npm test
+
       - name: Build
         env:
           # A non-resolving origin (the reserved .test TLD) so the concierge

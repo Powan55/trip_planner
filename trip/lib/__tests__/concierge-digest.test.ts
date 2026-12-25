@@ -63,8 +63,14 @@ function renderConciergeChat(fetchImpl: typeof fetch) {
 
 describe('trip-context digest', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-26T15:00:00Z'));
     gate.url = 'https://concierge.example.workers.dev';
     window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('sends a capped plain-text context digest alongside the message', async () => {

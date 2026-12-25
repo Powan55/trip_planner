@@ -5330,3 +5330,11 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Kept:** the 170 s Kimi cutoff and the 215 s client abort. A turn that runs longer than 170 s still falls back to Groq, and the stamp under the reply says so.
 
 **Changes if:** parsing the stream comes near the free plan's 10 ms CPU limit, which would fail the whole request instead of falling back. In that case, go back to a non-streaming call with thinking turned off.
+
+### D-904 · Amends D-305, cites D-302 · New work goes to `dev`; the current site gets hotfixes only (issue #1211, 2026-12-25)
+
+**Decision.** The any-trip version is built on `dev`, and the next release from `dev` is 8.0.0, to a new address. Until then `main` serves the current site and changes only through a small branch cut from `main`: fix, patch bump, release entry, pull request into `main`, then the same branch into `dev` with a merge commit. `dev` does not merge into `main` before that release, and nothing on `dev` bumps the version except merging a hotfix back. For a hotfix, "Ready for main" is red because the branch is not `dev` (D-305, assertion 3); the owner merges over that one check once the others are green.
+
+**Why.** The current site is in use, and every push to `main` deploys. The deploy also waits for the unit suite (D-302), so tests that read today's date could hold up a hotfix. Browser tests and the date-sensitive unit tests now run at a fixed date; pull requests also run the unit suite with the clock 60 days ahead.
+
+**Changes if:** the new address goes live, which ends the hotfix line.

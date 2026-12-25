@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, pinClock } from './fixtures';
 
 test('skip link has a target when signed in, and is absent on the wall', async ({ page, browser }) => {
   await page.goto('/');
@@ -6,6 +6,7 @@ test('skip link has a target when signed in, and is absent on the wall', async (
   await expect(page.locator('a[href="#main"]')).toHaveCount(1);
 
   const ctx = await browser.newContext();
+  await pinClock(ctx);
   const wall = await ctx.newPage();
   await wall.goto('/');
   await expect(wall.locator('#main')).toHaveCount(0);
