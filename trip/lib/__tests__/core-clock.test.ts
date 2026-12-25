@@ -122,6 +122,10 @@ describe('core boundary — dayInTripFor (pure day-in-trip math, from @/core/dat
   // Date (exactly how the trip-now adapter constructs the ?today= override instant).
   const noon = (y: number, m1: number, d: number) => new Date(y, m1 - 1, d, 12, 0, 0);
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('Dec 9 -> Day 1, New York (Nepal start — D-315: the departure day is Syracuse/JFK/the air, named New York)', () => {
     expect(dayInTripFor(noon(2026, 12, 9))).toEqual({
       date: '2026-12-09',
@@ -166,10 +170,12 @@ describe('core boundary — dayInTripFor (pure day-in-trip math, from @/core/dat
     expect(dayInTripFor(noon(2026, 11, 9))).toBeNull();
   });
 
-  it('the @/lib/trip-now adapter (getTodayInTrip) delegates to this pure math (no override in test env -> real clock is out of window -> null)', () => {
+  it('the @/lib/trip-now adapter (getTodayInTrip) delegates to this pure math (no override in test env -> pre-trip clock -> null)', () => {
     // In the vitest/node env there is no ?today= URL and no sessionStorage override, so
-    // getNow() is the real clock (2026, outside the trip) -> getTodayInTrip() is null.
+    // getNow() is the plain clock, pinned here before the trip -> getTodayInTrip() is null.
     // This confirms the adapter path is wired to core without changing its contract.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-26T15:00:00Z'));
     expect(getTodayInTrip()).toBeNull();
   });
 });

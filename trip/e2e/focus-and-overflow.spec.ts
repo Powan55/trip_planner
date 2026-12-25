@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { anonTest as test, expect, pinClock } from './fixtures';
 import type { Page } from '@playwright/test';
 
 /**
@@ -25,6 +25,7 @@ test.describe('#593 — scroll-padding clears the fixed header and tab bar', () 
       viewport: { width: 360, height: 740 },
       reducedMotion: 'reduce',
     });
+    await pinClock(context);
     const page = await context.newPage();
     await gotoAsTraveler(page, '/packing/');
     await expect(page.getByTestId('packing-checklist')).toBeVisible();

@@ -27,7 +27,8 @@ uttam ─┘
 3. When `dev` is in a state worth shipping, bump the version and write the release
    note **on `dev`** (see "Versions and deploys"), then open a pull request from
    `dev` into `main`. That one needs a review from the other person, the full suite
-   green, and the release gate green.
+   green, and the release gate green. Until 8.0.0 this step is on hold and `main` only
+   takes hotfixes (see "Recovering from a bad deploy" and D-904).
 4. Merging into `main` runs Checks and the release gate once more against the commit
    that ships, then deploys automatically. There is nothing else for you to run.
 
@@ -286,22 +287,19 @@ strictly above the newest tag, so the gate refuses the downgrade and Pages
 keeps serving the bad bytes. Recovery is always forward, a new
 higher-numbered release, never a restore.
 
-1. Revert the bad change on `dev`.
-2. Bump the patch version in `trip/package.json`.
-3. Add an entry at the top of `trip/docs/RELEASES.md` for the new version.
-4. Open the pull request from `dev` into `main`, same as any other release.
-5. Wait for CI and the deploy to finish — about twenty minutes end to end.
+Until 8.0.0, `dev` holds work that is not for the current site (D-904), so a fix or a
+revert goes out as a hotfix:
 
-A hotfix takes the same road: it lands on `dev` first and goes to `main` through the
-pull request, because `main` requires the `Ready for main` check. There is no shortcut
-branch.
-
-The hotfix recipe is the smallest change that can ship: the fix, the patch bump in
-`trip/package.json`, and the `trip/docs/RELEASES.md` entry, nothing else. `Ready for main`
-wants the pull request's head to be `dev`, so the hotfix is not a side branch into `main`.
-It is a normal pull request into `dev`, then the usual `dev` into `main` release pull
-request. That carries everything on `dev`, so in the freeze keep `dev` patches-only, and
-put `hotfix` in the release pull request's title.
+1. Branch from `main`: `git checkout -b hotfix-<thing> origin/main`. Never from `dev`.
+2. Make the smallest change that can ship: the fix, the patch bump in `trip/package.json`,
+   and an entry at the top of `trip/docs/RELEASES.md`, nothing else.
+3. Open a pull request into `main` with `hotfix` in the title. `Ready for main` is red
+   because the branch is not `dev`. Every other check has to be green, then the owner
+   merges over that one.
+4. Wait for the deploy to finish, about twenty minutes end to end.
+5. Open a pull request from the same branch into `dev` and merge it with a merge commit.
+   On a conflict keep `dev`'s code, re-apply the fix by hand, and keep the higher version
+   and both release entries.
 
 When the deploy run goes red, in this order:
 

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { anonTest as test, expect } from './fixtures';
 import type { ConsoleMessage, Page } from '@playwright/test';
 import fs from 'node:fs';
 import { seedLiveVault, PLACEHOLDER_DUMP_PATH } from './fixtures/live-v5-vault/loader';

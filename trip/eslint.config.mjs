@@ -117,6 +117,24 @@ const eslintConfig = [
     rules: { "react-hooks/rules-of-hooks": "off" },
   },
   {
+    files: ["e2e/**"],
+    ignores: ["e2e/fixtures.ts", "e2e/landing-shots.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              importNames: ["test"],
+              message: "Import `test` or `anonTest` from './fixtures', which pin the clock.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Tests deliberately pass `children` as a prop to exercise render code paths.
     files: ["**/__tests__/**"],
     rules: { "react/no-children-prop": "off" },
