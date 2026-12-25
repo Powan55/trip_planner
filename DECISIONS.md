@@ -5371,3 +5371,24 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Why.** A backup without the trip's dates, stops and currency could not rebuild a custom trip on another device.
 
 **Changes if:** a key has to change meaning, which needs a version bump and a migration.
+### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
+
+**Decision.** The new site uses its own Firebase project with the rules in `firestore.next.rules`. Every request needs an account with an email. A trip is open only to the accounts in its `members` map; a missing trip, or a list that is missing, malformed or has no owner, is closed to everyone. Only owners manage members, a trip always keeps one, and owners are equal: any of them can add an account directly or remove another. Joining otherwise takes a single-use invite that lasts 7 days. An account's own documents are readable by that account only. Each trip holds one of 50 numbered slots, which caps trips per account. A deleted trip keeps a dated marker, so its id cannot be used again. An unverified email is enough to sync.
+
+**Why.** One list decides who gets in, an owner controls it, and damaged data closes a trip.
+
+**Consequences.** A trip has to be created before it can be read, and its content deleted before it is closed. A new top-level field on `profile/identity` or `meta/info` needs the rules published first. Rules cannot count writes per day, so that limit lives elsewhere. D-662's single-use invites carry over.
+
+**Proof.** `scripts/rules-next-check.mjs` runs on every pull request in the `rules-check` job. It repeats each guarded refusal with the guard taken out and expects it to go through.
+
+**Changes if:** the free plan's daily quota forces a different document layout, or a public read of a trip is ever wanted.
+
+### D-921 · Amends D-379, cites D-302 · Browser checks run in three shards, and screenshots are advisory on pull requests into `dev` (issue #1221, 2026-12-25)
+
+**Decision.** The behavioural suite runs in three shards. One job with the existing required name collects them and passes only if every shard succeeded; failed, cancelled and skipped all fail it. Off pull requests that job has another name, so a skipped check from a branch push cannot satisfy the requirement. On a pull request into `dev`, any failure of the screenshot compare step is a warning, a crash or an empty run included; install and build are not excused. It still fails a pull request into `main` and a push to `dev`. D-302 clause 5 stands: both E2E jobs keep the pull-request condition and stay off the deploy.
+
+**Why.** A green pull request took about 35 minutes, and nearly half of the failed runs were screenshot differences. No required check name changes, so branch protection does not either.
+
+**Consequences.** Screenshot drift can collect on `dev` and has to be cleared before a release into `main`. Branches cut before this must take `dev` before their next push. Merge a hotfix into `main` before opening its pull request into `dev`: checks belong to the commit, and an excused screenshot check would count for both.
+
+**Changes if:** drift on `dev` regularly holds up a release.
