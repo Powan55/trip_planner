@@ -6,8 +6,7 @@ import { getNowUtcMsForPlace, getTodayInTrip, type TripToday } from '@/lib/trip-
 import { useTravelTick } from '@/lib/travel-tick';
 import { useTripDay, isAfterTrip } from '@/hooks/use-trip-day';
 import {
-  offsetForCountry,
-  getCountryForDate,
+  offsetForDate,
   getCityForDate,
   TRIP_DATES,
   TRIP_DATE_LABEL,
@@ -56,7 +55,7 @@ export default function TravelHeroCard({ date }: { date?: string } = {}) {
     const t = getTodayInTrip();
     setTodayInTrip(t);
     const target = date ?? t?.date;
-    if (target) setNowUtcMs(getNowUtcMsForPlace(target, offsetForCountry(getCountryForDate(target))));
+    if (target) setNowUtcMs(getNowUtcMsForPlace(target, offsetForDate(target)));
   }, [tickN, date]);
 
   // Before hydration, reserve the height the cell will take. The word is a real text node and not
@@ -103,7 +102,7 @@ export default function TravelHeroCard({ date }: { date?: string } = {}) {
   const items = getDayPlan(resolvedDate).items;
   const state = deriveTravelHero(items, {
     dayDate: resolvedDate,
-    placeOffsetMin: offsetForCountry(getCountryForDate(resolvedDate)),
+    placeOffsetMin: offsetForDate(resolvedDate),
     nowUtcMs,
   });
 
@@ -120,8 +119,14 @@ export default function TravelHeroCard({ date }: { date?: string } = {}) {
         <h2 id="travel-hero-title">
           <span className="l">Day</span>{' '}
           <span className="v !text-n-lg">
-            {resolvedDayNumber}
-            <small>/{TRIP_DATES.length}</small>
+            {TRIP_DATES_PENDING ? (
+              <>&mdash;</>
+            ) : (
+              <>
+                {resolvedDayNumber}
+                <small>/{TRIP_DATES.length}</small>
+              </>
+            )}
           </span>{' '}
           <span className="f">{resolvedCity}</span>
         </h2>

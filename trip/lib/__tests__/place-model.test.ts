@@ -155,6 +155,12 @@ describe('inferLegId — leg assignment', () => {
     expect(inferLegId(DEFAULT_CFG, 13.7563, 100.5018)).toBeUndefined(); // Bangkok
     expect(inferLegId(DEFAULT_CFG)).toBeUndefined();
   });
+
+  it('a made trip never gets a leg it does not have', () => {
+    const legs = (...ids: string[]) => ({ legs: ids.map((id) => ({ id })) }) as unknown as TripConfig;
+    expect(inferLegId(legs('main', 'l1', 'l2'), 27.7172, 85.324)).toBeUndefined(); // Kathmandu
+    expect(inferLegId(legs('main', 'japan'), 35.0116, 135.7681)).toBe('japan'); // Kyoto
+  });
 });
 
 describe('isGooglePlaceUrl — host allow/deny', () => {

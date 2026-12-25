@@ -1,6 +1,7 @@
 # CI flake policy
 
-The behavioural E2E job (`e2e` in `.github/workflows/ci.yml`) blocks merges into `dev` and `main`.
+The behavioural E2E suite runs in three shards (`e2e-shard` in `.github/workflows/ci.yml`). The `e2e`
+job collects them and blocks merges into `dev` and `main` unless every shard passed.
 This policy keeps a known environmental flake from blocking that gate without weakening or
 deleting a real test.
 
@@ -27,10 +28,10 @@ passes 120/120 at `--repeat-each=20 --retries=0`, with no assertion changed (D-1
 ## 2. E2E builds never reach a real Firebase project
 
 A live Firestore listener holds an open streaming request and injects cross-tab sync into the
-persistence specs. The `e2e` job never gets the real `NEXT_PUBLIC_FIREBASE_*` secrets. The first
+persistence specs. The E2E shards never get the real `NEXT_PUBLIC_FIREBASE_*` secrets. The first
 build sets only `NEXT_PUBLIC_CONCIERGE_URL` to a non-resolving `.test` origin; the `@firebase`
-rebuild adds `demo-*` placeholder ids. Only `deploy.yml`'s `build` job passes real values. Measure
-locally the same way, on an `out/` built without `.env.local`.
+rebuild, on shard 3 only, adds `demo-*` placeholder ids. Only `deploy.yml`'s `build` job passes real
+values. Measure locally the same way, on an `out/` built without `.env.local`.
 
 ## 3. Retries
 
@@ -52,8 +53,9 @@ Only for a spec that fails every attempt across several runs with a confirmed en
    product or the assertion is wrong, fix it and leave the gate red.
 2. Add `@flaky` to the test title. Leave the body unchanged.
 3. Split it out. No spec carries `@flaky` today, so the first quarantine adds both parts: extend the
-   blocking step's `--grep-invert @visual` to `"@flaky|@visual"`, and add a non-blocking step
-   with `--grep "@flaky"` and `continue-on-error: true` so it still runs and reports.
+   blocking step's `--grep-invert @visual` to `"@flaky|@visual"` and keep its `--shard`, then add a
+   non-blocking step with `--grep "@flaky"`, `continue-on-error: true` and `if: matrix.shard == 3`,
+   so it still runs and reports, once.
 4. Open an issue to fix the root cause and remove the tag. Quarantine is temporary.
 
 Never delete a spec, loosen an assertion, widen a timeout to hide a race, remove a reload, or
@@ -62,5 +64,6 @@ Never delete a spec, loosen an assertion, widen a timeout to hide a race, remove
 ## 5. Visual regression is not a flake
 
 The visual specs (`e2e/visual.spec.ts` and the visual cases in `tm-acceptance.spec.ts`) run in
-their own `visual` job on `windows-latest`, because the baselines are `-win32` snapshots. The job
-is blocking (D-379). A pixel diff there is a real diff: rebaseline or fix, never retry.
+their own `visual` job on `windows-latest`, because the baselines are `-win32` snapshots (D-379). A
+difference is a warning on a pull request into `dev` and blocks one into `main` (D-921). A pixel diff
+there is a real diff: rebaseline or fix, never retry.

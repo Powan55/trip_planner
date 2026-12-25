@@ -56,7 +56,9 @@ import {
   effectiveDurationMinutes,
   effectiveStartMinutes,
   formatTimeAmPm,
-  offsetForCountry,
+  offsetForDate,
+  TRIP_DATE_LABEL,
+  TRIP_DATES_PENDING,
 } from '@/core/dates';
 import { daySunTimes } from '@/lib/sun-times';
 import { unplannedGapsByItemId } from '@/lib/unplanned-gap';
@@ -117,7 +119,7 @@ function PlanDensity({ meta, selectedDate }: { meta: DayStripDateMeta[]; selecte
       <div className="sec">
         <h3 className="pr pr--l text-ink-hi">Plan density</h3>
         <span className="sub">
-          {total} items · {meta.length} days
+          {total} items · {TRIP_DATES_PENDING ? TRIP_DATE_LABEL : `${meta.length} days`}
         </span>
       </div>
       <div
@@ -125,9 +127,11 @@ function PlanDensity({ meta, selectedDate }: { meta: DayStripDateMeta[]; selecte
         role="img"
         data-testid="plan-density"
         aria-label={
-          `Plan density: ${total} items across ${meta.length} days, ` +
-          `mean ${mean.toFixed(1)} per planned day. ` +
-          `${unplanned} ${unplanned === 1 ? 'day is' : 'days are'} unplanned.`
+          TRIP_DATES_PENDING
+            ? `Plan density: ${total} items. ${TRIP_DATE_LABEL}.`
+            : `Plan density: ${total} items across ${meta.length} days, ` +
+              `mean ${mean.toFixed(1)} per planned day. ` +
+              `${unplanned} ${unplanned === 1 ? 'day is' : 'days are'} unplanned.`
         }
       >
         {meta.map((m) => {
@@ -338,7 +342,7 @@ function ItemEditor({ item, startDate, dayItems, onSave, onClose, hidden, picked
         next,
         dayItems,
         startDate,
-        offsetForCountry(getCountryForDate(startDate)),
+        offsetForDate(startDate),
       );
       if (clash) {
         // Do not call onSave, do not close, do not haptic — just announce.
@@ -850,7 +854,7 @@ export default function CalendarPlanner() {
       copy,
       getDayPlan(targetDate).items ?? [],
       targetDate,
-      offsetForCountry(getCountryForDate(targetDate)),
+      offsetForDate(targetDate),
     );
     if (clash) {
       const msg = `Can’t copy to ${formatDate(targetDate)} — overlaps ${describeClash(clash)}.`;
@@ -980,7 +984,7 @@ export default function CalendarPlanner() {
     // since they already coexist.
     const moving = (getDayPlan(selectedDate).items ?? []).filter((i) => selectedIds.has(i.id));
     const targetItems = getDayPlan(targetDate).items ?? [];
-    const targetOffset = offsetForCountry(getCountryForDate(targetDate));
+    const targetOffset = offsetForDate(targetDate);
     for (const moved of moving) {
       const clash = firstClashWith(moved, targetItems, targetDate, targetOffset);
       if (clash) {
@@ -1001,7 +1005,7 @@ export default function CalendarPlanner() {
     // source item, which is literally the transform `copyDay` applies, so the ids under
     // test are the ones that would land.
     const targetItems = getDayPlan(targetDate).items ?? [];
-    const targetOffset = offsetForCountry(getCountryForDate(targetDate));
+    const targetOffset = offsetForDate(targetDate);
     for (const source of getDayPlan(selectedDate).items ?? []) {
       const clash = firstClashWith(freshCopyOf(source), targetItems, targetDate, targetOffset);
       if (clash) {
@@ -1062,7 +1066,7 @@ export default function CalendarPlanner() {
   const dayOffsetMin = dayZoneOffsetMin(
     currentPlan.items,
     selectedDate,
-    offsetForCountry(getCountryForDate(selectedDate)),
+    offsetForDate(selectedDate),
   );
   const daySun = useMemo(
     () => daySunTimes(selectedDate, currentPlan.city, currentPlan.country),
@@ -1168,7 +1172,7 @@ export default function CalendarPlanner() {
         >
           <div className="f">
             <span className="k">Day</span>
-            <span className="v">{currentIdx + 1} / {TRIP_DATES.length}</span>
+            <span className="v">{TRIP_DATES_PENDING ? '—' : `${currentIdx + 1} / ${TRIP_DATES.length}`}</span>
           </div>
           <div className="f f--now">
             <span className="k">{formatDate(selectedDate)}</span>
@@ -1184,7 +1188,7 @@ export default function CalendarPlanner() {
           </div>
           <div className="f f--drop">
             <span className="k">Trip</span>
-            <span className="v">{TRIP_DATES.length} days</span>
+            <span className="v">{TRIP_DATES_PENDING ? TRIP_DATE_LABEL : `${TRIP_DATES.length} days`}</span>
           </div>
         </header>
 

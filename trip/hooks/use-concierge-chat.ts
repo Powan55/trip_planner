@@ -7,7 +7,7 @@ import { getActiveTrip, isDefaultTrip } from '@/core/trips';
 import { getKnownTrip } from '@/core/trips/registry';
 import { CONCIERGE_URL } from '@/lib/concierge-config';
 import { workerAuthHeader } from '@/lib/worker-auth';
-import { TRIP_DATE_LABEL, TRIP_DATES } from '@/core/dates/trip-dates';
+import { formatDate, TRIP_DATE_LABEL, TRIP_DATES, TRIP_DATES_PENDING } from '@/core/dates/trip-dates';
 import { getCityForDate } from '@/core/dates/trip-cities';
 import { effectiveStartMinutes, formatTimeAmPm } from '@/core/dates/item-time';
 import { getNowAtTrip, getTodayInTrip } from '@/lib/trip-now';
@@ -155,7 +155,9 @@ export function buildTripDigest(): string {
     // TRIP_DATE_LABEL alone was letting the model echo "Dec 20" or a wrong YEAR back in an op's
     // date, which `validateOps` then dropped silently — the user just saw a reply
     // with no proposal chip. Cheap (~55 chars, well inside DIGEST_CAP) and it costs no extra call.
-    `Trip: ${TRIP_DATE_LABEL} (${TRIP_DATES.length} days). Dates are YYYY-MM-DD between ${TRIP_DATES[0]} and ${TRIP_DATES[TRIP_DATES.length - 1]}. Any date not listed below is unplanned.`,
+    TRIP_DATES_PENDING
+      ? `Trip: ${TRIP_DATE_LABEL}. Never state a date for this trip.`
+      : `Trip: ${TRIP_DATE_LABEL} (${TRIP_DATES.length} days). Dates are YYYY-MM-DD between ${TRIP_DATES[0]} and ${TRIP_DATES[TRIP_DATES.length - 1]}. Any date not listed below is unplanned.`,
     // one line teaching the per-item encoding, which also subsumes the old trailing
     // "Items tagged #id." It must describe what the lines below ACTUALLY carry or the model
     // mis-parses the digest, so #12's switch to 12-hour times moves this line with it. The
@@ -190,7 +192,9 @@ export function buildTripDigest(): string {
       // `today.city` resolves to a custom trip's own `destinations[0]`, which reaches the device
       // from its meta doc — the same kind of value as the day lines below, so the same strip.
       ? `${stamp} (Day ${today.dayNumber} of ${TRIP_DATES.length}, ${oneLine(today.city)}).`
-      : `${stamp} (${now.date < TRIP_DATES[0] ? 'before' : 'after'} the trip).`,
+      : TRIP_DATES_PENDING
+        ? `${stamp}.`
+        : `${stamp} (${now.date < TRIP_DATES[0] ? 'before' : 'after'} the trip).`,
   );
 
   const plans = itineraryStoragePort.load();
@@ -235,7 +239,7 @@ export function buildTripDigest(): string {
         return `${time}${category}${oneLine(i.title)} #${oneLine(i.id)}`;
       })
       .join('; ');
-    return `${date} ${oneLine(city)}: ${entries}`;
+    return `${TRIP_DATES_PENDING ? formatDate(date) : date} ${oneLine(city)}: ${entries}`;
   };
 
   const days: DigestDay[] = [];

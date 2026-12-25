@@ -1,0 +1,311 @@
+{
+  "built-in": {
+    "trip": "{\"id\":\"nepal-japan-2026\",\"label\":\"Nepal × Japan 2026\",\"start\":\"2026-12-09\",\"end\":\"2027-01-09\",\"contentRef\":\"nepal-japan-2026\",\"legs\":[{\"id\":\"nepal\",\"countryLabel\":\"Nepal\",\"currency\":\"NPR\",\"start\":\"2026-12-09\",\"end\":\"2026-12-18\",\"contentKey\":\"nepal\",\"utcOffsetMin\":345,\"fallbackCity\":\"Kathmandu\"},{\"id\":\"japan\",\"countryLabel\":\"Japan\",\"currency\":\"JPY\",\"start\":\"2026-12-19\",\"end\":\"2027-01-09\",\"contentKey\":\"japan\",\"utcOffsetMin\":540,\"fallbackCity\":\"Tokyo\"}]}",
+    "label": "December 9, 2026 – January 9, 2027",
+    "days": [
+      "2020-01-01 Kathmandu / nepal",
+      "2026-12-09 New York / nepal",
+      "2026-12-10 Kathmandu / nepal",
+      "2026-12-11 Kathmandu / nepal",
+      "2026-12-12 Kathmandu / nepal",
+      "2026-12-13 Lalitpur / nepal",
+      "2026-12-14 Nagarkot / nepal",
+      "2026-12-15 Kathmandu / nepal",
+      "2026-12-16 Bhaktapur / nepal",
+      "2026-12-17 Kathmandu / nepal",
+      "2026-12-18 Kathmandu / nepal",
+      "2026-12-19 Osaka / japan",
+      "2026-12-20 Osaka / japan",
+      "2026-12-21 Osaka / japan",
+      "2026-12-22 Osaka / japan",
+      "2026-12-23 Osaka / japan",
+      "2026-12-24 Kyoto / japan",
+      "2026-12-25 Kyoto / japan",
+      "2026-12-26 Kyoto / japan",
+      "2026-12-27 Tokyo / japan",
+      "2026-12-28 Tokyo / japan",
+      "2026-12-29 Tokyo / japan",
+      "2026-12-30 Tokyo / japan",
+      "2026-12-31 Tokyo / japan",
+      "2027-01-01 Tokyo / japan",
+      "2027-01-02 Tokyo / japan",
+      "2027-01-03 Tokyo / japan",
+      "2027-01-04 Tokyo / japan",
+      "2027-01-05 Tokyo / japan",
+      "2027-01-06 Tokyo / japan",
+      "2027-01-07 Tokyo / japan",
+      "2027-01-08 Tokyo / japan",
+      "2027-01-09 Tokyo / japan",
+      "2090-01-01 Tokyo / japan"
+    ],
+    "shells": [
+      "{\"date\":\"2026-12-09\",\"city\":\"Kathmandu\",\"country\":\"nepal\",\"items\":[]}",
+      "{\"date\":\"2026-12-10\",\"city\":\"Kathmandu\",\"country\":\"nepal\",\"items\":[]}",
+      "{\"date\":\"2026-12-11\",\"city\":\"Kathmandu\",\"country\":\"nepal\",\"items\":[]}",
+      "{\"date\":\"2026-12-12\",\"city\":\"Kathmandu\",\"country\":\"nepal\",\"items\":[]}",
+      "{\"date\":\"2026-12-13\",\"city\":\"Kathmandu\",\"country\":\"nepal\",\"items\":[]}",
+      "{\"date\":\"2026-12-14\",\"city\":\"Kathmandu\",\"country\":\"nepal\",\"items\":[]}",
+      "{\"date\":\"2026-12-15\",\"city\":\"Kathmandu\",\"country\":\"nepal\",\"items\":[]}",
+      "{\"date\":\"2026-12-16\",\"city\":\"Kathmandu\",\"country\":\"nepal\",\"items\":[]}",
+      "{\"date\":\"2026-12-17\",\"city\":\"Kathmandu\",\"country\":\"nepal\",\"items\":[]}",
+      "{\"date\":\"2026-12-18\",\"city\":\"Kathmandu\",\"country\":\"nepal\",\"items\":[]}",
+      "{\"date\":\"2026-12-19\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2026-12-20\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2026-12-21\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2026-12-22\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2026-12-23\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2026-12-24\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2026-12-25\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2026-12-26\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2026-12-27\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2026-12-28\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2026-12-29\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2026-12-30\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2026-12-31\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2027-01-01\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2027-01-02\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2027-01-03\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2027-01-04\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2027-01-05\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2027-01-06\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2027-01-07\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2027-01-08\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}",
+      "{\"date\":\"2027-01-09\",\"city\":\"Tokyo\",\"country\":\"japan\",\"items\":[]}"
+    ],
+    "journey": [
+      {
+        "id": "nepal",
+        "label": "Nepal",
+        "start": "2026-12-09",
+        "end": "2026-12-18",
+        "days": 10,
+        "cities": [
+          "New York",
+          "Kathmandu",
+          "Lalitpur",
+          "Nagarkot",
+          "Bhaktapur"
+        ]
+      },
+      {
+        "id": "japan",
+        "label": "Japan",
+        "start": "2026-12-19",
+        "end": "2027-01-09",
+        "days": 22,
+        "cities": [
+          "Osaka",
+          "Kyoto",
+          "Tokyo"
+        ]
+      }
+    ],
+    "shades": [
+      "{\"color\":\"#5EC4FF\",\"city\":\"Kathmandu\",\"ownCity\":\"Kathmandu\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Kathmandu\",\"ownCity\":\"New York\",\"satellite\":false,\"transit\":{\"from\":null,\"to\":\"#5EC4FF\"},\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Kathmandu\",\"ownCity\":\"Kathmandu\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Kathmandu\",\"ownCity\":\"Kathmandu\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Kathmandu\",\"ownCity\":\"Kathmandu\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Kathmandu\",\"ownCity\":\"Lalitpur\",\"satellite\":true,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Kathmandu\",\"ownCity\":\"Nagarkot\",\"satellite\":true,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Kathmandu\",\"ownCity\":\"Kathmandu\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Kathmandu\",\"ownCity\":\"Bhaktapur\",\"satellite\":true,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Kathmandu\",\"ownCity\":\"Kathmandu\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Kathmandu\",\"ownCity\":\"Kathmandu\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#FF8FC7\",\"city\":\"Osaka\",\"ownCity\":\"Osaka\",\"satellite\":false,\"transit\":{\"from\":\"#5EC4FF\",\"to\":\"#FF8FC7\"},\"legIndex\":1}",
+      "{\"color\":\"#FF8FC7\",\"city\":\"Osaka\",\"ownCity\":\"Osaka\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#FF8FC7\",\"city\":\"Osaka\",\"ownCity\":\"Osaka\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#FF8FC7\",\"city\":\"Osaka\",\"ownCity\":\"Osaka\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#FF8FC7\",\"city\":\"Osaka\",\"ownCity\":\"Osaka\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#ECBBEE\",\"city\":\"Kyoto\",\"ownCity\":\"Kyoto\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#ECBBEE\",\"city\":\"Kyoto\",\"ownCity\":\"Kyoto\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#ECBBEE\",\"city\":\"Kyoto\",\"ownCity\":\"Kyoto\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#C08CFF\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}",
+      "{\"color\":\"#FF8FC7\",\"city\":\"Tokyo\",\"ownCity\":\"Tokyo\",\"satellite\":false,\"transit\":null,\"legIndex\":1}"
+    ],
+    "visits": [
+      {
+        "city": "New York",
+        "country": "USA"
+      },
+      {
+        "city": "Kathmandu",
+        "country": "Nepal"
+      },
+      {
+        "city": "Lalitpur",
+        "country": "Nepal"
+      },
+      {
+        "city": "Nagarkot",
+        "country": "Nepal"
+      },
+      {
+        "city": "Bhaktapur",
+        "country": "Nepal"
+      },
+      {
+        "city": "Osaka",
+        "country": "Japan"
+      },
+      {
+        "city": "Kyoto",
+        "country": "Japan"
+      },
+      {
+        "city": "Tokyo",
+        "country": "Japan"
+      }
+    ],
+    "plans": [
+      {
+        "date": "2026-12-09",
+        "city": "JFK",
+        "country": "nepal",
+        "items": []
+      },
+      {
+        "date": "2026-12-20",
+        "city": "Hakone",
+        "country": "nepal",
+        "items": []
+      }
+    ]
+  },
+  "custom": {
+    "trip": "{\"id\":\"trip-under-test\",\"label\":\"Shared trip\",\"start\":\"2027-03-01\",\"end\":\"2027-03-06\",\"contentRef\":\"empty\",\"legs\":[{\"id\":\"main\",\"countryLabel\":\"Bali × Lombok\",\"currency\":\"JPY\",\"start\":\"2027-03-01\",\"end\":\"2027-03-06\",\"contentKey\":\"main\",\"utcOffsetMin\":0,\"fallbackCity\":\"Bali\"}]}",
+    "stored": "{\"start\":\"2027-03-01\",\"end\":\"2027-03-06\",\"destinations\":[\"Bali\",\"Lombok\"],\"vibe\":\"beach\",\"updatedAt\":1000,\"currency\":\"JPY\"}",
+    "label": "March 1, 2027 – March 6, 2027",
+    "days": [
+      "2020-01-01 Bali / main",
+      "2027-03-01 Bali / main",
+      "2027-03-02 Bali / main",
+      "2027-03-03 Bali / main",
+      "2027-03-04 Bali / main",
+      "2027-03-05 Bali / main",
+      "2027-03-06 Bali / main",
+      "2090-01-01 Bali / main"
+    ],
+    "shells": [
+      "{\"date\":\"2027-03-01\",\"city\":\"Bali\",\"country\":\"main\",\"items\":[]}",
+      "{\"date\":\"2027-03-02\",\"city\":\"Bali\",\"country\":\"main\",\"items\":[]}",
+      "{\"date\":\"2027-03-03\",\"city\":\"Bali\",\"country\":\"main\",\"items\":[]}",
+      "{\"date\":\"2027-03-04\",\"city\":\"Bali\",\"country\":\"main\",\"items\":[]}",
+      "{\"date\":\"2027-03-05\",\"city\":\"Bali\",\"country\":\"main\",\"items\":[]}",
+      "{\"date\":\"2027-03-06\",\"city\":\"Bali\",\"country\":\"main\",\"items\":[]}"
+    ],
+    "journey": [
+      {
+        "id": "main",
+        "label": "Bali × Lombok",
+        "start": "2027-03-01",
+        "end": "2027-03-06",
+        "days": 6,
+        "cities": [
+          "Bali"
+        ]
+      }
+    ],
+    "shades": [
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}"
+    ],
+    "visits": [
+      {
+        "city": "Bali",
+        "country": ""
+      }
+    ],
+    "plans": [
+      {
+        "date": "2027-03-05",
+        "city": "Java",
+        "country": "nepal",
+        "items": []
+      }
+    ]
+  },
+  "custom with stops": {
+    "trip": "{\"id\":\"trip-under-test\",\"label\":\"Shared trip\",\"start\":\"2027-03-01\",\"end\":\"2027-03-06\",\"contentRef\":\"empty\",\"legs\":[{\"id\":\"main\",\"countryLabel\":\"Bali × Lombok\",\"currency\":\"JPY\",\"start\":\"2027-03-01\",\"end\":\"2027-03-06\",\"contentKey\":\"main\",\"utcOffsetMin\":0,\"fallbackCity\":\"Bali\"}],\"stops\":[{\"date\":\"2027-03-03\",\"city\":\"Lombok\"},{\"date\":\"2027-03-05\",\"city\":\"Bali\"}]}",
+    "stored": "{\"start\":\"2027-03-01\",\"end\":\"2027-03-06\",\"destinations\":[\"Bali\",\"Lombok\"],\"vibe\":\"beach\",\"updatedAt\":1000,\"currency\":\"JPY\",\"stops\":[{\"date\":\"2027-03-03\",\"city\":\"Lombok\"},{\"date\":\"2027-03-05\",\"city\":\"Bali\"}]}",
+    "label": "March 1, 2027 – March 6, 2027",
+    "days": [
+      "2020-01-01 Bali / main",
+      "2027-03-01 Bali / main",
+      "2027-03-02 Bali / main",
+      "2027-03-03 Lombok / main",
+      "2027-03-04 Lombok / main",
+      "2027-03-05 Bali / main",
+      "2027-03-06 Bali / main",
+      "2090-01-01 Bali / main"
+    ],
+    "shells": [
+      "{\"date\":\"2027-03-01\",\"city\":\"Bali\",\"country\":\"main\",\"items\":[]}",
+      "{\"date\":\"2027-03-02\",\"city\":\"Bali\",\"country\":\"main\",\"items\":[]}",
+      "{\"date\":\"2027-03-03\",\"city\":\"Lombok\",\"country\":\"main\",\"items\":[]}",
+      "{\"date\":\"2027-03-04\",\"city\":\"Lombok\",\"country\":\"main\",\"items\":[]}",
+      "{\"date\":\"2027-03-05\",\"city\":\"Bali\",\"country\":\"main\",\"items\":[]}",
+      "{\"date\":\"2027-03-06\",\"city\":\"Bali\",\"country\":\"main\",\"items\":[]}"
+    ],
+    "journey": [
+      {
+        "id": "main",
+        "label": "Bali × Lombok",
+        "start": "2027-03-01",
+        "end": "2027-03-06",
+        "days": 6,
+        "cities": [
+          "Bali",
+          "Lombok"
+        ]
+      }
+    ],
+    "shades": [
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#FF8FC7\",\"city\":\"Lombok\",\"ownCity\":\"Lombok\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#FF8FC7\",\"city\":\"Lombok\",\"ownCity\":\"Lombok\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}",
+      "{\"color\":\"#5EC4FF\",\"city\":\"Bali\",\"ownCity\":\"Bali\",\"satellite\":false,\"transit\":null,\"legIndex\":0}"
+    ],
+    "visits": [
+      {
+        "city": "Bali",
+        "country": ""
+      },
+      {
+        "city": "Lombok",
+        "country": ""
+      }
+    ],
+    "plans": [
+      {
+        "date": "2027-03-03",
+        "city": "Java",
+        "country": "main",
+        "items": []
+      }
+    ]
+  }
+}

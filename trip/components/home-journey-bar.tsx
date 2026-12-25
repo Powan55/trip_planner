@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { formatDate } from '@/core/dates';
+import { formatDate, TRIP_DATES_PENDING } from '@/core/dates';
 import { journeyLegs } from '@/lib/journey-legs';
 import { legGradient } from '@/lib/city-palette';
 
@@ -32,7 +32,7 @@ import { legGradient } from '@/lib/city-palette';
 
 export default function HomeJourneyBar() {
   const legs = useMemo(journeyLegs, []);
-  if (legs.length === 0) return null;
+  if (legs.length === 0 || TRIP_DATES_PENDING) return null;
 
   const totalDays = legs.reduce((n, leg) => n + leg.days, 0);
 
