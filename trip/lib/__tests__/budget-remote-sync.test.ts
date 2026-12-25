@@ -44,6 +44,7 @@ class FakeFirestore {
 }
 const fake = new FakeFirestore();
 const writeLog: string[] = [];
+let offline = false;
 type SnapCb = (snap: unknown) => void;
 let lastOnNext: SnapCb | null = null;
 let lastOnError: ((err: unknown) => void) | null = null;
@@ -82,6 +83,7 @@ vi.mock('firebase/firestore', () => ({
       set: (ref: { path: string }, data: DocData) => void;
     }) => Promise<void>,
   ) => {
+    if (offline) throw new Error('offline');
     const tx = {
       get: async (ref: { path: string }) => {
         const data = fake.docs.get(ref.path);
@@ -142,6 +144,7 @@ beforeEach(() => {
   localStorage.clear();
   fake.docs.clear();
   writeLog.length = 0;
+  offline = false;
   lastOnNext = null;
   lastOnError = null;
 });
@@ -242,6 +245,65 @@ describe('subscribe — first-snapshot DOC PRESENCE', () => {
     await tick();
 
     expect(loadBudget().legBudgets.japan).toBe(31000); // the peer's edit is now local
+    unsub();
+  });
+});
+
+describe('an edit still queued when the trip loses the leg it was made for', () => {
+  async function loadWithLegs(...ids: string[]) {
+    vi.resetModules();
+    vi.doMock('@/core/trips', async (orig) => ({
+      ...(await orig<typeof import('@/core/trips')>()),
+      getActiveTrip: () => ({ legs: ids.map((id) => ({ id, currency: 'USD' })) }),
+    }));
+    return {
+      ...(await import('@/lib/budget-ports')),
+      ...(await import('@/core/budget/storage')),
+      ...(await import('@/core/budget/flatten')),
+      ...(await import('@/core/sync/outbox')),
+    };
+  }
+  afterEach(() => {
+    vi.doUnmock('@/core/trips');
+    vi.resetModules();
+  });
+
+  it('is sent on the next push and kept by the snapshot, even after another edit', async () => {
+    const before: BudgetFields = {
+      'legBudgets.lb': { v: 100, hlc: hlc(1000, 'peer') },
+      'categoryBudgets.lb.food': { v: 10, hlc: hlc(1000, 'peer') },
+    };
+    fake.setDocData(DOC_PATH, { version: 1, fields: before });
+    const edit = async (d: Awaited<ReturnType<typeof loadWithLegs>>, over: Partial<BudgetModel>, at: number) => {
+      const prev = d.loadBudget();
+      d.saveBudget(d.stampBudgetChanges(prev, { ...prev, ...over }, at, 'me'));
+      await d.budgetSyncPort.push(prev, d.loadBudget());
+      await tick();
+    };
+
+    const both = await loadWithLegs('la', 'lb');
+    both.saveBudget(both.fieldsToModel(before));
+    offline = true;
+    await edit(both, { legBudgets: { la: 0, lb: 900 }, categoryBudgets: { lb: { food: 250 } } }, 5000);
+    expect(both.outboxDirty('budget')).toEqual(['model']);
+
+    const one = await loadWithLegs('la');
+    await edit(one, { legBudgets: { ...one.loadBudget().legBudgets, la: 7 } }, 6000);
+    offline = false;
+    await one.flushOutbox(one.budgetOutboxSync, one.budgetStoragePort);
+    const sent = (fake.docs.get(DOC_PATH) as { fields: BudgetFields }).fields;
+    expect(sent['legBudgets.lb'].v).toBe(900);
+    expect(sent['categoryBudgets.lb.food'].v).toBe(250);
+    expect(sent['legBudgets.la'].v).toBe(7);
+    expect(one.outboxDirty('budget')).toEqual([]);
+
+    const unsub = one.budgetSyncPort.subscribe();
+    await tick();
+    for (const snap of [before, sent]) {
+      deliverSnapshot(snap);
+      expect(one.loadBudget().legBudgets.lb).toBe(900);
+      expect(one.loadBudget().categoryBudgets.lb).toEqual({ food: 250 });
+    }
     unsub();
   });
 });

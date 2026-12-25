@@ -28,7 +28,7 @@
 // cited.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { Expense } from '@/core/budget/expenses';
+import { updateExpense, type Expense } from '@/core/budget/expenses';
 
 vi.mock('@/lib/firebase-config', () => ({
   FIREBASE_CONFIG: { apiKey: 'k', projectId: 'p', appId: 'a' },
@@ -84,6 +84,7 @@ class FakeFirestore {
 
 const fake = new FakeFirestore();
 const writeLog: string[] = [];
+const docLog: string[] = [];
 
 function pathOf(segments: string[]): string {
   return segments.join('/');
@@ -94,7 +95,10 @@ vi.mock('firebase/firestore', () => ({
   initializeFirestore: () => fake,
   persistentLocalCache: () => ({}),
   collection: (_db: unknown, ...segs: string[]) => ({ __type: 'collection', path: pathOf(segs) }),
-  doc: (_db: unknown, ...segs: string[]) => ({ __type: 'doc', path: pathOf(segs) }),
+  doc: (_db: unknown, ...segs: string[]) => {
+    docLog.push(pathOf(segs));
+    return { __type: 'doc', path: pathOf(segs) };
+  },
   onSnapshot: (
     _q: unknown,
     onNext: (snap: FakeQuerySnapshot) => void,
@@ -175,6 +179,7 @@ beforeEach(() => {
   fake.docs.clear();
   fake.snapshotListeners = [];
   writeLog.length = 0;
+  docLog.length = 0;
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -209,14 +214,14 @@ describe('DEFAULT pack — regression guard (LEGS unchanged, byte-identical)', (
     unsub();
   });
 
-  it('an unrecognized doc id (not nepal/japan) is ignored by the snapshot filter', async () => {
+  it('a doc for a leg outside LEGS is read into the local store and not written back', async () => {
     fake.setDocData(`trips/${TRIP_ID}/expenses/main`, { leg: 'main', items: [mainExpense('ghost')] });
     const unsub = subscribeRemoteExpenses();
     await flush();
     fake.emitServerSnapshot();
     await flush();
-    // 'main' is not in the DEFAULT pack's LEGS, so it must never be read into the local store.
-    expect(loadExpenses()).toEqual([]);
+    expect(loadExpenses().map((e) => [e.id, e.leg])).toEqual([['ghost', 'main']]);
+    expect(writeLog.filter((w) => w.endsWith('/main'))).toEqual([]);
     unsub();
   });
 });
@@ -297,11 +302,87 @@ describe('CUSTOM pack (LEGS === [\'main\']) — the bug repro and its fix', () =
     expect(written.items.map((e) => e.id)).toEqual(['pushed-1']);
   });
 
-  it('pushExpenseChunk acks-and-drops a leg foreign to the active pack (never a bad write)', async () => {
+  it('pushExpenseChunk writes rows on a leg this device does not know', async () => {
     const { remote } = await importFreshUnderCustomPack();
     await remote.pushExpenseChunk([mainExpense('x', { leg: 'nepal' })], 'nepal', TRIP_ID);
-    expect(fake.docs.has(`trips/${TRIP_ID}/expenses/nepal`)).toBe(false);
-    expect(writeLog).toEqual([]);
+    const written = fake.docs.get(`trips/${TRIP_ID}/expenses/nepal`) as { items: Expense[] };
+    expect(written.items.map((e) => e.id)).toEqual(['x']);
+  });
+});
+
+describe('a leg this device does not know', () => {
+  const LB = `trips/${TRIP_ID}/expenses/lb`;
+  const itemsAt = (path: string) => (fake.docs.get(path) as { items: Expense[] }).items;
+
+  it('an expense on it survives snapshot, edit, push and reload', async () => {
+    fake.setDocData(LB, { leg: 'lb', items: [mainExpense('p1', { leg: 'lb', amount: 40 })] });
+    let { remote, ports, storage } = await importFreshUnderCustomPack();
+    let unsub = remote.subscribeRemoteExpenses();
+    await flush();
+    fake.emitServerSnapshot();
+    await flush();
+    const before = storage.loadExpenses();
+    expect(before.map((e) => [e.id, e.leg, e.amount])).toEqual([['p1', 'lb', 40]]);
+
+    const after = updateExpense(before, 'p1', { amount: 55 }, (e) => ({ ...e, rev: 2, hlc: '000000000002000:000000:me' }));
+    storage.saveExpenses(after);
+    await ports.expensesSyncPort.push(before, after);
+    await flush();
+    expect(itemsAt(LB)).toMatchObject([{ id: 'p1', leg: 'lb', amount: 55 }]);
+    unsub();
+
+    vi.resetModules();
+    remote = await import('@/lib/expenses-remote');
+    storage = await import('@/core/budget/storage');
+    unsub = remote.subscribeRemoteExpenses();
+    await flush();
+    fake.emitServerSnapshot();
+    await flush();
+    fake.emitServerSnapshot();
+    await flush();
+    expect(storage.loadExpenses().map((e) => [e.id, e.leg, e.amount])).toEqual([['p1', 'lb', 55]]);
+    unsub();
+  });
+
+  it('local rows without a remote doc are kept but never seeded', async () => {
+    const { remote, storage } = await importFreshUnderCustomPack();
+    storage.saveExpenses([mainExpense('m1'), mainExpense('u1', { leg: 'lb' })]);
+    const unsub = remote.subscribeRemoteExpenses();
+    await flush();
+    fake.emitServerSnapshot();
+    await flush();
+    fake.emitServerSnapshot();
+    await flush();
+    expect(storage.loadExpenses().map((e) => e.id).sort()).toEqual(['m1', 'u1']);
+    expect(new Set(writeLog)).toEqual(new Set([`tx-set:trips/${TRIP_ID}/expenses/main`]));
+    unsub();
+  });
+
+  it('moving its last row to a known leg removes the old copy from the server', async () => {
+    fake.setDocData(LB, { leg: 'lb', items: [mainExpense('p1', { leg: 'lb' })] });
+    const { ports } = await importFreshUnderCustomPack();
+    const before = [mainExpense('p1', { leg: 'lb' })];
+    const after = updateExpense(before, 'p1', { leg: 'main' }, (e) => ({ ...e, rev: 2, hlc: '000000000002000:000000:me' }));
+    await ports.expensesSyncPort.push(before, after);
+    await flush();
+    expect(itemsAt(LB)).toMatchObject([{ id: 'p1', deleted: true }]);
+    expect(itemsAt(`trips/${TRIP_ID}/expenses/main`)).toMatchObject([{ id: 'p1', leg: 'main' }]);
+  });
+
+  it('moving a row off it creates no doc when it was never synced', async () => {
+    const { ports } = await importFreshUnderCustomPack();
+    await ports.expensesSyncPort.push([mainExpense('p1', { leg: 'lb' })], [mainExpense('p1')]);
+    await flush();
+    expect([...fake.docs.keys()]).toEqual([`trips/${TRIP_ID}/expenses/main`]);
+  });
+
+  it('an id with a slash never reaches doc() and does not stay queued', async () => {
+    const { ports } = await importFreshUnderCustomPack();
+    const { outboxDirty } = await import('@/core/sync/outbox');
+    await ports.expensesSyncPort.push([], [mainExpense('s1', { leg: 'a/b' }), mainExpense('m1')]);
+    await flush();
+    expect(docLog).toEqual([`trips/${TRIP_ID}/expenses/main`]);
+    expect(outboxDirty('expenses')).toEqual([]);
   });
 });
 

@@ -24,8 +24,8 @@ import { TRIP_DATES } from '@/core/dates';
 // type-only import — the recap↔budget composition reads the `Expense` shape but never
 // writes it (READ-ONLY over the budget/expense domain, same layering as the two imports above).
 import type { Expense } from '@/core/budget/expenses';
-// runtime core→core: the same active-pack leg guard `expensesToSpent`/`expensesByDate` use, so
-// all three aggregates agree on which rows count.
+// runtime core→core: the same active-pack leg guard `expensesByDate` uses, so both per-day views
+// agree on which rows count.
 import { isLeg } from '@/core/budget/model';
 
 /**
@@ -106,9 +106,8 @@ export function isPostTrip(nowDateStr: string): boolean {
  * the currency symbol can no longer disagree. Omitting `leg` sums every KNOWN-leg row for the date
  * (the pre-existing shape, still cross-currency — pass a leg unless you have no currency to print).
  *
- * A row whose leg the ACTIVE pack does not recognise contributes nothing, matching `expensesToSpent`
- * and `expensesByDate` — `sanitizeExpense` retains such a row verbatim, so every aggregate has to
- * exclude it or the recap and the budget disagree about which rows count.
+ * A row whose leg the ACTIVE pack does not recognise is skipped on purpose, matching
+ * `expensesByDate`: a day is shown in one currency. The trip total still counts it, as unassigned.
  *
  * TOTAL: a non-array `expenses`, a corrupt entry (non-object), or a non-matching/undated expense
  * contributes 0; a bad/negative/non-finite `amount` also contributes 0. Never throws.

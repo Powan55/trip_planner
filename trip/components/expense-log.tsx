@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { Plus, Pencil, Trash2, ReceiptText, Users } from 'lucide-react';
 import { CATEGORY_COLORS, type ItineraryCategory } from '@/lib/trip-data';
-import { legCurrency, formatMoney } from '@/core/budget/model';
+import { legCurrency, formatMoney, isLeg } from '@/core/budget/model';
 import type { Expense } from '@/core/budget/expenses';
 
 /**
@@ -103,7 +103,7 @@ export default function ExpenseLog({
                 <div className="min-w-0 flex-1">
                   <p className="num text-t-body text-ink-hi sm:truncate" data-testid={`expense-item-${e.id}-amount`}>
                     {formatMoney(e.amount, cur)}
-                    <span className="ml-1.5 font-machine text-t-micro uppercase tracking-[0.11em] text-ink-mid">· {e.leg}</span>
+                    <span className="ml-1.5 font-machine text-t-micro uppercase tracking-[0.11em] text-ink-mid">· {isLeg(e.leg) ? e.leg : 'Unassigned'}</span>
                     {splitCount > 0 && (
                       <span
                         data-testid={`expense-item-${e.id}-split`}

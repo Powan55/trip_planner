@@ -10,7 +10,7 @@
  * - `modelToFields` / `fieldsToModel` — convert between a model (+ its per-field HLC map) and the
  * Firestore field-doc shape (`BudgetFields`, `core/sync/merge-budget.ts`). A CLEARED field
  * (a KNOWN path stamped in `sync.fieldHlc` but with no live value) round-trips as a stamped
- * `null`; a stamped path this build cannot name is a peer's forward leaf and is NOT emitted.
+ * `null`; a stamped path this build cannot name is emitted only with the value the model holds.
  * - `stampBudgetChanges` — the edit stamper: diff prev vs next flatten, advance the HLC of exactly
  * the CHANGED leaf paths (via `nextSyncStamp`). Gated on `isRemoteConfigured()` by the CALLER
  * (`use-budget`) — dormant never calls it.
@@ -26,6 +26,7 @@ import {
   type Leg,
 } from './model';
 import type { ItineraryCategory } from '@/lib/trip-data';
+import { isSafeTripSegment } from '@/core/storage/gateway';
 import { seedHlcFromLegacy } from '@/core/sync/hlc';
 import { nextSyncStamp } from '@/core/sync/stamp';
 import type { BudgetFields } from '@/core/sync/merge-budget';
@@ -64,7 +65,7 @@ export function flattenBudget(model: BudgetModel): Record<string, FieldValue> {
 /**
  * Every leaf path THIS BUILD can name — the closed superset `flattenBudget` draws from, which is
  * wider than any one model's flatten (a category budget is only flattened when set). Anything
- * outside it is a path a newer build minted, and `unflattenBudget` drops its value on the way in.
+ * outside it was written by a newer build, or for a leg this device has not heard of yet.
  */
 function knownPaths(): Set<string> {
   const paths = new Set<string>(['homeCurrency', 'rates.NPR', 'rates.JPY']);
@@ -76,10 +77,15 @@ function knownPaths(): Set<string> {
   return paths;
 }
 
-// Generic leg segment — a leg id is any dot-free slug; membership is checked against LEGS.
+// Generic leg segment — a leg id is any dot-free slug, known to this device or not.
+const LEG_PATH = /^legBudgets\.([^.]+)$/;
 const CATEGORY_PATH = /^categoryBudgets\.([^.]+)\.(.+)$/;
 
-/** Rebuild a `BudgetModel` from a leaf-path map (inverse of `flattenBudget`; NOT normalized). */
+/**
+ * Rebuild a `BudgetModel` from a leaf-path map (inverse of `flattenBudget`; NOT normalized).
+ * Amounts for an unknown leg are kept: with the value gone and its stamp left, `modelToFields`
+ * would send a clear to everyone as soon as this device learned the leg.
+ */
 export function unflattenBudget(flat: Record<string, FieldValue>): BudgetModel {
   const legBudgets: Record<Leg, number> = {};
   for (const leg of LEGS) legBudgets[leg] = Number(flat[`legBudgets.${leg}`] ?? 0);
@@ -94,14 +100,28 @@ export function unflattenBudget(flat: Record<string, FieldValue>): BudgetModel {
     if (`rates.${c}` in flat) model.rates[c] = Number(flat[`rates.${c}`]);
   }
   for (const [path, v] of Object.entries(flat)) {
-    const m = CATEGORY_PATH.exec(path);
-    if (!m) continue;
-    const leg = m[1] as Leg;
-    if (!LEGS.includes(leg)) continue; // ignore a path for a leg not in the active pack
-    const cat = m[2] as ItineraryCategory;
-    (model.categoryBudgets[leg] ??= {})[cat] = Number(v);
+    const m = LEG_PATH.exec(path) ?? CATEGORY_PATH.exec(path);
+    if (!m || m[1] === '__proto__') continue;
+    const [, leg, cat] = m;
+    if (cat === undefined) {
+      legBudgets[leg] = Number(v);
+      continue;
+    }
+    // Own-key check: an id like `constructor` would otherwise resolve to the inherited function.
+    if (!Object.prototype.hasOwnProperty.call(model.categoryBudgets, leg)) model.categoryBudgets[leg] = {};
+    model.categoryBudgets[leg]![cat as ItineraryCategory] = Number(v);
   }
   return model;
+}
+
+/** The amount the model holds at a leg path outside `knownPaths`, if any. */
+function unknownLegAmount(model: BudgetModel, path: string): number | undefined {
+  const m = LEG_PATH.exec(path) ?? CATEGORY_PATH.exec(path);
+  if (!m || !isSafeTripSegment(m[1])) return undefined; // also refuses `__proto__`
+  const [, leg, cat] = m;
+  const own = <T>(map: Partial<Record<string, T>> | undefined, key: string): T | undefined =>
+    map && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
+  return cat === undefined ? own(model.legBudgets, leg) : own(own(model.categoryBudgets, leg), cat);
 }
 
 /**
@@ -110,8 +130,9 @@ export function unflattenBudget(flat: Record<string, FieldValue>): BudgetModel {
  * real edit). A KNOWN path stamped in `sync.fieldHlc` but with NO live value is a CLEARED field →
  * written as a stamped `null`, so the deletion propagates without a tombstone list.
  *
- * A stamped path this build CANNOT name is the opposite case and is omitted entirely.
- * `unflattenBudget` drops such a leaf's VALUE while `fieldsToModel` keeps its `hlc`, so emitting a
+ * A stamped path this build CANNOT name is the opposite case. With a held amount it is sent under its
+ * own stamp, so an edit still queued when the leg list changed is not lost. Without one it is
+ * omitted: the model may not hold such a leaf's VALUE while `fieldsToModel` keeps its `hlc`, and a
  * clear here wrote `{v:null}` under the PEER'S OWN stamp — and `mergeBudget`'s equal-HLC tie-break
  * ranks `"null"` above every number and quoted string, so it won on the server AND, resolving
  * identically from the other side, on the peer. Omitting it leaves the union to carry the peer's
@@ -126,7 +147,10 @@ export function modelToFields(model: BudgetModel): BudgetFields {
     fields[path] = { v, hlc: fieldHlc[path] ?? seedHlcFromLegacy(undefined) };
   }
   for (const [path, hlc] of Object.entries(fieldHlc)) {
-    if (!(path in flat) && known.has(path)) fields[path] = { v: null, hlc }; // stamped-null = cleared field
+    if (path in flat) continue;
+    const held = unknownLegAmount(model, path);
+    if (known.has(path)) fields[path] = { v: null, hlc }; // stamped-null = cleared field
+    else if (held !== undefined) fields[path] = { v: held, hlc };
   }
   return fields;
 }
@@ -160,7 +184,17 @@ export function stampBudgetChanges(
   const prevFlat = flattenBudget(prev);
   const nextFlat = flattenBudget(next);
   const prevHlc = prev.sync?.fieldHlc ?? {};
-  const fieldHlc: Record<string, string> = { ...prevHlc };
+  // A path this device cannot name keeps its stamp only with the amount it was made for. A reset or
+  // restore changes the amount, and the old stamp on a missing or different one could beat a peer's.
+  // The next snapshot brings both back.
+  const known = knownPaths();
+  const fieldHlc: Record<string, string> = Object.fromEntries(
+    Object.entries(prevHlc).filter(([path]) => {
+      if (known.has(path)) return true;
+      const held = unknownLegAmount(next, path);
+      return held !== undefined && held === unknownLegAmount(prev, path);
+    }),
+  );
   const paths = new Set([...Object.keys(prevFlat), ...Object.keys(nextFlat)]);
   for (const path of paths) {
     if (prevFlat[path] !== nextFlat[path]) {
