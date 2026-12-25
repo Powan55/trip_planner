@@ -317,7 +317,7 @@ export default function VisitedPlacesPanel() {
 
       <p className="mt-8 max-w-2xl px-gut text-t-sm text-ink-lo">
         This list is yours, not the trip&rsquo;s: it stays on this device when a trip is cleared or
-        you sign out. It never leaves the device.
+        you sign out. It is never synced. A backup file you download includes it.
       </p>
     </section>
   );

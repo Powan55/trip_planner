@@ -190,6 +190,7 @@ describe('SignOutConfirm — teardown', () => {
 
     await click('t-backup');
     expect(downloadTripBackup).toHaveBeenCalledTimes(1);
+    expect(downloadTripBackup).toHaveBeenCalledWith(); // no emergency card
     expect(tokenAtBackup).toBe('Sam');
     expect(window.localStorage.getItem(TOKEN_KEY)).toBe('Sam');
 
