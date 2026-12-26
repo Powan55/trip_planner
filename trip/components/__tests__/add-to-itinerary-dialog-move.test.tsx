@@ -11,6 +11,7 @@ import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import { TRIP_DATES } from '@/lib/trip-data';
+import { PLACEHOLDER_DATE } from '@/core/trips';
 
 vi.mock('sonner', () => {
   const toast: any = Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() });
@@ -127,4 +128,27 @@ describe('editing then changing day moves via moveItem, not remove+add', () => {
     expect(removeItem).not.toHaveBeenCalled();
     expect(addItem).not.toHaveBeenCalled();
   });
+});
+
+it('a placement without a date is removed from your plan', async () => {
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  teardown = () => {
+    act(() => root.unmount());
+    container.remove();
+  };
+  const item = { id: 'existing-1', title: 'Boudhanath Stupa', category: 'sightseeing' } as const;
+  act(() => {
+    root.render(
+      createElement(AddToItineraryDialog, {
+        open: true,
+        draft: { title: item.title, category: item.category, sourceId: 'boudhanath', sourceType: 'recommendation' },
+        existingPlacements: [{ date: PLACEHOLDER_DATE, item }, { date: '2026-12-12', item: { ...item, id: 'existing-2' } }],
+        onClose: vi.fn(),
+      }),
+    );
+  });
+  await flush();
+  const names = [...document.body.querySelectorAll('[aria-label^="Remove from"]')].map((b) => b.getAttribute('aria-label'));
+  expect(names).toEqual(['Remove from your plan', 'Remove from Sat, Dec 12']);
 });

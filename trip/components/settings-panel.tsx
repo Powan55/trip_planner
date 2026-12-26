@@ -45,8 +45,8 @@ import {
   isOwnAccountToken,
   OWN_ACCOUNT_TOKEN_COPY,
 } from '@/core/trips/registry';
-import { TRIP_DATES } from '@/core/dates';
-import { isDefaultTrip } from '@/core/trips';
+import { TRIP_DATES, TRIP_DATES_PENDING } from '@/core/dates';
+import { isDefaultTrip, PLACEHOLDER_DATE } from '@/core/trips';
 import { getTripId, isRemoteConfigured } from '@/lib/firebase-config';
 import { withBasePath } from '@/lib/utils';
 import { useBudget } from '@/hooks/use-budget';
@@ -1621,12 +1621,15 @@ function DataGroup() {
     downloadBlob(expensesToCsvBlob(expenses), tripFileName('expenses.csv'));
   };
 
-  const hasItineraryItems = plans.some((day) => day.items.some((item) => !item.deleted));
+  const hasItems = (day: (typeof plans)[number]) => day.items.some((item) => !item.deleted);
+  const datedPlans = plans.filter((d) => d.date !== PLACEHOLDER_DATE);
+  const hasItineraryItems = datedPlans.some(hasItems);
+  const hasUndatedItems = plans.some((d) => d.date === PLACEHOLDER_DATE && hasItems(d));
 
   // #259 — calendar export (.ics) so itinerary items can reach a phone's lock screen / alarms.
   // Same Blob/URL.createObjectURL/<a download> idiom as the CSV/JSON exports above.
   const handleExportIcs = () => {
-    downloadBlob(itineraryToIcsBlob(plans), tripFileName('itinerary.ics'));
+    downloadBlob(itineraryToIcsBlob(datedPlans), tripFileName('itinerary.ics'));
   };
 
   return (
@@ -1634,7 +1637,7 @@ function DataGroup() {
       {/* Export / Import — the reused panel, discoverable from settings. */}
       <BackupRestore />
 
-      {/* Calendar export — one .ics file with every planned item as a VEVENT, importable into
+      {/* Calendar export — one .ics file with every item on a dated day as a VEVENT, importable into
           a phone's calendar app for lock-screen/alarm reminders (#259). Disabled when there is
           nothing to export. */}
       <div className="border-hair border-border bg-surface-raised px-gut py-4">
@@ -1647,12 +1650,18 @@ function DataGroup() {
           type="button"
           onClick={handleExportIcs}
           disabled={!hasItineraryItems}
+          aria-describedby={hasUndatedItems ? 'settings-export-ics-note' : undefined}
           data-testid="settings-export-itinerary-ics"
           className="btn btn--2 mt-3 px-4"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           Export itinerary (.ics)
         </button>
+        {hasUndatedItems && (
+          <p id="settings-export-ics-note" className="mt-2 text-t-body text-ink-mid">
+            Plans without a date are not in the file.
+          </p>
+        )}
       </div>
 
       {/* Expense CSV export — a spreadsheet-ready sibling to the whole-trip JSON export
@@ -1691,7 +1700,7 @@ function DataGroup() {
             label="Itinerary"
             description="Every planned activity across all days."
             title="Clear the whole itinerary?"
-            body={`This removes every planned activity from ${TRIP_DATES.length === 1 ? 'the 1 day' : `all ${TRIP_DATES.length} days`}. On a shared trip it clears the itinerary for everyone. This cannot be undone.`}
+            body={`This removes every planned activity${TRIP_DATES_PENDING ? '' : ` from ${TRIP_DATES.length === 1 ? 'the 1 day' : `all ${TRIP_DATES.length} days`}`}. On a shared trip it clears the itinerary for everyone. This cannot be undone.`}
             confirmLabel="Clear itinerary"
             onConfirm={clearItinerary}
           />
@@ -1956,4 +1965,4 @@ function ClearRow({
 
 // Named exports for targeted component tests (offline gate, remove-confirm, clipboard fallback,
 // aria-pressed currency toggle) — the default export is the whole `/settings` island.
-export { TripAccessGroup, TripGroup, CurrencyGroup };
+export { TripAccessGroup, TripGroup, CurrencyGroup, DataGroup };

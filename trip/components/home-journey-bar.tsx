@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import { formatDate, TRIP_DATES_PENDING } from '@/core/dates';
-import { journeyLegs } from '@/lib/journey-legs';
+import { TRIP_DATES_PENDING } from '@/core/dates';
+import { journeyLegs, legDates } from '@/lib/journey-legs';
 import { legGradient } from '@/lib/city-palette';
 
 /**
@@ -88,9 +88,7 @@ export default function HomeJourneyBar() {
                     be arbitrarily long, and a single unbroken token is the one thing that
                     could push the row past the viewport at 360. */}
                 <span className="nm [overflow-wrap:anywhere]">{leg.label}</span>
-                <span className="mt">
-                  {formatDate(leg.start)} &ndash; {formatDate(leg.end)}
-                </span>
+                <span className="mt">{legDates(leg.id)}</span>
                 <ul
                   aria-label={`Cities on ${leg.label}`}
                   className="mt-1.5 flex flex-wrap gap-1"

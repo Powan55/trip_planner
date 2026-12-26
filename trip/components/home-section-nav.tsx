@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { TRIP_DATES_PENDING } from '@/core/dates';
 import { isDefaultTrip } from '@/core/trips';
 
 /**
@@ -35,14 +36,17 @@ import { isDefaultTrip } from '@/core/trips';
 // DOM ORDER, always — the observer sets `aria-current` from whichever target occupies the
 // reading band, so a link out of page order would report the wrong section. `journey` and
 // `chapters` are issue #92's two new bands. `chapters` and `inspiration` only exist on the
-// built-in trip, so a custom trip leaves both links out.
+// built-in trip, so a custom trip leaves both links out. The journey bar is empty until the trip
+// has dates, so its link waits for them too.
 const SECTIONS = [
   { id: 'hero', label: 'Overview' },
   { id: 'journey', label: 'Journey' },
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'chapters', label: 'Chapters' },
   { id: 'inspiration', label: 'Inspiration' },
-].filter(({ id }) => isDefaultTrip() || (id !== 'chapters' && id !== 'inspiration'));
+]
+  .filter(({ id }) => isDefaultTrip() || (id !== 'chapters' && id !== 'inspiration'))
+  .filter(({ id }) => id !== 'journey' || !TRIP_DATES_PENDING);
 
 const POLL_MS = 250;
 const POLL_MAX_TRIES = 20; // ~5s ceiling; LazyVisible's idle fallback mounts within ~200ms anyway

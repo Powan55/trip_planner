@@ -17,8 +17,8 @@ import { isSafeHref } from '@/lib/safe-href';
  * MyPlacesSection — the user-owned "My places" card grid, its OWN section (NOT merged into the
  * static `RecommendationSection` grids — different card anatomy: no image/rating/bestTime, plan).
  * Rendered filtered by `legId`: on `/nepal/` (legId 'nepal') + `/japan/` (legId 'japan') for the
- * default pack, and on the custom-trip home surface (legId 'main'). Hidden ENTIRELY when this leg has
- * no places (and pre-hydration), so it never shows an empty box on a fresh visit.
+ * default pack. The custom-trip home surface passes no `legId` and lists every place. Hidden ENTIRELY
+ * when there are none (and pre-hydration), so it never shows an empty box on a fresh visit.
  *
  * Card art is a CSS vibe-gradient + icon.
  * A card links out to the first of `resolvedUrl`/`sourceUrl` that passes the href scheme
@@ -151,13 +151,14 @@ function MyPlaceCard({ place, onDelete }: { place: MyPlace; onDelete: () => void
   );
 }
 
-export default function MyPlacesSection({ legId }: { legId: string }) {
+export default function MyPlacesSection({ legId }: { legId?: string }) {
   const { places, hydrated, addPlace, removePlace } = useMyPlaces();
 
-  // Hidden entirely pre-hydration and when this leg has no places (no empty box on a fresh visit).
+  // Hidden entirely pre-hydration and when there are no places (no empty box on a fresh visit).
   if (!hydrated) return null;
-  const legPlaces = places.filter((p) => p.legId === legId);
-  if (legPlaces.length === 0) return null;
+  const shown = legId ? places.filter((p) => p.legId === legId) : places;
+  if (shown.length === 0) return null;
+  const scope = legId ?? 'all';
 
   const handleDelete = (place: MyPlace) => {
     removePlace(place.id);
@@ -165,16 +166,16 @@ export default function MyPlacesSection({ legId }: { legId: string }) {
   };
 
   return (
-    <section id={`my-places-${legId}`} aria-labelledby={`my-places-${legId}-heading`} className="py-16 px-4 sm:px-6">
+    <section id={`my-places-${scope}`} aria-labelledby={`my-places-${scope}-heading`} className="py-16 px-4 sm:px-6">
       <div className="max-w-[1200px] mx-auto">
         <SectionHeading
-          id={`my-places-${legId}-heading`}
+          id={`my-places-${scope}-heading`}
           className="mb-10"
           title="My places"
           subtitle="Spots you imported from Google Maps."
         />
-        <div data-testid={`my-places-grid-${legId}`} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {legPlaces.map((place) => (
+        <div data-testid={`my-places-grid-${scope}`} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {shown.map((place) => (
             <MyPlaceCard key={place.id} place={place} onDelete={() => handleDelete(place)} />
           ))}
         </div>

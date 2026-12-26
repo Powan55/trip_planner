@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A trip without dates: what is stored, which phase it is in, and that no screen shows a day for it.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { createElement, type ComponentType } from 'react';
+import { createElement, type ComponentType, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import { mergeTripLists, sanitizeTripConfig, type TripConfigBlock, type TripMeta } from '@/core/trips/registry';
@@ -151,26 +151,28 @@ function spacedText(): string {
 }
 
 let root: Root | undefined;
-/** Every word on the screen, spoken labels included. */
-async function wordsOn(screen: string): Promise<string> {
-  const [ready, load] = SCREENS[screen];
-  const { default: Screen } = await load();
+/** Renders `ui` inside the app's providers and waits until the page says `ready`. */
+async function show(ui: ReactElement, ready: RegExp) {
   const { ItineraryProvider } = await import('@/components/itinerary-provider');
   const { LazyMotion, domAnimation } = await import('framer-motion');
   const host = document.body.appendChild(document.createElement('div'));
   root = createRoot(host);
   await act(async () =>
-    root!.render(
-      createElement(LazyMotion, { features: domAnimation, children: createElement(ItineraryProvider, null, createElement(Screen)) }),
-    ),
+    root!.render(createElement(LazyMotion, { features: domAnimation, children: createElement(ItineraryProvider, null, ui) })),
   );
   await vi.waitFor(
     async () => {
       await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
-      expect(spacedText(), screen).toMatch(ready);
+      expect(spacedText()).toMatch(ready);
     },
     { timeout: 20_000, interval: 10 },
   );
+}
+
+/** Every word on the screen, spoken labels included. */
+async function wordsOn(screen: string): Promise<string> {
+  const [ready, load] = SCREENS[screen];
+  await show(createElement((await load()).default), ready);
   const labels = [...document.body.querySelectorAll('*')].flatMap((el) =>
     ['aria-label', 'title', 'alt', 'placeholder'].map((a) => el.getAttribute(a) ?? ''),
   );
@@ -179,7 +181,7 @@ async function wordsOn(screen: string): Promise<string> {
 }
 
 /** A day nobody chose: the placeholder in any form, a one-day trip, or a count towards it. */
-const MADE_UP = /2099|\bDec(ember)? 31\b|\bThu(rsday)?,? (Dec|31)|\b1 ?(trip )?days?\b|\/ ?1\b|T−|\bNaN\b|Invalid Date|undefined|\bon No date|countdown is on/i;
+const MADE_UP = /2099|\bDec(ember)? 31\b|\bThu(rsday)?,? (Dec|31)|\b1 ?(trip )?days?\b|\/ ?1\b|T−|\bNaN\b|Invalid Date|undefined|\b(on|to|from|for|over) No date|countdown is on/i;
 
 describe('screens of a trip without dates', () => {
   beforeEach(() => {
@@ -289,4 +291,103 @@ describe('screens of a trip without dates', () => {
     search = `date=${await open(IDEA)}`;
     expect(await wordsOn('travel')).toContain('Agenda — Day —, Lima');
   }, 30_000);
+
+  const byId = (id: string) => document.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
+
+  it.each([
+    ['without dates', IDEA, ['Overview', 'Dashboard']],
+    ['still loading', undefined, ['Overview', 'Dashboard']],
+    ['with dates', DATED, ['Overview', 'Journey', 'Dashboard']],
+  ])('Home links to the journey only when it is there: a trip %s', async (_kind, config, links) => {
+    await open(config);
+    await show(createElement((await import('@/components/home-section-nav')).default), /Overview/);
+    expect([...document.querySelectorAll('nav .v')].map((el) => el.textContent)).toEqual(links);
+  });
+
+  it('the planner has no day number, and clearing speaks of the plan', async () => {
+    await open(IDEA);
+    expect(await wordsOn('planner')).not.toMatch(/\bDay 1\b/);
+    await act(async () => byId('calendar-clear-day').click());
+    expect(byId('calendar-clear-confirm').textContent).toContain(
+      'This removes all 1 item in your plan. You can undo it right after.',
+    );
+  }, 30_000);
+
+  it('a place is added to your plan, from its card or from a link', async () => {
+    await open(IDEA);
+    const said = vi.spyOn((await import('sonner')).toast, 'success');
+    const { default: AddDialog } = await import('@/components/add-to-itinerary-dialog');
+    const draft = { title: 'Cusco market', category: 'food', sourceId: 'm1', sourceType: 'recommendation' } as const;
+    await show(createElement(AddDialog, { open: true, draft, existingPlacements: [], onClose() {} }), /Cusco market/);
+    await act(async () => byId('add-item-confirm').click());
+    expect(said).toHaveBeenLastCalledWith('Added “Cusco market” to your plan');
+    act(() => root!.unmount());
+
+    const { default: ImportSheet } = await import('@/components/import-place-sheet');
+    await show(createElement(ImportSheet, { open: true, onClose() {} }), /Name/);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(byId('import-place-name-input'), 'Salt flats');
+      byId('import-place-name-input').dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => byId('import-place-toggle-plan').click());
+    await act(async () => byId('import-place-confirm').click());
+    expect(said).toHaveBeenLastCalledWith('Saved “Salt flats” and added it to your plan');
+  }, 30_000);
+
+  it('a drag over the only day is read out as your plan', async () => {
+    const date = await open(IDEA);
+    const { makeAnnouncements } = await import('@/hooks/use-calendar-dnd');
+    const drop = { active: { id: 'x' }, over: { id: `day-${date}` } } as never;
+    expect(makeAnnouncements([]).onDragEnd(drop)).toBe('item was dropped over your plan.');
+  });
+
+  describe('in Settings', () => {
+    const NOTE = 'Plans without a date are not in the file.';
+    const showData = async () =>
+      show(createElement((await import('@/components/settings-panel')).DataGroup), /Export to calendar/);
+
+    it('there is no calendar file without a dated plan, and clearing names no day count', async () => {
+      await open(IDEA);
+      await showData();
+      const button = byId('settings-export-itinerary-ics');
+      await vi.waitFor(() => expect(document.body.textContent).toContain(NOTE));
+      expect(button.disabled).toBe(true);
+      expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toBe(NOTE);
+      await act(async () => byId('settings-clear-itinerary').click());
+      expect(document.body.textContent).toContain('This removes every planned activity. On a shared trip');
+    }, 30_000);
+
+    it.each([
+      ['loading', undefined],
+      ['dated', DATED],
+    ])('the calendar file of a %s trip has its dated plans only', async (_, config) => {
+      await open(config);
+      const { savePlans } = await import('@/lib/itinerary-storage');
+      savePlans([
+        { date: '2027-05-02', city: 'Lima', country: 'main', items: [{ id: 'i2', title: 'Ceviche class', category: 'food' }] },
+        { date: '2099-12-31', city: 'Lima', country: 'main', items: [{ id: 'i1', title: 'Night bus', category: 'transportation' }] },
+      ]);
+      const files: Blob[] = [];
+      Object.assign(URL, { createObjectURL: (b: Blob) => `blob:${files.push(b)}`, revokeObjectURL() {} });
+      await showData();
+      await vi.waitFor(() => expect(byId('settings-export-itinerary-ics').disabled).toBe(false));
+      expect(document.body.textContent).toContain(NOTE);
+      await act(async () => byId('settings-export-itinerary-ics').click());
+      const text = await new Promise((done) => {
+        const reader = new FileReader();
+        reader.onload = () => done(reader.result);
+        reader.readAsText(files[0]);
+      });
+      expect(text).toContain('SUMMARY:Ceviche class');
+      expect(text).not.toMatch(/Night bus|2099/);
+    }, 30_000);
+
+    it('a dated trip has no note', async () => {
+      await open(DATED);
+      await showData();
+      await vi.waitFor(() => expect(byId('settings-export-itinerary-ics').disabled).toBe(false));
+      expect(document.body.textContent).not.toContain(NOTE);
+      expect(byId('settings-export-itinerary-ics').hasAttribute('aria-describedby')).toBe(false);
+    }, 30_000);
+  });
 });

@@ -14,6 +14,7 @@ import {
 import { ALL_CATEGORIES } from '@/lib/itinerary-category';
 import { placeLabelForDate } from '@/lib/leg-label';
 import { generateItemId } from '@/lib/item-id';
+import { dayInText } from '@/core/dates';
 import { getActiveTrip } from '@/core/trips';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import { useMyPlaces } from '@/hooks/use-my-places';
@@ -202,7 +203,7 @@ export default function ImportPlaceSheet({ open, initialUrl, urlEditable = false
         lat: coords.lat,
         lng: coords.lng,
       })) {
-      toast.success(`Saved “${trimmedName}” and added it to ${formatDate(selectedDate)}`);
+      toast.success(`Saved “${trimmedName}” and added it to ${dayInText(selectedDate)}`);
     } else {
       toast.success(`Saved “${trimmedName}” to your places`);
     }

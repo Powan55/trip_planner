@@ -101,6 +101,10 @@ export function formatDateLong(dateStr: string): string {
   return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 }
 
+/** A day inside a sentence: "Added to Tue, Dec 12", or "Added to your plan" when it has no date. */
+export const dayInText = (dateStr: string, format = formatDate): string =>
+  dateStr === PLACEHOLDER_DATE ? 'your plan' : format(dateStr);
+
 /**
  * 'YYYY-MM-DD' → the short weekday name ("Wed"). Same two rules as `formatDate` above: LOCAL NOON
  * anchor (so the day never slips at a negative offset) and an EXPLICIT 'en-US' — the surfaces that

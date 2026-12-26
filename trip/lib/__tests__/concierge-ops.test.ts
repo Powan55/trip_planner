@@ -9,6 +9,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { validateOps, applyOp, describeOp, dropReason, opDetails, type DropCode, type Op } from '@/lib/concierge-ops';
 import { TRIP_DATES, formatDate } from '@/core/dates';
+import { PLACEHOLDER_DATE } from '@/core/trips';
 import type { DayPlan, ItineraryItem } from '@/lib/trip-data';
 
 const D0 = TRIP_DATES[0];
@@ -454,6 +455,14 @@ describe('describeOp — chip labels', () => {
 
     expect(describeOp({ type: 'removeItem', itemId: 'live-1', date: D0 }, PLANS)).toContain('Remove “Boudhanath Stupa”');
     expect(describeOp({ type: 'moveItem', itemId: 'live-1', fromDate: D0, toDate: D1 }, PLANS)).toContain('Move “Boudhanath Stupa”');
+  });
+
+  it('calls a plan without a date your plan', () => {
+    const plans = [{ ...PLANS[0], date: PLACEHOLDER_DATE }];
+    const label = (op: Op) => describeOp(op, plans);
+    expect(label({ type: 'addItem', date: PLACEHOLDER_DATE, title: 'Ramen', category: 'food' })).toBe('Add “Ramen” to your plan');
+    expect(label({ type: 'updateItem', itemId: 'live-1', notes: 'x' })).toBe('Update “Boudhanath Stupa” on your plan · set notes');
+    expect(label({ type: 'removeItem', itemId: 'live-1' })).toBe('Remove “Boudhanath Stupa” from your plan');
   });
 
   // The updateItem chip must NAME the change. It previously read
