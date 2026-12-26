@@ -57,6 +57,7 @@ export interface Op {
 const CATEGORY_SET: ReadonlySet<string> = new Set(ALL_CATEGORIES);
 
 // Content fields a patch/add can carry (everything except the addressing fields).
+// `booking` stays out: a model would invent references.
 const CONTENT_KEYS = ['title', 'category', 'notes', 'location', 'startMinutes', 'durationMinutes'] as const;
 
 const TEXT_LIMITS = { title: 200, location: 200, notes: 2000 } as const;

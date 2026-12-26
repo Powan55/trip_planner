@@ -71,7 +71,7 @@ describe('detectLosses', () => {
     const t = (pt: number, actor: string, extra: Partial<ItineraryItem>) => [day([item('a', 'T', pt, actor, extra)])];
     const local = t(100, 'Alex', { time: '9am' });
     const merged = mergeDays(local, t(200, 'Sam', { time: '10am', startMinutes: 600 }));
-    expect(detectLosses(local, merged, 'Alex', 't')[0].loserFields).toEqual({ time: '9am', startMinutes: null });
+    expect(detectLosses(local, merged, 'Alex', 't')[0].loserFields).toEqual({ time: '9am', startMinutes: null, tzOffsetMin: null });
   });
 
   it('does not count a win by my own name from another device as a conflict', () => {

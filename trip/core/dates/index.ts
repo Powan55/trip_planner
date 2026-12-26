@@ -32,6 +32,7 @@ export {
   offsetForDate,
   hasZoneForDate,
   zoneOffsetMin,
+  wallClockOffsetMin,
   declaredOffsetForCountry,
   zoneAbbrevForOffset,
   type ZoneAbbrev,

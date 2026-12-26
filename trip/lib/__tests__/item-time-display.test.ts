@@ -227,13 +227,19 @@ describe('#243 describeItemTime — a custom trip never borrows the device zone'
     expect(describe243(mk({}), PARIS_DAY)).toBeNull();
   });
 
-  it('a per-item tzOffsetMin is a real declaration and still badges on a custom trip', async () => {
-    // The control against over-suppressing (blanket "no badge on a custom trip"). -300 here is the
-    // ITEM's own asserted offset, not the device's, so the real-zone rule still applies and it must say EST.
+  it('a per-item tzOffsetMin is not badged on a custom trip either', async () => {
+    // The table names the built-in trip's zones. Elsewhere -300 is Chicago in summer and 480 Singapore.
     const describe243 = await loadUnderCustomTrip();
-    expect(describe243(mk({ startMinutes: 935, tzOffsetMin: -300 }), PARIS_DAY)).toEqual({
-      label: '3:35 PM',
-      badge: 'EST',
-    });
+    for (const tzOffsetMin of [-300, 480, 540]) {
+      expect(describe243(mk({ startMinutes: 935, tzOffsetMin }), PARIS_DAY)).toEqual({
+        label: '3:35 PM',
+        badge: null,
+      });
+    }
+  });
+
+  it('the same offsets still badge on the built-in trip', () => {
+    const badges = [-300, 480, 540].map((tzOffsetMin) => describeItemTime(mk({ startMinutes: 935, tzOffsetMin }), NEPAL_DAY)?.badge);
+    expect(badges).toEqual(['EST', 'CST', 'JST']);
   });
 });

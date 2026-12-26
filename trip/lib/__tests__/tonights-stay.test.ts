@@ -56,6 +56,46 @@ describe('selectTonightsStay', () => {
   });
 });
 
+describe('booked stays', () => {
+  const stay = (id: string, title: string, extra: Partial<ItineraryItem> = {}) => hotel(id, title, 900, { booking: { kind: 'stay' }, ...extra });
+  const nights = (p: Record<string, ItineraryItem[]>) => DATES.map((d) => pick(p, d));
+
+  it('without an endDate lasts one night, and so does one with an endDate before its day', () => {
+    expect(nights({ '2026-12-10': [stay('s', 'Quay House')] })).toEqual([null, 's', null, null]);
+    expect(nights({ '2026-12-10': [stay('s', 'Quay House', { endDate: '2026-12-09' })] })).toEqual([null, 's', null, null]);
+  });
+
+  it('lasts through its endDate', () => {
+    expect(nights({ '2026-12-09': [stay('s', 'Quay House', { endDate: '2026-12-10' })] })).toEqual(['s', 's', null, null]);
+  });
+
+  it('gives the longer stay back after a short side trip', () => {
+    const p = {
+      '2026-12-09': [stay('base', 'Quay House', { endDate: '2026-12-12' })],
+      '2026-12-10': [stay('side', 'Hill Hut')],
+    };
+    expect(nights(p)).toEqual(['base', 'side', 'base', 'base']);
+  });
+
+  it('is not ended by its own name or by a plain check-out item', () => {
+    const p = {
+      '2026-12-09': [stay('s', 'Checkout Inn', { endDate: '2026-12-11' })],
+      '2026-12-10': [hotel('out', 'Check out of the old hotel', 600)],
+    };
+    expect(nights(p)).toEqual(['s', 's', 's', null]);
+  });
+
+  it('counts in any category, and other bookings do not', () => {
+    expect(pick({ '2026-12-09': [stay('s', 'Cabin', { category: 'nightlife' })] }, '2026-12-09')).toBe('s');
+    expect(pick({ '2026-12-09': [stay('f', 'Night ferry', { category: 'transportation', booking: { kind: 'ferry' } })] }, '2026-12-09')).toBeNull();
+  });
+
+  it('ends the plain hotel item before it', () => {
+    const p = { '2026-12-09': [hotel('plain', 'Old hotel', 900)], '2026-12-10': [stay('s', 'Quay House')] };
+    expect(nights(p)).toEqual(['plain', 's', null, null]);
+  });
+});
+
 describe('stayName', () => {
   it('drops the check-in verb only', () => {
     expect(stayName(hotel('a', 'Check in to the Thamel hotel'))).toBe('the Thamel hotel');

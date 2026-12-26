@@ -6,7 +6,7 @@ export interface TripBooking {
   item: ItineraryItem;
 }
 
-/** Travel and hotel items across the trip, by date then start time. A booking is just an itinerary item. */
+/** Travel and hotel items, and any item with a booking, by date then start time. */
 export function selectTripBookings(
   itemsOn: (date: string) => ItineraryItem[],
   dates: readonly string[],
@@ -14,7 +14,7 @@ export function selectTripBookings(
   const out: TripBooking[] = [];
   for (const date of [...dates].sort()) {
     const day = itemsOn(date)
-      .filter((it) => (it.category === 'transportation' || it.category === 'hotel') && it.deleted !== true)
+      .filter((it) => (it.booking || it.category === 'transportation' || it.category === 'hotel') && it.deleted !== true)
       .sort((a, b) => (effectiveStartMinutes(a) ?? 0) - (effectiveStartMinutes(b) ?? 0));
     for (const item of day) out.push({ date, item });
   }
