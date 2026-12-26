@@ -25,7 +25,8 @@
  * ── Per-leg / per-currency isolation ────────────────────────────────────────────────
  * Amounts are leg-local (Nepal→NPR, Japan→JPY), so settlement runs INDEPENDENTLY per leg and the
  * result is one `LegSettlement` per leg that has ≥1 attributable split expense. NPR and JPY are
- * NEVER summed — each leg carries its own `currency` for display.
+ * NEVER summed — each leg carries its own `currency` for display. A leg this device does not know
+ * settles on its own too, as USD.
  *
  * Even-split only.
  */
@@ -113,7 +114,7 @@ export function settle(
 ): LegSettlement[] {
   const out: LegSettlement[] = [];
 
-  for (const leg of LEGS) {
+  for (const leg of new Set<Leg>([...LEGS, ...expenses.map((e) => e.leg)])) {
     const balances: Record<string, number> = Object.create(null);
     const ensure = (id: string) => {
       if (!(id in balances)) balances[id] = 0;

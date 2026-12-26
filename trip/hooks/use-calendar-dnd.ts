@@ -12,6 +12,7 @@ import {
   Announcements, DragEndEvent, DragOverEvent, DragStartEvent, UniqueIdentifier,
 } from '@dnd-kit/core';
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { dayInText } from '@/core/dates';
 import { DayPlan, ItineraryItem, formatDateLong } from '@/lib/trip-data';
 
 interface CalendarDndDeps {
@@ -26,7 +27,7 @@ interface CalendarDndDeps {
 export function makeAnnouncements(plans: DayPlan[]): Announcements {
   const name = (id: UniqueIdentifier | undefined): string => {
     const s = String(id ?? '');
-    if (s.startsWith('day-')) return formatDateLong(s.slice(4));
+    if (s.startsWith('day-')) return dayInText(s.slice(4), formatDateLong);
     const hit = plans.flatMap((p) => p.items ?? []).find((i) => i.id === s);
     return hit?.title || 'item';
   };

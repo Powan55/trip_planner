@@ -6,7 +6,8 @@
  * or `core/content`.
  */
 
-/** One country/currency leg of a trip. Legs are ordered, contiguous, non-overlapping. */
+/** One country/currency leg of a trip. Without `stops`, legs are ordered, contiguous and
+ * non-overlapping; with `stops`, a leg can be returned to, so spans may overlap. */
 export interface TripLeg {
   /** Stable slug. For the DEFAULT pack these MUST be 'nepal' | 'japan' — they ARE the
    * legacy Leg / DayPlan.country union values; persisted bytes depend on them. */
@@ -15,7 +16,7 @@ export interface TripLeg {
   countryLabel: string;
   /** ISO 4217 LOCAL currency for this leg. */
   currency: string;
-  /** Inclusive ISO date span ('YYYY-MM-DD'). leg[i].end + 1 day === leg[i+1].start. */
+  /** First and last day on the leg ('YYYY-MM-DD'). To place a date on a leg use `legForDate`. */
   start: string;
   end: string;
   /** Key into the pack's content bundle. */
@@ -37,17 +38,31 @@ export interface TripConfig {
    * (enforced by a unit assertion, not runtime code). */
   start: string;
   end: string;
+  /** The trip has no dates yet; `start` and `end` are the placeholder day. */
+  undated?: true;
   /** ≥ 1 ordered legs. The DEFAULT pack has exactly the two legacy legs. */
   legs: TripLeg[];
   /** Content-bundle key resolved by core/content/registry.ts. Default: 'nepal-japan-2026'. */
   contentRef: string;
-  /** #1052 — custom multi-destination trips only: from `date` onward the day's city is `city`.
-   * Sorted ascending by date; absent ⇒ every day uses its leg's `fallbackCity`. */
-  stops?: { date: string; city: string }[];
+  /** #1052 — custom multi-destination trips only: from `date` onward the day's city is `city` and
+   * its leg is `legId`, else the first leg. Sorted ascending by date; absent ⇒ every day uses its
+   * leg's `fallbackCity`. */
+  stops?: { date: string; city: string; legId?: string; tz?: string }[];
+}
+
+/** The last stop with `date <= dateStr`. Lexicographic, same TZ-safety rule as `legForDate`. */
+export function stopForDate(config: TripConfig, dateStr: string) {
+  let stop: NonNullable<TripConfig['stops']>[number] | undefined;
+  for (const s of config.stops ?? []) {
+    if (s.date <= dateStr) stop = s;
+    else break;
+  }
+  return stop;
 }
 
 /**
- * The leg containing `dateStr` (PURE, TOTAL). TZ-safe **lexicographic** ISO compare —
+ * The leg for `dateStr` (PURE, TOTAL): its stop's leg when the trip has stops, else by span.
+ * TZ-safe **lexicographic** ISO compare —
  * mirrors `getCountryForDate`'s B-01 rule: the input is never `new Date`-parsed, so
  * a date-only string can't slip across a boundary at a negative UTC offset. Clamps: a date
  * before the first leg → the first leg; on or past the last leg's end → the last leg. So the
@@ -55,6 +70,10 @@ export interface TripConfig {
  */
 export function legForDate(config: TripConfig, dateStr: string): TripLeg {
   const legs = config.legs;
+  if (config.stops) {
+    const legId = stopForDate(config, dateStr)?.legId;
+    return legs.find((l) => l.id === legId) ?? legs[0];
+  }
   if (dateStr < legs[0].start) return legs[0];
   for (const leg of legs) {
     if (dateStr <= leg.end) return leg;
@@ -64,13 +83,8 @@ export function legForDate(config: TripConfig, dateStr: string): TripLeg {
 
 /**
  * The city for `dateStr` (PURE, TOTAL): the last stop with `date <= dateStr`, else the leg's
- * `fallbackCity`. Lexicographic ISO compare, same TZ-safety rule as `legForDate`.
+ * `fallbackCity`.
  */
 export function cityForDate(config: TripConfig, dateStr: string): string {
-  let city: string | undefined;
-  for (const s of config.stops ?? []) {
-    if (s.date <= dateStr) city = s.city;
-    else break;
-  }
-  return city ?? legForDate(config, dateStr).fallbackCity;
+  return stopForDate(config, dateStr)?.city ?? legForDate(config, dateStr).fallbackCity;
 }

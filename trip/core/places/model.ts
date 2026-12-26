@@ -261,16 +261,15 @@ function inBbox(box: Bbox, lat: number, lng: number): boolean {
  * TOTAL:
  * - a SINGLE-leg config (a custom trip) always returns that one leg's id (coords ignored — there is
  * no choice to make);
- * - the default pack (≥2 legs) uses disjoint point-in-bbox: a Nepal point ⇒ 'nepal', a Japan point
- * ⇒ 'japan', a miss on both (or absent coords) ⇒ `undefined` (the user picks in the sheet).
+ * - otherwise disjoint point-in-bbox: a Nepal point ⇒ 'nepal', a Japan point ⇒ 'japan', but only
+ * when the trip has that leg. Anything else ⇒ `undefined` (the user picks in the sheet).
  */
 export function inferLegId(config: TripConfig, lat?: number, lng?: number): string | undefined {
   const legs = config.legs;
   if (legs.length === 1) return legs[0].id;
   if (typeof lat !== 'number' || typeof lng !== 'number') return undefined;
-  if (inBbox(NEPAL_BBOX, lat, lng)) return 'nepal';
-  if (inBbox(JAPAN_BBOX, lat, lng)) return 'japan';
-  return undefined;
+  const id = inBbox(NEPAL_BBOX, lat, lng) ? 'nepal' : inBbox(JAPAN_BBOX, lat, lng) ? 'japan' : undefined;
+  return legs.find((l) => l.id === id)?.id;
 }
 
 // ── Google place-link host allow-list ────────────

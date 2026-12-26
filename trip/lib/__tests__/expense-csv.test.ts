@@ -58,7 +58,11 @@ describe('expensesToCsv', () => {
 
   it('one plain expense → header + one CRLF-separated data row', () => {
     const csv = expensesToCsv([exp({ date: '2026-12-10', category: 'food', amount: 1500 })]);
-    expect(csv).toBe(`${HEADER}\r\n2026-12-10,nepal,food,NPR,1500,,,\r\n`);
+    expect(csv).toBe(`${HEADER}\r\n2026-12-10,Nepal,food,NPR,1500,,,\r\n`);
+  });
+
+  it('names the leg, and never prints an id this trip does not know', () => {
+    expect(expensesToCsv([exp({ leg: 'l1a2b3c4' })])).toBe(`${HEADER}\r\n,Unassigned,food,USD,1000,,,\r\n`);
   });
 
   it('derives currency from leg (nepal→NPR, japan→JPY) with no conversion', () => {
@@ -75,21 +79,21 @@ describe('expensesToCsv', () => {
     const csv = expensesToCsv([
       exp({ note: 'Dinner', paidBy: 'Rina', split: ['Rina', 'Alex', 'Sam'] }),
     ]);
-    expect(csv).toBe(`${HEADER}\r\n,nepal,food,NPR,1000,Dinner,Rina,Rina; Alex; Sam\r\n`);
+    expect(csv).toBe(`${HEADER}\r\n,Nepal,food,NPR,1000,Dinner,Rina,Rina; Alex; Sam\r\n`);
   });
 
   it('escapes a note containing a comma, a double quote, AND a newline (round-trips)', () => {
     const note = 'Taxi, "airport" run\nvia the ring road';
     const csv = expensesToCsv([exp({ note })]);
     const expectedField = '"Taxi, ""airport"" run\nvia the ring road"';
-    expect(csv).toBe(`${HEADER}\r\n,nepal,food,NPR,1000,${expectedField},,\r\n`);
+    expect(csv).toBe(`${HEADER}\r\n,Nepal,food,NPR,1000,${expectedField},,\r\n`);
 
     // Genuine round-trip: decode the row with a minimal RFC-4180 field parser (respects quoted
     // commas/newlines/doubled-quotes) and confirm the Note field decodes back to the ORIGINAL
     // string byte-for-byte — proves the escaping is not merely present but correct.
     const dataRow = csv.slice(HEADER.length + 2, -2); // strip header+CRLF and the trailing CRLF
     const fields = parseCsvRow(dataRow);
-    expect(fields).toEqual(['', 'nepal', 'food', 'NPR', '1000', note, '', '']);
+    expect(fields).toEqual(['', 'Nepal', 'food', 'NPR', '1000', note, '', '']);
   });
 
   it('a comma-only note is quoted with no doubled quotes', () => {
@@ -138,7 +142,7 @@ describe('expensesToCsv — formula injection', () => {
 
   it('composes with RFC-4180 quoting: `=1,2` → `"\'=1,2"` and round-trips', () => {
     const csv = expensesToCsv([exp({ note: '=1,2' })]);
-    expect(csv).toBe(`${HEADER}\r\n,nepal,food,NPR,1000,"'=1,2",,\r\n`);
+    expect(csv).toBe(`${HEADER}\r\n,Nepal,food,NPR,1000,"'=1,2",,\r\n`);
     expect(noteField('=1,2')).toBe("'=1,2");
   });
 
@@ -150,7 +154,7 @@ describe('expensesToCsv — formula injection', () => {
 
   it('a negative amount stays a bare number — the Amount column must still sum', () => {
     const csv = expensesToCsv([exp({ date: '2026-12-10', amount: -42 })]);
-    expect(csv).toBe(`${HEADER}\r\n2026-12-10,nepal,food,NPR,-42,,,\r\n`);
+    expect(csv).toBe(`${HEADER}\r\n2026-12-10,Nepal,food,NPR,-42,,,\r\n`);
   });
 
   it.each(['-42', '+42', '-4.25', '-1e5', '-1E+5'])(
@@ -171,7 +175,7 @@ describe('expensesToCsv — formula injection', () => {
     const csv = expensesToCsv([
       exp({ date: '2026-12-10', amount: 1500, note: 'Taxi fare', paidBy: 'Rina' }),
     ]);
-    expect(csv).toBe(`${HEADER}\r\n2026-12-10,nepal,food,NPR,1500,Taxi fare,Rina,\r\n`);
+    expect(csv).toBe(`${HEADER}\r\n2026-12-10,Nepal,food,NPR,1500,Taxi fare,Rina,\r\n`);
     expect(csv).not.toContain("'");
   });
 

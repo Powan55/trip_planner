@@ -21,6 +21,7 @@ import { useItinerary } from '@/hooks/use-itinerary';
 import {
   validateOps,
   describeOp,
+  opDetails,
   applyOp,
   clashForOp,
   dropReason,
@@ -70,21 +71,7 @@ function renderInline(text: string, keyPrefix: number): ReactNode[] {
         </code>,
       );
     } else if (linkText !== undefined) {
-      out.push(
-        isSafeHref(href) ? (
-          <a
-            key={key}
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[color:hsl(var(--accent))] underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {linkText}
-          </a>
-        ) : (
-          raw
-        ),
-      );
+      out.push(isSafeHref(href) ? (linkText === href ? href : `${linkText} (${href})`) : raw);
     } else if (bold !== undefined) {
       out.push(
         <strong key={key} className="font-semibold text-ink-hi">
@@ -247,9 +234,8 @@ function renderLines(lines: string[], keyBase: number): ReactNode {
  * (`list-disc`/`list-decimal`) and inter-item spacing becomes a real `space-y` utility instead of a
  * blank-line-conditional margin.
  *
- * `renderInline` (inline code/bold/italic/links, incl. the href allow-list) is UNCHANGED - this
- * rewrite is the block grouper AROUND it, not a touch to the inline renderer itself. Pure over the
- * assembled string - safe to re-run on every streamed delta.
+ * `renderInline` handles the spans within each line. Pure over the assembled string - safe to
+ * re-run on every streamed delta.
  */
 export function renderAssistantContent(text: string): ReactNode[] {
   return groupBlocks(text).map((block, i) => {
@@ -342,6 +328,8 @@ function dropMessage(code: DropCode): string {
       return 'it named a day outside the trip';
     case 'no-title':
       return 'it had no name for the plan';
+    case 'too-long':
+      return 'a name, note or place was too long';
     case 'bad-category':
       return 'it used a category this app doesn’t have';
     case 'no-such-item':
@@ -358,8 +346,8 @@ function dropMessage(code: DropCode): string {
     case 'unreadable':
       return 'it asked for something this app can’t do';
   }
-  // No `default:` here, deliberately. With all ten codes listed the switch is exhaustive and this
-  // compiles; an ELEVENTH `DropCode` makes it fall off the end and TS2366 fails the build. A
+  // No `default:` here, deliberately. With every code listed the switch is exhaustive and this
+  // compiles; a new `DropCode` makes it fall off the end and TS2366 fails the build. A
   // `default` would instead have silently rendered the generic sentence for a code that deserves
   // its own — the same fail-open asymmetry `clashForOp` is guarded against in D-316.
 }
@@ -780,7 +768,7 @@ export function ConciergeChat({ side = 'right' }: { side?: 'right' | 'bottom' })
                           hollow receipt row. It iterates `turn.ops`, not `valid`, because a
                           confirmed removeItem stops validating the moment its target is gone and
                           its receipt has to survive that. */}
-                      {turn.ops!.map((op) => {
+                      {turn.ops!.map((op, n) => {
                         const key = opKey(i, op);
                         const done = resolvedOps[key];
                         if (done) {
@@ -812,6 +800,11 @@ export function ConciergeChat({ side = 'right' }: { side?: 'right' | 'bottom' })
                         }
                         if (!valid.includes(op)) return null;
                         const label = describeOp(op, plans);
+                        const details = opDetails(op);
+                        const detailsId = `concierge-op-details-${i}-${n}`;
+                        const replacesNote =
+                          op.type === 'updateItem' &&
+                          plans.some((d) => d.items.some((it) => it.id === op.itemId && !it.deleted && it.notes));
                         return (
                           <div
                             key={key}
@@ -825,6 +818,19 @@ export function ConciergeChat({ side = 'right' }: { side?: 'right' | 'bottom' })
                               <span className="pr pr--lo">Not applied</span>
                             </div>
                             <p className="mt-2 break-words text-t-body text-ink-hi">{label}</p>
+                            {details.length > 0 && (
+                              <dl id={detailsId} className="mt-2 space-y-1 text-t-sm">
+                                {details.map((d) => (
+                                  <div key={d.key}>
+                                    <dt className="pr pr--lo">
+                                      {d.label}
+                                      {d.key === 'notes' && replacesNote && ' (replaces the current note)'}
+                                    </dt>
+                                    <dd className="whitespace-pre-wrap break-words text-ink-hi">{d.value}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            )}
                             <p className="mt-1 text-t-sm text-ink-mid">
                               Nothing on your itinerary changes until you apply this.
                             </p>
@@ -837,6 +843,7 @@ export function ConciergeChat({ side = 'right' }: { side?: 'right' | 'bottom' })
                                 data-testid="concierge-op-confirm"
                                 onClick={() => confirmOp(key, op, label)}
                                 aria-label={`Apply: ${label}`}
+                                aria-details={details.length > 0 ? detailsId : undefined}
                                 className="btn flex-1 basis-32"
                               >
                                 <Check className="h-4 w-4" aria-hidden="true" />

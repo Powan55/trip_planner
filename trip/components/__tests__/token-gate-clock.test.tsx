@@ -14,7 +14,11 @@ let FAKE_NOW = new Date(TRIP_START.getTime() - ((2 * 60 + 3) * 60 + 4) * 1000);
 
 vi.mock('@/lib/trip-now', async (importOriginal) => {
   const orig = await importOriginal<typeof import('@/lib/trip-now')>();
-  return { ...orig, getNow: () => new Date(FAKE_NOW) };
+  return {
+    ...orig,
+    getNow: () => new Date(FAKE_NOW),
+    getTripDayDate: () => FAKE_NOW.toLocaleDateString('en-CA'),
+  };
 });
 
 // LazyMotion-strict `m.*` needs a provider; plain host elements are enough here.

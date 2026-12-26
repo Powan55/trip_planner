@@ -21,6 +21,8 @@ import { createReactiveStore } from '@/hooks/create-reactive-store';
 import { generateItemId } from '@/lib/item-id';
 import * as itinerary from '@/core/itinerary';
 import { listConflicts, dismissConflict } from '@/core/sync/conflict-store';
+import { TRIP_DATES, getCityForDate, getCountryForDate } from '@/core/dates';
+import { getActiveTrip, isDefaultTrip } from '@/core/trips';
 
 /**
  * Shared reactive itinerary store.
@@ -122,6 +124,11 @@ export interface ItineraryStore {
 function syncEnabled(): boolean {
   return isTripRemoteConfigured();
 }
+
+// Module load, like lib/leg-label.ts. The built-in trip has two legs but no stops: its stored days stand.
+const PLACE_FROM_STOPS = !isDefaultTrip() && getActiveTrip().legs.length > 1;
+const FIRST_DAY = TRIP_DATES[0];
+const LAST_DAY = TRIP_DATES[TRIP_DATES.length - 1];
 
 function syncActor(): string {
   return getActiveTraveler()?.name ?? getUserName() ?? '';
@@ -676,9 +683,16 @@ export function useItinerary(): ItineraryStore {
   // consumer edits (this is the ONLY selector change the whole change makes). Dormant items
   // never carry `deleted` (physical remove, gated), so `visiblePlans === plans` byte-for-byte
   // in the dormant build; the filter only ever removes anything when sync is on.
+  // On a trip with several stored legs a day's place comes from the stops, not from the stored day.
   const visiblePlans = useCallback(
     (source: DayPlan[]): DayPlan[] =>
-      source.map((d) => ({ ...d, items: d.items.filter((it) => it.deleted !== true) })),
+      source.map((d) => ({
+        ...d,
+        ...(PLACE_FROM_STOPS && d.date >= FIRST_DAY && d.date <= LAST_DAY
+          ? { city: getCityForDate(d.date), country: getCountryForDate(d.date) }
+          : {}),
+        items: d.items.filter((it) => it.deleted !== true),
+      })),
     [],
   );
   const exposedPlans = useMemo(() => visiblePlans(plans), [plans, visiblePlans]);

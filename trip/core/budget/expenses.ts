@@ -40,7 +40,7 @@ export interface Expense {
   /**
    * === the budget model's `Leg` (a `string`; 'nepal' | 'japan' for the default pack, 'main' for a
    * custom single-leg trip). Kept VERBATIM by `sanitizeExpense` even when the active pack does not
-   * know it — see that function for why, and where such a row is excluded instead.
+   * know it — see that function for why, and `expensesToSpent` for how it is counted.
    */
   leg: Leg;
   /**
@@ -129,10 +129,9 @@ export interface SanitizeOptions {
  * read, so the very next commit or remote snapshot deleted them permanently, silently, and the
  * restore path still reported success because a fully-emptied `[]` is not `null`.
  *
- * An unknown leg is INERT, not fatal. It is excluded exactly where it would otherwise corrupt a
- * number — in the AGGREGATES: `expensesToSpent` and `expensesByDate` skip a row whose leg fails
- * `isLeg`, and `settle` excludes it structurally by iterating `LEGS`. So a foreign-leg row survives
- * to be re-homed later without ever inflating a total, a per-day bucket, or a settlement balance.
+ * An unknown leg is not fatal. `expensesToSpent` counts it as `unassigned` in USD and `settle`
+ * settles it on its own. Per-day figures (`expensesByDate`, the recap) still skip it, because a day
+ * has one currency.
  *
  * `category` gets the identical treatment for the identical reason (#150, deferred out of #138):
  * `BUDGET_CATEGORIES` is a fixed 10-value list this build ships with, but a peer running a newer
@@ -140,19 +139,8 @@ export interface SanitizeOptions {
  * `chunkDocToRows` (`lib/expenses-remote.ts`) runs this same sanitizer on every snapshot and the
  * merged result is written straight back up (see `keepUnknownKeys` below). Hard-rejecting dropped
  * the WHOLE row, amount included, not just the category label. `expensesToSpent` keeps its own
- * `isCategory` gate (below) so a foreign category is excluded from the per-category rollup — same
- * "INERT, not fatal" shape as an unknown leg, and unlike leg it costs nothing structural: category
- * is a display/rollup grouping only, never a currency or identity key. Unlike the leg case, category
- * has no remote-partition caveat below — `chunkDocToRows` partitions by LEG only, so a foreign
- * category inside a recognised leg round-trips through remote sync same as any other field.
- *
- * ── The retention is LOCAL, and that boundary is exact ────────────────────────────────────
- * It holds for `loadExpenses` / `saveExpenses`, and therefore for a whole-trip restore and an
- * expenses-only import. It does NOT survive remote sync: `subscribeRemoteExpenses`' `applySnapshot`
- * rebuilds the entire local slot by partitioning on its own hardcoded leg list
- * (`lib/expenses-remote.ts:35`) and persists that result, so on a remote-synced trip a foreign-leg
- * row is absent from the rebuilt list and erased from the slot on the first snapshot. (This applies
- * to `leg` only — see the `category` paragraph above.)
+ * `isCategory` gate (below) so a foreign category is excluded from the per-category rollup:
+ * category is a display/rollup grouping only, never a currency or identity key.
  *
  * A bad amount degrades to 0 (via `safeAmount`); `date` / `note` drop when not usable;
  * `createdAt` falls back to `''` (kept sortable-last, never a throw). TOTAL.
@@ -252,9 +240,10 @@ export function sanitizeExpenses(value: unknown, opts: SanitizeOptions = {}): Ex
 /**
  * Sum logged expenses into the `SpentInput` shape `rollUp(model, spent?)` already accepts:
  * `byLeg[leg]` = total spent on that leg, `byCategory[leg][category]` = total on that (leg,
- * category). Amounts are already leg-local, so this is a plain sum — no conversion.
+ * category). Amounts are already leg-local, so this is a plain sum — no conversion. Rows on a leg
+ * this device does not know add up in `unassigned`, whatever their category.
  * Malformed entries are ignored (each amount goes through `safeAmount`; an entry with an invalid
- * leg/category is skipped). Empty input → `{}` (matches the "nothing spent" state exactly,
+ * category is skipped). Empty input → `{}` (matches the "nothing spent" state exactly,
  * so `remaining === budget`). PURE + TOTAL.
  */
 export function expensesToSpent(expenses: readonly Expense[] | null | undefined): SpentInput {
@@ -262,14 +251,18 @@ export function expensesToSpent(expenses: readonly Expense[] | null | undefined)
 
   const byLeg: Partial<Record<Leg, number>> = {};
   const byCategory: Partial<Record<Leg, Partial<Record<ItineraryCategory, number>>>> = {};
+  let unassigned = 0;
 
   for (const e of expenses) {
     // Defensive on a runtime-untyped list (a corrupt slot could smuggle a bad entry past the
-    // `Expense[]` type). A non-object / invalid leg / invalid category contributes nothing.
+    // `Expense[]` type). A non-object / invalid category contributes nothing.
     if (e === null || typeof e !== 'object') continue;
     const leg = e.leg;
     const category = e.category;
-    if (!isLeg(leg)) continue;
+    if (!isLeg(leg)) {
+      unassigned += safeAmount(e.amount);
+      continue;
+    }
     if (!isCategory(category)) continue;
     const amount = safeAmount(e.amount);
     if (amount <= 0) continue; // a 0/negative/bad amount contributes nothing
@@ -283,6 +276,7 @@ export function expensesToSpent(expenses: readonly Expense[] | null | undefined)
   const spent: SpentInput = {};
   if (Object.keys(byLeg).length > 0) spent.byLeg = byLeg;
   if (Object.keys(byCategory).length > 0) spent.byCategory = byCategory;
+  if (unassigned > 0) spent.unassigned = unassigned;
   return spent;
 }
 

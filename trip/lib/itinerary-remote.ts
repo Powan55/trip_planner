@@ -13,6 +13,7 @@
 'use client';
 
 import type { DayPlan, ItineraryItem } from './trip-data';
+import { getActiveTrip } from '@/core/trips';
 import { savePlans, loadPlans, hasStoredPlans } from './itinerary-storage';
 import { ITINERARY_CHANGED_EVENT } from '@/core/storage/events';
 import { isTripRemoteConfigured, getTripId } from './firebase-config';
@@ -50,7 +51,7 @@ export function docToDayPlan(id: string, data: Record<string, unknown>): DayPlan
   const date = typeof data.date === 'string' ? data.date : id;
   // `country` is a leg id (custom trips use 'main'), so any non-empty string passes through.
   // Coercing it to nepal/japan corrupted synced custom trips (D-303).
-  const country = typeof data.country === 'string' && data.country ? data.country : 'nepal';
+  const country = typeof data.country === 'string' && data.country ? data.country : getActiveTrip().legs[0].id;
   const city = typeof data.city === 'string' ? data.city : '';
   // Same contract as the vault read. One bad row would otherwise either throw in the merge
   // (silently killing sync) or get saved and quarantine the whole plan on the next load.

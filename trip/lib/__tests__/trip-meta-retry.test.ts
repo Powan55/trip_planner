@@ -7,6 +7,8 @@ import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
 const gate = vi.hoisted(() => ({ online: true, deny: false, calls: 0 }));
 vi.mock('framer-motion', async () => {
   const React = await import('react');
@@ -20,10 +22,16 @@ vi.mock('@/lib/firebase-config', async (orig) => ({
 }));
 vi.mock('@/lib/token-auth', async (orig) => ({
   ...(await orig<typeof import('@/lib/token-auth')>()),
-  getActiveTraveler: () => ({ name: 'Alex' }),
+  getActiveTraveler: () => ({ name: 'Alex', token: 'tok-alex' }),
 }));
 
+vi.mock('@/lib/city-geocode', () => ({ resolveAndCacheCityCoords: () => Promise.resolve() }));
+
 const docs = new Map<string, Record<string, unknown>>();
+type SetOptions = { merge?: boolean };
+function store(path: string, data: Record<string, unknown>, opts?: SetOptions): void {
+  docs.set(path, opts?.merge ? { ...docs.get(path), ...data } : data);
+}
 // `hold`: the next accepted write waits on it, so a test can make an earlier push land later.
 let hold: Promise<void> | null = null;
 async function attempt(): Promise<void> {
@@ -36,15 +44,16 @@ async function attempt(): Promise<void> {
 }
 const fs = {
   doc: (_db: unknown, ...segs: string[]) => ({ path: segs.join('/') }),
-  setDoc: async (ref: { path: string }, data: Record<string, unknown>) => {
+  setDoc: async (ref: { path: string }, data: Record<string, unknown>, opts?: SetOptions) => {
     await attempt();
-    docs.set(ref.path, data);
+    store(ref.path, data, opts);
   },
+  serverTimestamp: () => 'now',
   runTransaction: async <T,>(_db: unknown, fn: (tx: unknown) => Promise<T>): Promise<T> => {
     await attempt();
     return fn({
       get: async (ref: { path: string }) => ({ exists: () => docs.has(ref.path), data: () => docs.get(ref.path) }),
-      set: (ref: { path: string }, data: Record<string, unknown>) => docs.set(ref.path, data),
+      set: (ref: { path: string }, data: Record<string, unknown>, opts?: SetOptions) => store(ref.path, data, opts),
     });
   },
 };
@@ -54,10 +63,17 @@ vi.mock('@/lib/firebase-remote', () => ({
 }));
 
 import { pushTripMeta, pushTripList, flushPendingTripSync } from '@/lib/trips-remote';
-import { getKnownTrip, upsertKnownTrip, renameKnownTrip, readTripSyncQueue } from '@/core/trips/registry';
+import {
+  getKnownTrip,
+  listKnownTrips,
+  upsertKnownTrip,
+  renameKnownTrip,
+  readTripSyncQueue,
+} from '@/core/trips/registry';
 import { setSyncCode, wipeAllTripData } from '@/core/storage/gateway';
 import { useSyncStatus, type SyncStatus } from '@/hooks/use-sync-status';
 import SyncStatusBadge from '@/components/sync-status-badge';
+import TripsHub from '@/components/trips-hub';
 
 const TRIP = 'trip-1125-abc';
 const META = `trips/${TRIP}/meta/info`;
@@ -69,10 +85,40 @@ function rename(name: string) {
 }
 
 const roots: Root[] = [];
-function mount(el: ReturnType<typeof createElement>): void {
-  const root = createRoot(document.createElement('div'));
+function mount(el: ReturnType<typeof createElement>): HTMLElement {
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
   roots.push(root);
   act(() => root.render(el));
+  return container;
+}
+
+function fill(input: HTMLInputElement, value: string): void {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+const submit = (form: HTMLFormElement) =>
+  act(async () => void form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+
+async function createInHub(name: string): Promise<string> {
+  const hub = mount(createElement(TripsHub));
+  const field = (id: string) => hub.querySelector<HTMLInputElement>(`[data-testid="trips-hub-create-${id}"]`)!;
+  await act(async () => {
+    fill(field('name'), name);
+    fill(field('destinations'), 'Kochi');
+    fill(field('start'), '2027-03-01');
+    fill(field('end'), '2027-03-05');
+  });
+  await submit(field('name').closest('form')!);
+  return listKnownTrips().find((t) => t.name === name)!.id;
+}
+
+async function renameInHub(from: string, to: string): Promise<void> {
+  const hub = mount(createElement(TripsHub));
+  await act(async () => hub.querySelector<HTMLElement>(`[aria-label="Rename ${from}"]`)!.click());
+  const input = hub.querySelector<HTMLInputElement>('[data-testid^="trips-hub-rename-input-"]')!;
+  await act(async () => fill(input, to));
+  await submit(input.closest('form')!);
 }
 
 function renderStatus(): { current: SyncStatus } {
@@ -219,6 +265,69 @@ describe('trip meta and trip list retry (#1125)', () => {
     await flushPendingTripSync();
     expect(gate.calls).toBe(0);
     expect(readTripSyncQueue()).toEqual({ meta: [TRIP], list: 'tok-1125' });
+  });
+
+  it('an online create publishes the dates and leaves the queue empty', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const id = await createInHub('Munnar');
+    await vi.waitFor(() => expect(gate.calls).toBe(3)); // trip doc, meta, list
+    expect(docs.get(`trips/${id}/meta/info`)).toMatchObject({ config: { start: '2027-03-01', end: '2027-03-05' } });
+    await vi.waitFor(() => expect(readTripSyncQueue()).toEqual({ meta: [] }));
+  });
+
+  it('a create whose trip doc write never settled is published by the next flush', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const stuck = deferred();
+    hold = stuck.promise;
+    const id = await createInHub('Hampi');
+    await vi.waitFor(() => expect(gate.calls).toBe(1));
+    expect(docs.size).toBe(0);
+
+    await flushPendingTripSync();
+    expect(docs.get(`trips/${id}/meta/info`)).toMatchObject({
+      name: 'Hampi',
+      config: { start: '2027-03-01', end: '2027-03-05', destinations: ['Kochi'] },
+    });
+    expect(readTripSyncQueue().meta).toEqual([]);
+    stuck.release();
+    await vi.waitFor(() => expect(gate.calls).toBe(4)); // let the create finish inside this test
+  });
+
+  it('a rename after a failed create push still publishes the dates', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    gate.online = false;
+    const id = await createInHub('Kerala');
+    await vi.waitFor(() => expect(gate.calls).toBeGreaterThanOrEqual(2)); // trip doc, then meta
+    expect(docs.has(`trips/${id}/meta/info`)).toBe(false);
+
+    gate.online = true;
+    await renameInHub('Kerala', 'Kerala 2027');
+    await vi.waitFor(() =>
+      expect(docs.get(`trips/${id}/meta/info`)).toMatchObject({
+        name: 'Kerala 2027',
+        config: { start: '2027-03-01', end: '2027-03-05', destinations: ['Kochi'] },
+      }),
+    );
+    expect(readTripSyncQueue().meta).toEqual([]);
+  });
+
+  it('a rename after a create whose trip doc write never settled still publishes the dates', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const stuck = deferred();
+    hold = stuck.promise;
+    const id = await createInHub('Goa');
+    await vi.waitFor(() => expect(gate.calls).toBe(1));
+    expect(readTripSyncQueue().meta).toEqual([id]);
+
+    await renameInHub('Goa', 'Goa 2027');
+    await vi.waitFor(() =>
+      expect(docs.get(`trips/${id}/meta/info`)).toMatchObject({
+        name: 'Goa 2027',
+        config: { start: '2027-03-01', end: '2027-03-05' },
+      }),
+    );
+    stuck.release();
+    await vi.waitFor(() => expect(gate.calls).toBe(5)); // let the create finish inside this test
   });
 
   it('sign-out drops the queue', async () => {

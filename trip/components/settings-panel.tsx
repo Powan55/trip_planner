@@ -45,8 +45,8 @@ import {
   isOwnAccountToken,
   OWN_ACCOUNT_TOKEN_COPY,
 } from '@/core/trips/registry';
-import { TRIP_DATES } from '@/core/dates';
-import { isDefaultTrip } from '@/core/trips';
+import { TRIP_DATES, TRIP_DATES_PENDING } from '@/core/dates';
+import { isDefaultTrip, PLACEHOLDER_DATE } from '@/core/trips';
 import { getTripId, isRemoteConfigured } from '@/lib/firebase-config';
 import { withBasePath } from '@/lib/utils';
 import { useBudget } from '@/hooks/use-budget';
@@ -57,6 +57,7 @@ import { useJournal } from '@/hooks/use-journal';
 import { usePhotos } from '@/hooks/use-photos';
 import { expensesToCsvBlob } from '@/lib/expense-csv';
 import { itineraryToIcsBlob } from '@/lib/itinerary-ics';
+import { tripFileName } from '@/lib/trip-file-name';
 import { exportExpenses, parseExpenseBackup } from '@/lib/expense-export';
 import { compressToBlob, decompressBlobOrText, supportsCompression } from '@/core/vault/compression';
 import { downloadBlob } from '@/lib/download-blob';
@@ -392,7 +393,8 @@ function ExportAccount() {
       <p className="mt-1 max-w-2xl text-t-body text-ink-mid">
         Downloads one JSON file with your account, every trip you belong to (including what other
         travellers added to shared trips), your journal, and what this browser stores. Photos are
-        not included; use the trip backup for those.
+        not included; use the trip backup for those. Your emergency card is not included; a trip
+        backup can include it.
       </p>
       <p className="mt-2 max-w-2xl text-t-body text-ink-hi">
         This file contains your account key and trip links. Anyone who has it can open and edit
@@ -1616,15 +1618,18 @@ function DataGroup() {
   const handleExportCsv = () => {
     // BOM-prefixed (see `expensesToCsvBlob`) — without it Excel on Windows decodes the download
     // with the system codepage and a non-ASCII note or name arrives as mojibake.
-    downloadBlob(expensesToCsvBlob(expenses), 'nepal-japan-expenses.csv');
+    downloadBlob(expensesToCsvBlob(expenses), tripFileName('expenses.csv'));
   };
 
-  const hasItineraryItems = plans.some((day) => day.items.some((item) => !item.deleted));
+  const hasItems = (day: (typeof plans)[number]) => day.items.some((item) => !item.deleted);
+  const datedPlans = plans.filter((d) => d.date !== PLACEHOLDER_DATE);
+  const hasItineraryItems = datedPlans.some(hasItems);
+  const hasUndatedItems = plans.some((d) => d.date === PLACEHOLDER_DATE && hasItems(d));
 
   // #259 — calendar export (.ics) so itinerary items can reach a phone's lock screen / alarms.
   // Same Blob/URL.createObjectURL/<a download> idiom as the CSV/JSON exports above.
   const handleExportIcs = () => {
-    downloadBlob(itineraryToIcsBlob(plans), 'nepal-japan-itinerary.ics');
+    downloadBlob(itineraryToIcsBlob(datedPlans), tripFileName('itinerary.ics'));
   };
 
   return (
@@ -1632,7 +1637,7 @@ function DataGroup() {
       {/* Export / Import — the reused panel, discoverable from settings. */}
       <BackupRestore />
 
-      {/* Calendar export — one .ics file with every planned item as a VEVENT, importable into
+      {/* Calendar export — one .ics file with every item on a dated day as a VEVENT, importable into
           a phone's calendar app for lock-screen/alarm reminders (#259). Disabled when there is
           nothing to export. */}
       <div className="border-hair border-border bg-surface-raised px-gut py-4">
@@ -1645,12 +1650,18 @@ function DataGroup() {
           type="button"
           onClick={handleExportIcs}
           disabled={!hasItineraryItems}
+          aria-describedby={hasUndatedItems ? 'settings-export-ics-note' : undefined}
           data-testid="settings-export-itinerary-ics"
           className="btn btn--2 mt-3 px-4"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           Export itinerary (.ics)
         </button>
+        {hasUndatedItems && (
+          <p id="settings-export-ics-note" className="mt-2 text-t-body text-ink-mid">
+            Plans without a date are not in the file.
+          </p>
+        )}
       </div>
 
       {/* Expense CSV export — a spreadsheet-ready sibling to the whole-trip JSON export
@@ -1689,7 +1700,7 @@ function DataGroup() {
             label="Itinerary"
             description="Every planned activity across all days."
             title="Clear the whole itinerary?"
-            body={`This removes every planned activity from ${TRIP_DATES.length === 1 ? 'the 1 day' : `all ${TRIP_DATES.length} days`}. On a shared trip it clears the itinerary for everyone. This cannot be undone.`}
+            body={`This removes every planned activity${TRIP_DATES_PENDING ? '' : ` from ${TRIP_DATES.length === 1 ? 'the 1 day' : `all ${TRIP_DATES.length} days`}`}. On a shared trip it clears the itinerary for everyone. This cannot be undone.`}
             confirmLabel="Clear itinerary"
             onConfirm={clearItinerary}
           />
@@ -1753,7 +1764,7 @@ function ExpensesBackupRestore({
     // same gzip-via-CompressionStream helper the itinerary export uses, shared rather
     // than re-implemented — feature-detects and falls back to plain bytes automatically.
     const blob = await compressToBlob(json);
-    const filename = supportsCompression() ? 'nepal-japan-expenses.json.gz' : 'nepal-japan-expenses.json';
+    const filename = tripFileName(supportsCompression() ? 'expenses.json.gz' : 'expenses.json');
     downloadBlob(blob, filename);
     setStatus({ kind: 'success', message: `Exported your expenses to ${filename}.` });
   };
@@ -1954,4 +1965,4 @@ function ClearRow({
 
 // Named exports for targeted component tests (offline gate, remove-confirm, clipboard fallback,
 // aria-pressed currency toggle) — the default export is the whole `/settings` island.
-export { TripAccessGroup, TripGroup, CurrencyGroup };
+export { TripAccessGroup, TripGroup, CurrencyGroup, DataGroup };

@@ -9,6 +9,7 @@
  */
 import type { ItineraryItem } from '@/lib/trip-data';
 import { getActiveTrip } from '@/core/trips';
+import { legForDate, stopForDate } from '@/core/trips/model';
 
 // The per-leg wall-clock offsets are DERIVED from the active trip pack's legs
 // (`utcOffsetMin`) rather than hardcoded, so a pack authors its own offsets in one place.
@@ -54,6 +55,65 @@ export function declaredOffsetForCountry(c: string): number {
 export function offsetForCountry(c: string): number {
   if (!hasRealGeography) return -new Date().getTimezoneOffset();
   return declaredOffsetForCountry(c);
+}
+
+// Building a formatter is slow, so each zone gets one, and a zone Intl rejects is remembered as null.
+const zoneFormats = new Map<string, Intl.DateTimeFormat | null>();
+
+/** An IANA zone's offset at an instant, or null for no zone or one this device doesn't know. */
+export function zoneOffsetMin(tz: string | undefined, ms: number): number | null {
+  if (!tz || !Number.isFinite(ms)) return null;
+  let format = zoneFormats.get(tz);
+  if (format === undefined) {
+    try {
+      format = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        hourCycle: 'h23',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: 'numeric',
+      });
+    } catch {
+      format = null;
+    }
+    zoneFormats.set(tz, format);
+  }
+  if (!format) return null;
+  const p = Object.fromEntries(format.formatToParts(ms).map(({ type, value }) => [type, Number(value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) / 60000 - Math.floor(ms / 60000);
+}
+
+const stopOffsets = new Map<string, number | null>();
+
+/** The zone offset of the date's stop at a wall-clock time. The second read corrects the first near a clock change. */
+function stopOffsetMin(date: string, minutes: number): number | null {
+  const tz = stopForDate(activeTrip, date)?.tz;
+  if (!tz) return null;
+  const key = `${tz}|${date}|${minutes}`;
+  let offset = stopOffsets.get(key);
+  if (offset === undefined) {
+    const wallMs = placeWallClockToUtcMs(date, minutes, 0);
+    const guess = zoneOffsetMin(tz, wallMs);
+    offset = guess === null ? null : zoneOffsetMin(tz, wallMs - guess * 60000);
+    stopOffsets.set(key, offset);
+  }
+  return offset;
+}
+
+/** False when the date has only the phone's own offset to go by. */
+export function hasZoneForDate(date: string): boolean {
+  return hasRealGeography || stopOffsetMin(date, 720) !== null;
+}
+
+/**
+ * The date's offset: its stop's zone, else its leg's (`offsetForCountry`).
+ * KNOWN CEILING: a screen takes one offset per day, at noon, so on a clock-change day the items
+ * before the change are an hour off against "now".
+ */
+export function offsetForDate(date: string, minutes = 720): number {
+  return stopOffsetMin(date, minutes) ?? offsetForCountry(legForDate(activeTrip, date).id);
 }
 
 /**

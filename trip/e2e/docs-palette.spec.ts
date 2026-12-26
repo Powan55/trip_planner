@@ -1,6 +1,5 @@
-import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openPalette } from './fixtures';
+import { anonTest as test, expect, openPalette } from './fixtures';
 
 /**
  * Command-palette discoverability for `/checklist`. The route is deliberately off the navbar/

@@ -39,7 +39,9 @@ import {
   utcDayAtOffset,
   placeWallClockToUtcMs,
   hasItemInProgress,
-  offsetForCountry,
+  offsetForDate,
+  hasZoneForDate,
+  zoneOffsetMin,
   getCityForDate,
   getCountryForDate,
   TRIP_DATES,
@@ -50,6 +52,7 @@ import type { ItineraryItem } from '@/lib/trip-data';
 import type { ClockPort } from '@/core/ports';
 import { clockOverride } from '@/core/storage/gateway';
 import { getActiveTrip, legForDate } from '@/core/trips';
+import { stopForDate } from '@/core/trips/model';
 
 // Re-export the trip-day type from its core home so `@/lib/trip-now`'s public surface is
 // byte-identical for existing type importers (e.g. `hero-section.tsx`'s `TripToday`).
@@ -197,6 +200,27 @@ export function getNowUtcMsForPlace(dayDate: string, placeOffsetMin: number): nu
 }
 
 /**
+ * The stop the trip is on at `now`. It moves on when the next stop's day has begun both there and at
+ * the current stop, or as soon as it has begun there if the phone is already on that stop's time. A
+ * stop without a usable zone runs on the phone's time.
+ * KNOWN CEILING: on an arrival day the trip day can step back if the phone leaves that stop's time.
+ */
+export function tripStopFor(now: Date) {
+  const trip = getActiveTrip();
+  const phone = -now.getTimezoneOffset();
+  const offset = (stop?: { tz?: string }) => zoneOffsetMin(stop?.tz, now.getTime()) ?? phone;
+  let current = stopForDate(trip, trip.start);
+  for (const stop of trip.stops ?? []) {
+    if (stop.date <= trip.start) continue;
+    const next = offset(stop);
+    if (utcDayAtOffset(now, next) < stop.date) break;
+    if (utcDayAtOffset(now, offset(current)) < stop.date && next !== phone) break;
+    current = stop;
+  }
+  return current;
+}
+
+/**
  * Destination wall-clock offset for the real-clock instant, or `null` (device-local) when
  * the active trip has no known geography (a custom single `'main'` leg @ 0) —.
  *
@@ -209,6 +233,7 @@ export function getNowUtcMsForPlace(dayDate: string, placeOffsetMin: number): nu
  */
 export function tripOffsetMinFor(now: Date): number | null {
   const trip = getActiveTrip();
+  if (trip.stops?.some((s) => s.tz)) return zoneOffsetMin(tripStopFor(now)?.tz, now.getTime());
   if (!trip.legs.some((l) => l.utcOffsetMin !== 0)) return null; // custom: no geography → device-local
   const seed = trip.legs[0].utcOffsetMin; // Nepal +345 for the default pack
   const provisional = utcDayAtOffset(now, seed); // two-pass assumes
@@ -241,6 +266,8 @@ export function tripOffsetMinFor(now: Date): number | null {
  * `lib/preflight.ts` needs the trip's offset whether or not the device day is in the window,
  * and a `null` from it routes `evaluateClock` into "Couldn't compare — this trip has no time
  * zone set" in place of a correct "Phone is on home time".
+ *
+ * KNOWN CEILING: seen from New York, day 1 in Auckland shows the countdown until New York reaches that date.
  */
 export function getTodayInTrip(): TripToday | null {
   const now = getNow(); // resolves the override once; sets module `overrideMs`
@@ -268,13 +295,14 @@ function heldForInProgress(today: TripToday, now: Date): TripToday {
   const i = TRIP_DATES.indexOf(today.date);
   if (i <= 0) return today;
   const prior = TRIP_DATES[i - 1];
+  if (!hasZoneForDate(prior)) return today;
   let items: ItineraryItem[];
   try {
     items = loadPlans().find((d) => d.date === prior)?.items ?? [];
   } catch {
     return today; // a storage failure must never take the day number down with it
   }
-  if (!hasItemInProgress(items, prior, offsetForCountry(getCountryForDate(prior)), now.getTime())) return today;
+  if (!hasItemInProgress(items, prior, offsetForDate(prior), now.getTime())) return today;
   return { date: prior, dayNumber: i, country: getCountryForDate(prior), city: getCityForDate(prior) };
 }
 

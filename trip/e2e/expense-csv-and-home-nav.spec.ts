@@ -109,10 +109,10 @@ test.describe('expense CSV export', () => {
 
     expect(lines[0]).toBe('Date,Leg,Category,Currency,Amount,Note,Paid By,Split With');
     // Comma inside the note → quoted, no interior quotes to double.
-    expect(lines[1]).toBe('2026-12-10,nepal,food,NPR,500,"Dal bhat, extra rice",,');
+    expect(lines[1]).toBe('2026-12-10,Nepal,food,NPR,500,"Dal bhat, extra rice",,');
     // Quotes inside the note → quoted AND doubled; leg-derived currency is JPY for japan;
     // paidBy/split flatten to "Rina" / "Rina; Alex".
-    expect(lines[2]).toBe(',japan,transportation,JPY,1200,"JR pass ""unlimited""",Rina,Rina; Alex');
+    expect(lines[2]).toBe(',Japan,transportation,JPY,1200,"JR pass ""unlimited""",Rina,Rina; Alex');
     expect(lines).toHaveLength(3);
   });
 });

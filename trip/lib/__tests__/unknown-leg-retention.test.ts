@@ -5,18 +5,12 @@ import { describe, it, expect } from 'vitest';
  * `expenses-storage`: the `expensesByDate` aggregate exclusion (`core/budget/burn-rate.ts`) and the
  * `normalizeModel` key preservation (`core/budget/model.ts`).
  *
- * The invariant, stated once: **an unrecognised leg round-trips through LOCAL storage, and is
- * excluded from every aggregate.** `LEGS` is resolved ONCE at module load from the active pack, but
- * a storage slot outlives that resolution — a config-less join that later heals, a whole-trip
- * backup restored under a different pack, an import. Treating an unknown leg as FATAL deleted real
- * rows and real budgets on the next save (the sanitizers run on WRITE as well as read). Treating it
- * as INERT keeps the data and moves the exclusion to the only place it changes a number: the totals.
- *
- * The boundary is local, and precisely so. Retention holds for `loadExpenses` / `saveExpenses`,
- * whole-trip restore and import; it does NOT survive remote sync, where `applySnapshot` rebuilds
- * the whole slot from a hardcoded leg list (`lib/expenses-remote.ts:35`) and `unflattenBudget`
- * rebuilds `legBudgets` from `LEGS` alone (`core/budget/flatten.ts:64`). The outbound direction IS
- * inert — `flattenBudget` iterates `LEGS`, so a preserved key is never written up.
+ * An unrecognised leg round-trips through storage and sync, and per-day views skip it on purpose: a
+ * day is shown in one currency. The trip total still counts it, as unassigned. `LEGS` is resolved
+ * ONCE at module load from the active pack, but a storage slot outlives that resolution — a
+ * config-less join that later heals, a whole-trip backup restored under a different pack, an import.
+ * Treating an unknown leg as FATAL deleted real rows and real budgets on the next save (the
+ * sanitizers run on WRITE as well as read).
  *
  * These run under the DEFAULT pack, so `LEGS` is `['nepal', 'japan']` and `'main'` — the id a
  * custom single-leg trip uses — is the foreign leg throughout.
@@ -65,9 +59,8 @@ describe('expensesByDate — EXCLUDES a retained unknown-leg row (regression gua
     ).toEqual({});
   });
 
-  it('agrees with expensesToSpent about WHICH rows count (the two views cannot disagree)', () => {
-    // The reason this guard exists: `expensesToSpent` already skipped a foreign leg, so retaining
-    // the row without this filter would have made the per-day sum EXCEED the leg/total spend.
+  it('per-day buckets add up to the known-leg spend only', () => {
+    // The unknown-leg row is in the trip total as unassigned, never in a day.
     const rows = [
       exp({ id: 'n', leg: 'nepal', date: '2026-12-12', amount: 1000 }),
       exp({ id: 'm', leg: 'main', date: '2026-12-12', amount: 9999 }),

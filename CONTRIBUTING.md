@@ -27,7 +27,8 @@ uttam ─┘
 3. When `dev` is in a state worth shipping, bump the version and write the release
    note **on `dev`** (see "Versions and deploys"), then open a pull request from
    `dev` into `main`. That one needs a review from the other person, the full suite
-   green, and the release gate green.
+   green, and the release gate green. Until 8.0.0 this step is on hold and `main` only
+   takes hotfixes (see "Recovering from a bad deploy" and D-904).
 4. Merging into `main` runs Checks and the release gate once more against the commit
    that ships, then deploys automatically. There is nothing else for you to run.
 
@@ -51,8 +52,8 @@ git switch lax && git merge dev
 
 ## What CI runs
 
-Six jobs, in `.github/workflows/ci.yml`: Checks, Firestore rules, E2E, WebKit,
-Visual regression and Release gate.
+Six checks, in `.github/workflows/ci.yml`: Checks, Firestore rules, E2E, WebKit,
+Visual regression and Release gate. E2E shows up as three shards and one result.
 
 **Checks** (about 5 minutes) runs on every push to any branch except `main`, on
 every pull request into `dev` or `main`, and again on the push to `main` that
@@ -72,21 +73,23 @@ on nothing conditional — it must not be skippable, because the deploy publishe
 engine in a local emulator. No credentials: the emulator is aimed at a fake
 project id, so it cannot touch the live one.
 
-**E2E** (about 13 minutes) runs on pull requests only, after Checks passes:
-`npm run build`, then the behavioural Playwright suite against the built
-static export, grep-excluding the visual specs. It must pass.
+**E2E** (about 10 minutes) runs on pull requests only, after Checks passes, in
+three parallel shards. Each runs `npm run build`, then its third of the behavioural
+Playwright suite against the built static export, grep-excluding the visual specs.
+The required check, `E2E (behavioural · visual advisory)`, passes only when all
+three shards do.
 
 **WebKit** (Safari engine) is its own job, gated on Checks and pull requests only,
 the same as E2E.
 
-**Visual regression** is its own job, gated on Checks and pull requests, and it is
-**not advisory** on a pull request: it runs on `windows-latest` because the
-committed screenshot baselines are Windows-canonical (`-win32`), which makes
-this a real pixel compare instead of a guaranteed miss on a Linux runner, and
-it carries no `continue-on-error` — a genuine diff fails the pull request. The
-report and any diff are uploaded as an artifact on failure. On push to `dev` the same job
-runs as an advisory check under its own context name (`Visual drift on dev (advisory)`), so
-drift shows without blocking anything.
+**Visual regression** is its own job, gated on Checks and pull requests. It runs on
+`windows-latest` because the committed screenshot baselines are Windows-canonical
+(`-win32`), which makes this a real pixel compare instead of a guaranteed miss on a
+Linux runner. On a pull request into `dev` a difference is only a warning: the check
+stays green, so look at the run. On a pull request into `main` it fails the check. The
+report and any diff are uploaded as an artifact either way. On push to `dev` the same job
+goes red on a difference, under its own context name (`Visual drift on dev (advisory)`),
+so drift shows without blocking anything.
 
 **Release gate** (seconds) runs on a pull request into `main` only, and again on the
 push to `main` that deploys. It needs no dependencies, so it answers before anything
@@ -286,22 +289,19 @@ strictly above the newest tag, so the gate refuses the downgrade and Pages
 keeps serving the bad bytes. Recovery is always forward, a new
 higher-numbered release, never a restore.
 
-1. Revert the bad change on `dev`.
-2. Bump the patch version in `trip/package.json`.
-3. Add an entry at the top of `trip/docs/RELEASES.md` for the new version.
-4. Open the pull request from `dev` into `main`, same as any other release.
-5. Wait for CI and the deploy to finish — about twenty minutes end to end.
+Until 8.0.0, `dev` holds work that is not for the current site (D-904), so a fix or a
+revert goes out as a hotfix:
 
-A hotfix takes the same road: it lands on `dev` first and goes to `main` through the
-pull request, because `main` requires the `Ready for main` check. There is no shortcut
-branch.
-
-The hotfix recipe is the smallest change that can ship: the fix, the patch bump in
-`trip/package.json`, and the `trip/docs/RELEASES.md` entry, nothing else. `Ready for main`
-wants the pull request's head to be `dev`, so the hotfix is not a side branch into `main`.
-It is a normal pull request into `dev`, then the usual `dev` into `main` release pull
-request. That carries everything on `dev`, so in the freeze keep `dev` patches-only, and
-put `hotfix` in the release pull request's title.
+1. Branch from `main`: `git checkout -b hotfix-<thing> origin/main`. Never from `dev`.
+2. Make the smallest change that can ship: the fix, the patch bump in `trip/package.json`,
+   and an entry at the top of `trip/docs/RELEASES.md`, nothing else.
+3. Open a pull request into `main` with `hotfix` in the title. `Ready for main` is red
+   because the branch is not `dev`. Every other check has to be green, then the owner
+   merges over that one.
+4. Wait for the deploy to finish, about twenty minutes end to end.
+5. Open a pull request from the same branch into `dev` and merge it with a merge commit.
+   On a conflict keep `dev`'s code, re-apply the fix by hand, and keep the higher version
+   and both release entries.
 
 When the deploy run goes red, in this order:
 

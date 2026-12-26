@@ -7,8 +7,9 @@
 // concierge-ops.integration.test.ts). jsdom only for crypto.randomUUID in generateItemId.
 
 import { describe, it, expect, vi } from 'vitest';
-import { validateOps, applyOp, describeOp, dropReason, type DropCode, type Op } from '@/lib/concierge-ops';
+import { validateOps, applyOp, describeOp, dropReason, opDetails, type DropCode, type Op } from '@/lib/concierge-ops';
 import { TRIP_DATES, formatDate } from '@/core/dates';
+import { PLACEHOLDER_DATE } from '@/core/trips';
 import type { DayPlan, ItineraryItem } from '@/lib/trip-data';
 
 const D0 = TRIP_DATES[0];
@@ -379,6 +380,74 @@ describe('applyOp (D-234 — execution + undo)', () => {
   });
 });
 
+describe('text fields: what is shown is what is written', () => {
+  const add = (fields: Partial<Op>): Op => ({ type: 'addItem', date: D0, title: 'Ramen', category: 'food', ...fields });
+  const update = (fields: Partial<Op>): Op => ({ type: 'updateItem', itemId: 'live-1', ...fields });
+  const written = (op: Op) => {
+    const store = fakeStore();
+    applyOp(op, store, PLANS);
+    return store.calls[0].args[op.type === 'addItem' ? 1 : 2] as Partial<ItineraryItem>;
+  };
+  const shown = (op: Op, key: string) => opDetails(op).find((d) => d.key === key)?.value;
+
+  it.each([
+    ['title', 200],
+    ['location', 200],
+    ['notes', 2000],
+  ] as const)('%s passes at %i characters and is refused one over', (key, max) => {
+    for (const make of [add, update]) {
+      expect(dropReason(make({ [key]: 'x'.repeat(max) }), PLANS)).toBeUndefined();
+      expect(dropReason(make({ [key]: 'x'.repeat(max + 1) }), PLANS)).toBe('too-long');
+      // counted after cleaning
+      expect(dropReason(make({ [key]: 'x'.repeat(max) + '\u200B' }), PLANS)).toBeUndefined();
+    }
+  });
+
+  it('cleans direction and control characters from what is shown and what is written', () => {
+    for (const make of [add, update]) {
+      const op = make({ title: '\u202EMomo\u2069\n lunch\u0007 ', notes: 'one\r\n\ttwo\u200B', location: 'Boudha\tgate' });
+      expect(written(op)).toMatchObject({ title: 'Momo  lunch', notes: 'one\n\ttwo', location: 'Boudha gate' });
+      for (const key of ['title', 'notes', 'location'] as const) expect(shown(op, key)).toBe(written(op)[key]);
+      expect(describeOp(op, PLANS)).toContain('“Momo  lunch”');
+    }
+    expect(dropReason(add({ title: '\u200B\u202E' }), PLANS)).toBe('no-title');
+  });
+
+  it('saves a whitespace-only note as empty and shows it as none', () => {
+    for (const make of [add, update]) {
+      const op = make({ notes: ' \r\n\t\u200B ' });
+      expect(written(op).notes).toBe('');
+      expect(shown(op, 'notes')).toBe('none');
+    }
+    expect(describeOp(update({ notes: ' \n ' }), PLANS)).toContain('clear notes');
+  });
+
+  it('cleans the live title in the heading', () => {
+    const plans = [{ ...PLANS[0], items: [{ ...PLANS[0].items[0], title: 'Stupa\u202E' }] }];
+    expect(describeOp({ type: 'removeItem', itemId: 'live-1' }, plans)).toContain('Remove “Stupa”');
+  });
+
+  it('keeps joined emoji and joined Devanagari intact', () => {
+    const title = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467} \u0915\u094D\u200D\u0937 \u0915\u094D\u200C\u0937';
+    expect(shown(add({ title }), 'title')).toBe(title);
+    expect(written(add({ title })).title).toBe(title);
+  });
+
+  it('lists every written field, and none for a verb that writes none', () => {
+    const fields: Partial<Op> = {
+      title: 'New', category: 'food', notes: 'n', location: '', startMinutes: 870, durationMinutes: 90,
+    };
+    expect(opDetails(update(fields)).map((d) => d.key)).toEqual(Object.keys(written(update(fields))));
+    expect(opDetails(add(fields)).map((d) => d.key).sort()).toEqual(
+      Object.keys(written(add(fields))).filter((k) => k !== 'id').sort(),
+    );
+    expect(opDetails(update(fields)).map((d) => `${d.label}: ${d.value}`)).toEqual([
+      'Title: New', 'Category: food', 'Notes: n', 'Location: none', 'Time: 2:30 PM', 'Duration: 1h 30m',
+    ]);
+    expect(opDetails({ type: 'moveItem', itemId: 'live-1', toDate: D1, title: 'ignored' })).toEqual([]);
+  });
+});
+
 describe('describeOp — chip labels', () => {
   it('labels each verb, resolving the live title for update/remove/move', () => {
     expect(describeOp({ type: 'addItem', date: D0, title: 'Ramen', category: 'food', startMinutes: 1140 }, PLANS)).toContain('Add “Ramen”');
@@ -386,6 +455,14 @@ describe('describeOp — chip labels', () => {
 
     expect(describeOp({ type: 'removeItem', itemId: 'live-1', date: D0 }, PLANS)).toContain('Remove “Boudhanath Stupa”');
     expect(describeOp({ type: 'moveItem', itemId: 'live-1', fromDate: D0, toDate: D1 }, PLANS)).toContain('Move “Boudhanath Stupa”');
+  });
+
+  it('calls a plan without a date your plan', () => {
+    const plans = [{ ...PLANS[0], date: PLACEHOLDER_DATE }];
+    const label = (op: Op) => describeOp(op, plans);
+    expect(label({ type: 'addItem', date: PLACEHOLDER_DATE, title: 'Ramen', category: 'food' })).toBe('Add “Ramen” to your plan');
+    expect(label({ type: 'updateItem', itemId: 'live-1', notes: 'x' })).toBe('Update “Boudhanath Stupa” on your plan · set notes');
+    expect(label({ type: 'removeItem', itemId: 'live-1' })).toBe('Remove “Boudhanath Stupa” from your plan');
   });
 
   // The updateItem chip must NAME the change. It previously read

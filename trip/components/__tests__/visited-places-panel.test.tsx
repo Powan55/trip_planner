@@ -14,10 +14,12 @@ import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import VisitedPlacesPanel from '@/components/visited-places-panel';
+import { SHARED_TRIP_ID } from '@/lib/shared-trip';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const KEY = 'tripPlannerLifetimeVisits';
+const SHARE_KEY = 'nepal_japan_default_trip_share';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -149,6 +151,7 @@ describe('issue #4 · /profile — typing in the places you have already been', 
   // removal there is real but temporary. Kathmandu is a default-pack trip city and Pokhara is not,
   // which is what makes the pair below a contrast rather than two spellings of the same case.
   it('marks a place the trip itself counts, and announces its removal as temporary', async () => {
+    window.localStorage.setItem(SHARE_KEY, SHARED_TRIP_ID);
     await mount();
     await addCity('Kathmandu');
 
@@ -171,6 +174,20 @@ describe('issue #4 · /profile — typing in the places you have already been', 
     expect(at('visited-status').textContent).toContain('Removed Kathmandu for now');
     expect(at('visited-status').textContent).toContain('counted again');
     expect(document.activeElement).toBe(at('visited-city-input'));
+  });
+
+  it('without the shared trip, a sample-trip city is unmarked and its removal is announced flatly', async () => {
+    await mount();
+    await addCity('Kathmandu');
+    expect(
+      container.querySelector('[data-testid="visited-city-list"] li[data-trip-claimed]'),
+    ).toBeNull();
+    expect(at('visited-city-remove-Kathmandu').textContent).toBe('Remove Kathmandu');
+
+    await act(async () => {
+      at('visited-city-remove-Kathmandu').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(at('visited-status').textContent).toBe('Removed Kathmandu.');
   });
 
   it('leaves a place the trip does not name unmarked, and announces it flatly', async () => {

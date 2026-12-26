@@ -21,9 +21,9 @@ import { getCityForDate, getCountryForDate } from '@/core/dates';
  * 1. A per-day authored label wins (`DayPlan.countryLabel`, else the content-derived
  * DAY_LABELS by date). Dec 9 is spent in Syracuse/JFK/the air and is named for New
  * York (D-315), so it reads "New York, USA" while its leg id stays 'nepal' for currency + offset.
- * 2. Otherwise the leg's label is appended ONLY on a MULTI-leg trip. Every custom trip is a
- * SINGLE leg (core/trips/custom.ts) whose `countryLabel` is `destinations.join(' × ')`,
- * so on a custom trip the label is constant across the whole trip and says nothing. This
+ * 2. Otherwise the leg's label is appended ONLY on a MULTI-leg trip. A custom trip without
+ * stored legs is a SINGLE leg (core/trips/custom.ts) whose `countryLabel` is
+ * `destinations.join(' × ')`, constant across the whole trip, so it says nothing. This
  * clause is what makes BOTH bad outputs unreachable: "Bali, Japan" (the old ternary) and
  * "Bali, Bali × Lombok" (naively appending the joined label).
  * 3. A label that repeats the city either way is dropped ("Bali", not "Bali, Bali").

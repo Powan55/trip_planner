@@ -4,8 +4,8 @@ import {
   effectiveDurationMinutes,
   effectiveOffsetMin,
   effectiveStartMinutes,
-  hasRealGeography,
-  offsetForCountry,
+  hasZoneForDate,
+  offsetForDate,
   placeWallClockToUtcMs,
 } from '@/core/dates/item-time';
 
@@ -24,9 +24,10 @@ import {
  * A timed item becomes a UTC DTSTART/DTEND pair (no VTIMEZONE needed — every calendar app
  * renders a UTC instant in the viewer's own local time, which is what a lock-screen alarm wants
  * anyway) — UNLESS the active pack has no real geography (a custom trip whose legs still carry
- * the placeholder `utcOffsetMin: 0`) and the item has no explicit `tzOffsetMin` override, in
- * which case there is no honest UTC instant to anchor on and the event is emitted as a FLOATING
- * local time (`YYYYMMDDTHHMMSS`, no `Z`) instead — the wall-clock the traveller typed, exactly,
+ * the placeholder `utcOffsetMin: 0`), the day's stop has no usable zone and the item has no
+ * explicit `tzOffsetMin` override, in which case there is no honest UTC instant to anchor on and the
+ * event is emitted as a FLOATING local time (`YYYYMMDDTHHMMSS`, no `Z`) instead — the wall-clock the
+ * traveller typed, exactly,
  * with no DST/offset math to get wrong. An untimed item becomes an all-day `VALUE=DATE` event;
  * DTEND is EXCLUSIVE per RFC 5545 so a single-day all-day event's DTEND is the NEXT calendar day.
  * A multi-day span (`item.endDate` past the rendered day) widens the all-day DTEND to match —
@@ -96,7 +97,7 @@ function eventLines(day: DayPlan, item: ItineraryItem, dtstamp: string): string[
     lines.push(`DTSTART;VALUE=DATE:${formatIcsDate(day.date, 0)}`);
     const endDate = spansDays ? item.endDate! : day.date;
     lines.push(`DTEND;VALUE=DATE:${formatIcsDate(endDate, 1)}`);
-  } else if (!hasRealGeography && typeof item.tzOffsetMin !== 'number') {
+  } else if (!hasZoneForDate(day.date) && typeof item.tzOffsetMin !== 'number') {
     const durationMin = effectiveDurationMinutes(item) ?? DEFAULT_DURATION_MIN;
     lines.push(`DTSTART:${formatFloatingStamp(day.date, startMin)}`);
     lines.push(`DTEND:${formatFloatingStamp(day.date, startMin + durationMin)}`);
@@ -104,7 +105,7 @@ function eventLines(day: DayPlan, item: ItineraryItem, dtstamp: string): string[
     const startMs = placeWallClockToUtcMs(
       day.date,
       startMin,
-      effectiveOffsetMin(item, dayZoneOffsetMin(day.items, day.date, offsetForCountry(day.country))),
+      effectiveOffsetMin(item, dayZoneOffsetMin(day.items, day.date, offsetForDate(day.date, startMin))),
     );
     const durationMin = effectiveDurationMinutes(item) ?? DEFAULT_DURATION_MIN;
     lines.push(`DTSTART:${formatUtcStamp(startMs)}`);

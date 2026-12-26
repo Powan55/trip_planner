@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { TrendingUp, TrendingDown, Minus, CalendarClock } from 'lucide-react';
 import { formatMoney, type CurrencyCode } from '@/core/budget/model';
 import { burnRate, type BurnRate } from '@/core/budget/burn-rate';
+import { TRIP_DATE_LABEL, TRIP_DATES_PENDING } from '@/core/dates';
 
 /**
  * Burn-rate view. Renders how fast the trip is spending vs the plan:
@@ -152,14 +153,14 @@ export default function BurnRateView({
             testId="burn-rate-days"
             icon={<CalendarClock className="h-3 w-3" aria-hidden="true" />}
             label="Trip progress"
-            value={`Day ${b.daysElapsed} / ${b.daysTotal}`}
-            sub={`${b.daysRemaining} ${b.daysRemaining === 1 ? 'day' : 'days'} left`}
+            value={TRIP_DATES_PENDING ? '—' : `Day ${b.daysElapsed} / ${b.daysTotal}`}
+            sub={TRIP_DATES_PENDING ? TRIP_DATE_LABEL : `${b.daysRemaining} ${b.daysRemaining === 1 ? 'day' : 'days'} left`}
           />
           <Figure
             testId="burn-rate-daily-avg"
             label="Daily average"
             value={formatMoney(b.dailyAvgSpent, home)}
-            sub={`Budget ${formatMoney(b.dailyBudget, home)}/day`}
+            sub={TRIP_DATES_PENDING ? undefined : `Budget ${formatMoney(b.dailyBudget, home)}/day`}
             hollow={unset}
           />
           <Figure
@@ -183,6 +184,10 @@ export default function BurnRateView({
           <p className="empty mt-4" data-testid="burn-rate-unset">
             No budget is set for either leg, so there is no pace to read yet. Set one on the Budget
             tab and this fills in against it.
+          </p>
+        ) : TRIP_DATES_PENDING ? (
+          <p className="empty mt-4" data-testid="burn-rate-not-started">
+            {TRIP_DATE_LABEL}. The daily budget needs trip dates.
           </p>
         ) : notStarted ? (
           <p className="empty mt-4" data-testid="burn-rate-not-started">

@@ -68,7 +68,7 @@ export interface PhaseGroupedItem<T extends ItineraryItem = ItineraryItem> {
  * belongs. Pure — a new array, and the input is never mutated.
  *
  * `dayDate` is the day the items sit on (`DayPlan.date`) and `dayOffsetMin` its place
- * offset (`offsetForCountry(plan.country)`) — both required, because an instant-accurate
+ * offset (`offsetForDate(plan.date)`) — both required, because an instant-accurate
  * sort cannot be done without them and a wall-clock fallback would silently mis-order a
  * date-line day.
  */

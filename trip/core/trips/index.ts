@@ -13,12 +13,12 @@
 import type { TripConfig } from './model';
 import { NEPAL_JAPAN_2026 } from './packs/nepal-japan-2026';
 import { getActiveTripId, DEFAULT_TRIP_ID } from '@/core/storage/gateway';
-import { getKnownTrip } from './registry';
+import { getKnownTrip, SHARED_NAME } from './registry';
 import { customTripConfig } from './custom';
 
 export type { TripConfig, TripLeg } from './model';
 export { legForDate, cityForDate } from './model';
-export { buildDayShells, isPlaceholderSpan } from './custom';
+export { buildDayShells, isPlaceholderSpan, tripPhase, PLACEHOLDER_DATE, type TripPhase } from './custom';
 
 /** Default pack id — LOCAL-ONLY since #10 (no remote path; lib/firebase-config's getTripId()
  * returns '' for it). Single source of truth is the gateway; re-exported for existing importers. */
@@ -31,8 +31,8 @@ export const TRIP_PACKS: Record<string, TripConfig> = {
 
 /**
  * TOTAL — resolve a trip's config. Precedence: a registered static PACK, else a
- * CUSTOM trip's synthesized single-leg config (from its TripMeta config block, or a placeholder
- * when that block is absent — `customTripConfig`), else the default pack. The default pack
+ * CUSTOM trip's synthesized config (from its TripMeta config block, or an empty
+ * placeholder when that block is absent or the id isn't listed — `customTripConfig`). The default pack
  * short-circuits on the first lookup, so its path is unchanged (no registry read, no side effect)
  * and byte-identical to pre-. Never throws.
  *
@@ -51,10 +51,10 @@ export const TRIP_PACKS: Record<string, TripConfig> = {
  */
 export function getTripConfig(id: string): TripConfig {
   const pack = Object.prototype.hasOwnProperty.call(TRIP_PACKS, id) ? TRIP_PACKS[id] : undefined;
-  return pack ?? customTripConfig(getKnownTrip(id)) ?? NEPAL_JAPAN_2026;
+  return pack ?? customTripConfig(getKnownTrip(id) ?? { id, name: SHARED_NAME, joinedAt: 0 })!;
 }
 
-/** The active trip — resolved through the gateway pointer. Unknown/unset ⇒ default pack. */
+/** The active trip — resolved through the gateway pointer. Unset ⇒ default pack. */
 export function getActiveTrip(): TripConfig {
   return getTripConfig(getActiveTripId());
 }

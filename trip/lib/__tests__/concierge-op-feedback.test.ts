@@ -162,6 +162,11 @@ describe('silent-drop feedback in the concierge panel', () => {
     },
     { code: 'no-title', op: { type: 'addItem', date: DAY, category: 'food' }, sentence: 'it had no name for the plan' },
     {
+      code: 'too-long',
+      op: { type: 'addItem', date: DAY, title: 'Ramen', category: 'food', notes: 'x'.repeat(2001) },
+      sentence: 'a name, note or place was too long',
+    },
+    {
       code: 'bad-category',
       op: { type: 'addItem', date: DAY, title: 'Ramen', category: 'brunch' },
       sentence: 'it used a category this app doesn’t have',
@@ -243,6 +248,38 @@ describe('silent-drop feedback in the concierge panel', () => {
     expect(allValid.chips()).toHaveLength(1);
     expect(allValid.droppedLine()).toBeNull();
     allValid.unmount();
+  });
+
+  it('shows the full notes and location before Apply, and points the button at them', async () => {
+    const notes = `Bring cash.\n${'word '.repeat(390)}last word`;
+    const location = `${'Long street name '.repeat(11)}end`;
+    const h = await drive([{ type: 'addItem', date: DAY, title: 'Ramen', category: 'food', notes, location }]);
+
+    const confirm = document.querySelector('[data-testid="concierge-op-confirm"]')!;
+    const details = document.getElementById(confirm.getAttribute('aria-details')!)!;
+    expect(h.chips()[0].contains(details)).toBe(true);
+    const values = Array.from(details.querySelectorAll('dd')).map((dd) => dd.textContent);
+    expect(values).toEqual(['Ramen', 'food', notes, location]);
+    expect(details.textContent).not.toContain('replaces the current note');
+    h.unmount();
+  });
+
+  it('says when a note replaces the one already there', async () => {
+    const [day] = SEED;
+    const seeded = [{ ...day, items: [{ ...day.items[0], notes: 'old note' }] }];
+    localStorage.setItem(ITINERARY_STORAGE_KEY, JSON.stringify(seeded));
+    const h = await drive([{ type: 'updateItem', itemId: 'seed-1', notes: 'new note' }]);
+    expect(h.chips()[0].querySelector('dl')!.textContent).toBe('Notes (replaces the current note)new note');
+    h.unmount();
+  });
+
+  it('a chip with no fields to list has no details and no dangling reference', async () => {
+    const h = await drive([{ type: 'removeItem', itemId: 'seed-1' }]);
+    expect(h.chips()[0].querySelector('dl')).toBeNull();
+    expect(
+      document.querySelector('[data-testid="concierge-op-confirm"]')!.hasAttribute('aria-details'),
+    ).toBe(false);
+    h.unmount();
   });
 
   it('confirming a chip does NOT then report it as dropped (resolved ≠ dropped)', async () => {

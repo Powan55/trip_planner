@@ -62,7 +62,7 @@ export const LEGS: readonly Leg[] = getActiveTrip().legs.map((l) => l.id);
  *
  * Note where it is and is NOT applied: the read/write sanitizers deliberately do NOT use it (an
  * unrecognised leg is kept verbatim — see `sanitizeExpense`), while every AGGREGATE does, so a
- * retained foreign-leg row round-trips through storage without corrupting a total.
+ * retained foreign-leg row is never added to an amount in another currency.
  */
 export function isLeg(value: unknown): value is Leg {
   return typeof value === 'string' && LEGS.includes(value);
@@ -297,8 +297,11 @@ export interface BudgetRollup {
   legs: LegRollup[];
   /** Grand total across both legs, expressed in the home/display currency. */
   totalBudgetHome: number;
+  /** Includes `unassignedSpentHome`. */
   totalSpentHome: number;
   totalRemainingHome: number;
+  /** Spend on legs this device does not know, counted as USD. Absent when there is none. */
+  unassignedSpentHome?: number;
 }
 
 /**
@@ -309,6 +312,8 @@ export interface BudgetRollup {
 export interface SpentInput {
   byLeg?: Partial<Record<Leg, number>>;
   byCategory?: Partial<Record<Leg, Partial<Record<ItineraryCategory, number>>>>;
+  /** Spend on legs this device does not know, in USD. Absent when there is none. */
+  unassigned?: number;
 }
 
 /**
@@ -353,7 +358,8 @@ export function rollUp(model: BudgetModel, spent: SpentInput = {}): BudgetRollup
   });
 
   const totalBudgetHome = legs.reduce((s, l) => s + l.budgetHome, 0);
-  const totalSpentHome = legs.reduce((s, l) => s + l.spentHome, 0);
+  const unassignedSpentHome = convert(spent.unassigned ?? 0, 'USD', home, rates);
+  const totalSpentHome = legs.reduce((s, l) => s + l.spentHome, 0) + unassignedSpentHome;
 
   return {
     home,
@@ -361,6 +367,7 @@ export function rollUp(model: BudgetModel, spent: SpentInput = {}): BudgetRollup
     totalBudgetHome,
     totalSpentHome,
     totalRemainingHome: totalBudgetHome - totalSpentHome,
+    ...(unassignedSpentHome > 0 ? { unassignedSpentHome } : {}),
   };
 }
 
@@ -431,12 +438,8 @@ export function normalizeModel(value: unknown): BudgetModel {
   // that was a permanent deletion of real money on the next save, not a hidden field. So: seed
   // every active leg, and KEEP any other stored key (still `safeAmount`-coerced).
   // The retention is INERT — `rollUp` iterates `LEGS.map`, so a preserved extra key contributes to
-  // no line and no total; outbound sync is inert too (`flattenBudget` iterates `LEGS` for BOTH
-  // maps, so a preserved key is never emitted, never stamped, never written up). It survives the
-  // LOCAL round-trip, which is what makes a later change to the `legBudgets` key set
-  // non-destructive. Inbound is where it stops: `unflattenBudget` rebuilds `legBudgets` from `LEGS`
-  // alone (`core/budget/flatten.ts:64`), so on a remote-synced trip the first budget snapshot
-  // persists a model without the preserved key.
+  // no line and no total. Sync keeps these keys too: `unflattenBudget` on the way in, and
+  // `modelToFields` sends one back only with the stamp it already has.
   //
   // `__proto__` is the one stored key NOT preserved (D-307 family). It arrives as a real own
   // property out of `JSON.parse`, but assigning it hits the `Object.prototype` setter rather than

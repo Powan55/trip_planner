@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRight, Users } from 'lucide-react';
-import { formatMoney } from '@/core/budget/model';
+import { formatMoney, isLeg } from '@/core/budget/model';
 import { EPS, type LegSettlement } from '@/core/budget/settlement';
 import { rosterAccent } from '@/lib/token-auth';
 import { legLabel } from '@/lib/leg-label';
@@ -37,7 +37,7 @@ export default function SettleUpSummary({ settlements }: { settlements: LegSettl
           return (
             <div key={s.leg} data-testid={`settle-up-leg-${s.leg}`} className="flex flex-col gap-3">
               <p className="pr pr--lo px-gut">
-                {legLabel(s.leg)} · {s.currency}
+                {isLeg(s.leg) ? `${legLabel(s.leg)} · ${s.currency}` : 'Unassigned, counted as USD'}
               </p>
 
               {/* Per-person net */}

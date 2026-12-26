@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { anonTest as test, expect, pinClock } from './fixtures';
 import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -84,6 +84,7 @@ test.describe('first-run tour shows exactly once', () => {
   }) => {
     // First context: skip the tour, confirm it's gone.
     const ctx1 = await browser.newContext();
+    await pinClock(ctx1);
     const page1 = await ctx1.newPage();
     await gotoFreshHome(page1);
     await expectTourVisible(page1);
@@ -93,6 +94,7 @@ test.describe('first-run tour shows exactly once', () => {
 
     // Second, ISOLATED context: fresh localStorage → the tour must show again.
     const ctx2 = await browser.newContext();
+    await pinClock(ctx2);
     const page2 = await ctx2.newPage();
     await gotoFreshHome(page2);
     await expectTourVisible(page2);

@@ -23,7 +23,7 @@ import { CalendarPlanner, PlanActivity, BudgetPanel, PrintItinerary } from './se
 
 export const metadata = {
   title: 'Plan · Trip Journey',
-  description: 'Day-by-day itinerary planner for the Nepal and Japan trip — add, edit, and reorder activities across all 32 days.',
+  description: 'Day-by-day itinerary planner — add, edit, and reorder activities on every day of your trip.',
 };
 
 export default function PlanPage() {

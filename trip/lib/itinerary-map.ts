@@ -14,9 +14,11 @@ import { MAP_MARKERS, type MapMarker, type MarkerCategory } from '@/lib/map-data
 import type { DayPlan, ItineraryItem, ItineraryCategory } from '@/lib/trip-data';
 import { cityCoord } from '@/lib/city-coords';
 import { sortItemsByTime } from '@/lib/sort-items-by-time';
-import { offsetForCountry, TRIP_DATES } from '@/core/dates';
+import { offsetForDate, TRIP_DATES } from '@/core/dates';
 import { legLabel } from '@/lib/leg-label';
 import { haversineKm } from '@/lib/day-anchor';
+import { isDefaultTrip } from '@/core/trips';
+import { getActiveTripCityCoord } from '@/core/trips/registry';
 
 // Planned items match a curated marker by (a) sourceId when present (card-created
 // items), else (b) a name match against the marker vocabulary so the rich
@@ -111,6 +113,8 @@ export function matchMarker(item: ItineraryItem): MapMarker | null {
   if (item.sourceId && MARKER_BY_ID.has(item.sourceId)) {
     return MARKER_BY_ID.get(item.sourceId)!;
   }
+  // The curated names and areas only describe the built-in trip's cities.
+  if (!isDefaultTrip()) return null;
   // 2) Name match against the marker vocabulary (sample items), word-bounded — see
   // `aliasPattern` — most specific first, see `ALIAS_INDEX`.
   //
@@ -357,7 +361,7 @@ export function resolvePlacement(item: ItineraryItem, day: DayPlan): Placement {
 
   // 4 — the item's own `location` names a curated AREA. Approximate: it says the district,
   // not the doorway.
-  const area = item.location ? AREA_INDEX.get(normalizeArea(item.location)) : undefined;
+  const area = item.location && isDefaultTrip() ? AREA_INDEX.get(normalizeArea(item.location)) : undefined;
   if (area) {
     return {
       kind: 'approximate',
@@ -372,7 +376,7 @@ export function resolvePlacement(item: ItineraryItem, day: DayPlan): Placement {
   // 5 — the day's city. Total over the DEFAULT pack by a build-time invariant:
   // content-validation's "every itinerary city is weather-known" fails if any day's city
   // is missing from the one city table.
-  const coord = cityCoord(day.city);
+  const coord = getActiveTripCityCoord(day.city) ?? cityCoord(day.city);
   if (coord) {
     return {
       kind: 'approximate',
@@ -433,7 +437,7 @@ function buildRows(plans: DayPlan[], chrono: boolean): PlacementRow[] {
     const dayNo = tripDayNumber(plan.date) ?? idx + 1;
     const items = plan.items ?? [];
     const ordered = chrono
-      ? sortItemsByTime(items, plan.date, offsetForCountry(plan.country))
+      ? sortItemsByTime(items, plan.date, offsetForDate(plan.date))
       : items;
     for (const item of ordered) {
       rows.push({ day: dayNo, date: plan.date, item, placement: resolvePlacement(item, plan) });

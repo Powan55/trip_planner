@@ -1,5 +1,6 @@
 import { test as base, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
+import { HARBOUR_LOOP, tripStorage } from '../lib/__tests__/__fixtures__/harbour-loop';
 
 /**
  * Shared E2E fixtures.
@@ -51,7 +52,26 @@ const MAPLIBRE_GLYPH_URL = 'https://demotiles.maplibre.org/**';
  */
 const BASEMAP_TILE_URL = 'https://tiles.openfreemap.org/**';
 
-export const test = base.extend({
+/** Starts the context's clock at a pre-trip instant and lets it tick. A later `page.clock` call still wins. */
+export async function pinClock(context: BrowserContext, instant = '2026-11-26T15:00:00Z'): Promise<void> {
+  await context.addInitScript((off: number) => {
+    const now = Date.now;
+    Date.now = () => now() + off;
+    globalThis.Date = new Proxy(Date, {
+      construct: (t, a, n) => Reflect.construct(t, a.length ? a : [now() + off], n),
+    });
+  }, Date.parse(instant) - Date.now());
+}
+
+/** Signed out, nothing seeded, clock pinned. */
+export const anonTest = base.extend({
+  context: async ({ context }, use) => {
+    await pinClock(context);
+    await use(context);
+  },
+});
+
+export const test = anonTest.extend({
   page: async ({ page }, use) => {
     await page.addInitScript((token: string) => {
       window.localStorage.setItem('tripPlannerToken', token);
@@ -203,6 +223,16 @@ export async function seedPinnedRates(page: Page): Promise<void> {
     },
     { key: BUDGET_KEY, rates: PINNED_RATES },
   );
+}
+
+/** Make `trip` the open trip before the app loads. First navigation only, as in `seedPinnedRates`. */
+export async function seedTrip(page: Page, trip = HARBOUR_LOOP): Promise<void> {
+  await page.addInitScript((entries: Record<string, string>) => {
+    const FIRST_NAV = '__e2e_trip_seeded__';
+    if (window.sessionStorage.getItem(FIRST_NAV) !== null) return;
+    window.sessionStorage.setItem(FIRST_NAV, '1');
+    for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
+  }, tripStorage(trip));
 }
 
 /**

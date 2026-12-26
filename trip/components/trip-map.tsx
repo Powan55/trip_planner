@@ -38,7 +38,9 @@ import { footprintsToGeoJSON, type CountryFootprint } from '@/lib/visited-footpr
 import { MAP_PIN_DND_TYPE } from '@/lib/day-anchor';
 import { prefersReducedMotion } from '@/lib/motion';
 import { withBasePath } from '@/lib/base-path';
-import { getActiveTrip } from '@/core/trips';
+import { getActiveTrip, isDefaultTrip } from '@/core/trips';
+import { getActiveTripCityCoord, getKnownTrip } from '@/core/trips/registry';
+import { cityCoord } from '@/lib/city-coords';
 import OptimizedImage from '@/components/optimized-image';
 import AddToPlanButton from '@/components/add-to-plan-button';
 import { useFavorites } from '@/hooks/use-favorites';
@@ -115,6 +117,21 @@ const ALL_BOUNDS: LngLatBoundsLike = [
   [83.0, 27.0], // SW (west of Kathmandu Valley)
   [141.0, 36.5], // NE (east of Tokyo)
 ];
+const WORLD_BOUNDS: LngLatBoundsLike = [
+  [-170, -55],
+  [190, 72],
+];
+
+function fallbackBounds(): LngLatBoundsLike {
+  if (isDefaultTrip()) return ALL_BOUNDS;
+  const cities = getKnownTrip(getActiveTrip().id)?.config?.destinations ?? [];
+  const points = cities.flatMap((city) => {
+    const c = getActiveTripCityCoord(city) ?? cityCoord(city);
+    return c ? [{ lng: c.longitude, lat: c.latitude }] : [];
+  });
+  // Cities either side of the Pacific get framed the long way round.
+  return boundsOf(points) ?? WORLD_BOUNDS;
+}
 
 // Camera moves use prefersReducedMotion() from lib/motion.ts, read at call time.
 
@@ -304,7 +321,7 @@ function MarkerPopupContent({
 
 // Popup for a drawn itinerary stop. It's the user's own plan, maybe at a derived position, so
 // no directions, add-to-plan or favourite. An approximate position quotes the text it came from.
-function ItineraryStopPopupContent({ stop }: { stop: DayStop }) {
+export function ItineraryStopPopupContent({ stop }: { stop: DayStop }) {
   const approximate = stop.placement.kind === 'approximate';
   const derivedFrom = stop.placement.kind === 'approximate' ? stop.placement.derivedFrom : '';
   return (
@@ -343,7 +360,7 @@ function ItineraryStopPopupContent({ stop }: { stop: DayStop }) {
             </span>
           </p>
           <a
-            href="/plan/"
+            href={withBasePath('/plan/')}
             data-testid="map-stop-set-pin"
             className="chip mt-1.5 min-h-tap px-2.5 text-ink-hi transition-colors hover:border-[color:var(--text-hi)] outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
           >
@@ -651,11 +668,11 @@ const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
         map = new maplibregl.Map({
           container: containerRef.current,
           style: buildMapStyle() as never,
-          bounds: boundsOf(startMarkersRef.current) ?? ALL_BOUNDS,
+          bounds: boundsOf(startMarkersRef.current) ?? fallbackBounds(),
           fitBoundsOptions: { padding: 64, maxZoom: 12 },
           attributionControl: false, // added explicitly below (compact)
           maxZoom: 17,
-          minZoom: 2,
+          minZoom: isDefaultTrip() ? 2 : 0,
         });
       } catch (err) {
         console.error(err);

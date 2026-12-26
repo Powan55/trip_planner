@@ -12,6 +12,7 @@
 import {
   TRIP_DATES, getCountryForDate, formatDate, formatDateLong, DayPlan,
 } from '@/lib/trip-data';
+import { TRIP_DATE_LABEL, TRIP_DATES_PENDING } from '@/core/dates';
 import { legCurrency, formatMoney } from '@/core/budget/model';
 import { dayShade, cellPaint, shadeLabel } from '@/lib/city-palette';
 import CityLegend from '@/components/city-legend';
@@ -37,6 +38,7 @@ interface CalendarDayPickerProps {
 export function CalendarDayPicker({ selectedDate, onSelectDate, viewMode, getDayPlan, spendByDate, todayStripDate, showMonthView }: CalendarDayPickerProps) {
   // Calendar Grid
   const renderCalendar = () => {
+    if (TRIP_DATES_PENDING) return <p className="empty px-gut py-4">{TRIP_DATE_LABEL}.</p>;
     const weeks: string[][] = [];
     let currentWeek: string[] = [];
     const firstDate = new Date(TRIP_DATES[0] + 'T12:00:00');

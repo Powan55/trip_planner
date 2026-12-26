@@ -11,7 +11,12 @@ vi.mock('@/lib/firebase-remote', () => ({ getAuthHandle: () => authHandle() }));
 vi.mock('@/lib/download-blob', () => ({ downloadBlob: (_b: Blob, name: string) => downloads.push(name) }));
 
 import { buildAccountExport, downloadAccountExport } from '@/lib/account-export';
-import { STORAGE_KEYS, setSyncCode } from '@/core/storage/gateway';
+import { STORAGE_KEYS, keyFor, setActiveTripId, setSyncCode } from '@/core/storage/gateway';
+import { saveIce } from '@/core/ice/ice';
+import { buildTripBackup, importTripBackup } from '@/lib/trip-backup';
+import { parseExpenseBackup } from '@/lib/expense-export';
+import { makeInMemoryBlobStore } from '@/core/photos/blob-store';
+import { decompressBlobOrText } from '@/core/vault/compression';
 import { SHARED_TRIP_ID, SHARED_TRIP_USERNAMES } from '@/lib/shared-trip';
 
 const ACCOUNT = '11111111-2222-4333-8444-555555555555';
@@ -69,6 +74,47 @@ describe('buildAccountExport', () => {
     expect(out.trips['trip-a'].days).toEqual({ '2026-12-10': { items: [] } });
     expect(out.local).toEqual({ [STORAGE_KEYS.userName]: SHARED_TRIP_USERNAMES[0], 'trip:trip-a:journal': '[]' });
     expect(out.errors).toEqual([]);
+  });
+
+  it('leaves out every copy of the emergency card and keeps the other rescued slots', async () => {
+    const card = JSON.stringify({ contactName: 'Test Contact' });
+    localStorage.setItem(STORAGE_KEYS.ice, card);
+    localStorage.setItem('trip:trip-a:ice', card);
+    localStorage.setItem(STORAGE_KEYS.localRescue, JSON.stringify({ ice: card, journal: '[broken' }));
+    localStorage.setItem('trip:trip-a:localRescue', JSON.stringify({ ice: card }));
+    localStorage.setItem('trip:trip-b:localRescue', '{"ice":"Test Contact');
+    const out = await buildAccountExport(handle(null));
+    expect(JSON.stringify(out)).not.toContain('Test Contact');
+    expect(out.local).toEqual({ [STORAGE_KEYS.localRescue]: JSON.stringify({ journal: '[broken' }) });
+  });
+
+  it.each(['', 'sample-trip'])('leaves out a quarantined backup file that holds the card (trip "%s")', async (id) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    setActiveTripId(id);
+    saveIce({ contactName: 'Test Contact' });
+    const blobs = makeInMemoryBlobStore();
+    const file = await decompressBlobOrText((await buildTripBackup(blobs, undefined, true)).blob);
+    expect((await importTripBackup(new Blob([file.slice(0, -1)]), blobs)).ok).toBe(false);
+    expect(parseExpenseBackup(file).ok).toBe(false);
+    const slots = [keyFor('itineraryCorrupt'), keyFor('expensesCorrupt')];
+    for (const k of slots) expect(localStorage.getItem(k), k).toContain('Test Contact');
+
+    const out = await buildAccountExport(handle(null));
+    expect(JSON.stringify(out)).not.toContain('Test Contact');
+    for (const k of slots) expect(out.local).not.toHaveProperty([k]);
+  });
+
+  it('leaves out a quarantined account export from a version that copied the card', async () => {
+    const old = JSON.stringify({ local: { [STORAGE_KEYS.ice]: '{"contactName":"Test Contact"}' } });
+    localStorage.setItem(STORAGE_KEYS.expensesCorrupt, old);
+    expect((await buildAccountExport(handle(null))).local).toEqual({});
+  });
+
+  it('keeps other quarantined data', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const text = '{"price":1,"note":"ice"';
+    parseExpenseBackup(text);
+    expect((await buildAccountExport(handle(null))).local).toEqual({ [STORAGE_KEYS.expensesCorrupt]: text });
   });
 
   it('a refused trip is recorded and the rest still exports', async () => {

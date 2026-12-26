@@ -42,6 +42,11 @@ const NO_STATIC_REMOTE = {
     "*-remote modules may only be reached through a dynamic `await import('@/lib/*-remote')` behind the isRemoteConfigured()/isTripRemoteConfigured() gate. A static import lands firebase-touching code in the first-load bundle. Use `import type` for types.",
 };
 
+const NO_TEST_FILES = {
+  group: ["**/__fixtures__/**", "**/__tests__/**", "**/e2e/**"],
+  message: "Production code may not import test files.",
+};
+
 const eslintConfig = [
   {
     // Generated output, deps, and Playwright artifacts are not source.
@@ -117,6 +122,24 @@ const eslintConfig = [
     rules: { "react-hooks/rules-of-hooks": "off" },
   },
   {
+    files: ["e2e/**"],
+    ignores: ["e2e/fixtures.ts", "e2e/landing-shots.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              importNames: ["test"],
+              message: "Import `test` or `anonTest` from './fixtures', which pin the clock.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Tests deliberately pass `children` as a prop to exercise render code paths.
     files: ["**/__tests__/**"],
     rules: { "react/no-children-prop": "off" },
@@ -148,6 +171,7 @@ const eslintConfig = [
                 "core/ may not import lib/, hooks/, components/ or app/ at runtime (D-099). Use `import type`, or move the value into core/.",
             },
             NO_STATIC_FIREBASE,
+            NO_TEST_FILES,
           ],
         },
       ],
@@ -182,6 +206,7 @@ const eslintConfig = [
                 "core/ may not import lib/, hooks/, components/ or app/ at runtime (D-099). Use `import type`, or move the value into core/.",
             },
             NO_STATIC_FIREBASE,
+            NO_TEST_FILES,
           ],
         },
       ],
@@ -196,7 +221,7 @@ const eslintConfig = [
     rules: {
       "@typescript-eslint/no-restricted-imports": [
         "error",
-        { patterns: [NO_STATIC_FIREBASE, NO_STATIC_REMOTE] },
+        { patterns: [NO_STATIC_FIREBASE, NO_STATIC_REMOTE, NO_TEST_FILES] },
       ],
     },
   },

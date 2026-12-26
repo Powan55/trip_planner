@@ -8,14 +8,15 @@
 // it silently (`pushExpenseChunk`'s guard) and the read side never iterated it when building the
 // applied row-set (`applySnapshot`'s `for (const leg of LEGS)`), so a first (empty) remote
 // snapshot on a custom trip wiped every local expense instead of leaving an unrecognized leg
-// alone. D-340.
+// alone. D-340. Legs outside `LEGS` that have a remote doc or local rows are chunks too, except that
+// a snapshot never creates a doc for one.
 //
 // WRITE (local → remote): `pushExpenseChunk(current, leg)` performs a merge-aware
 // transactional read→merge→set of ONE leg doc `trips/{TRIP_ID}/expenses/{leg}` — the
 // `pushDayMerged` analog over `mergeItems`. Invoked ONLY from the outbox
 // decorator, which is driven from `commit()`. MUST REJECT on failure so the
 // outbox keeps the chunk dirty (the decorator is the swallower).
-// READ (remote → local): `subscribeRemoteExpenses` opens `onSnapshot` on the `LEGS.length`-doc
+// READ (remote → local): `subscribeRemoteExpenses` opens `onSnapshot` on the
 // `expenses` collection; each chunk's first-snapshot marker is DOC PRESENCE (NOT
 // the itinerary trip-doc marker — they coexist). Applies via `saveExpenses()` + the
 // `expenses:changed` event DIRECTLY (never `commit()`) so the snapshot path can never
@@ -34,6 +35,7 @@ import { saveExpenses, loadExpenses } from '@/core/budget/storage';
 import { sanitizeExpenses, type Expense } from '@/core/budget/expenses';
 import { LEGS, isLeg, type Leg } from '@/core/budget/model';
 import { EXPENSES_CHANGED_EVENT } from '@/core/storage/events';
+import { isSafeTripSegment } from '@/core/storage/gateway';
 import { isTripRemoteConfigured, getTripId } from './firebase-config';
 import { SHARED_TRIP_ID } from './shared-trip';
 import { getSharedRemote, type FirestoreMod } from './firebase-remote';
@@ -113,6 +115,8 @@ export async function pushChunkMerged(
   const ref = doc(db, 'trips', tripId, 'expenses', leg);
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
+    // The last row was moved off a leg this device does not know, and nothing was ever synced there.
+    if (!snap.exists() && localRows.length === 0 && !isLeg(leg)) return;
     const remoteRows: Expense[] = snap.exists() ? chunkDocToRows(snap.data() as Record<string, unknown>) : [];
     // #532: a remote live row this device holds in ANOTHER leg at a newer hlc was moved out of this
     // leg — tombstone it here at the move's stamp, or the old leg keeps it live forever.
@@ -142,7 +146,7 @@ export async function pushChunkMerged(
  * emptied leg is a real state, not a skip). Gated + lazy firebase stays behind `getRemote()`.
  */
 export async function pushExpenseChunk(current: Expense[], leg: string, tripId: string): Promise<void> {
-  if (!LEGS.includes(leg)) return; // not a chunk of the ACTIVE pack → ack (never a bad write)
+  if (!isLeg(leg) && !isSafeTripSegment(leg)) return; // not usable as a doc id → ack (never a bad write)
   const legRows = current.filter((e) => e.leg === leg);
   const { db, fs } = await getSharedRemote(); // rejects when unreachable → decorator keeps it dirty
   await pushChunkMerged(db, fs, leg, legRows, current.filter((e) => e.leg !== leg), tripId); // rejects on transport error → stays dirty
@@ -150,12 +154,13 @@ export async function pushExpenseChunk(current: Expense[], leg: string, tripId: 
 
 /**
  * Subscribe to remote expense changes (remote → local). Opens ONE `onSnapshot` on
- * `trips/{TRIP_ID}/expenses` (2 docs). Per-chunk first-snapshot marker = DOC PRESENCE:
+ * `trips/{TRIP_ID}/expenses`. Per-chunk first-snapshot marker = DOC PRESENCE:
  * - chunk PRESENT, first snapshot, leg clean → merge, then drop local rows absent from remote and
  *   older than the GC horizon (#561: a signed-out add is stamped but never queued, so taking remote
  *   verbatim wiped it). Rows this device holds newer than remote are pushed up.
  * - chunk PRESENT, leg dirty → plain merge; the outbox pushes it.
- * - chunk ABSENT → never synced → seed that leg from local rows (push up; local untouched).
+ * - chunk ABSENT → never synced → seed that leg from local rows (push up; local untouched). A leg
+ *   this device does not know is kept locally and not seeded.
  * - steady state → `mergeItems(localLeg, remoteLeg)`, applied via `saveExpenses()`+dispatch.
  *
  * Applied DIRECTLY (never `commit()`) so it can never re-push. Gated +
@@ -207,20 +212,21 @@ export function subscribeRemoteExpenses(onDead?: () => void): () => void {
     const local = loadExpenses();
     const nowPt = realClock.now().getTime();
     const dirty = new Set(outboxDirty('expenses'));
-    // A row whose leg this build's pack does not declare is RETAINED verbatim by `sanitizeExpense`
-    // on purpose; the per-leg rebuild below would delete it on the first snapshot. Carried across
-    // untouched — never merged into a leg, never pushed up.
-    const foreign = local.filter((e) => !isLeg(e.leg));
+    const legs = [...new Set<Leg>([...LEGS, ...presentLegs, ...local.map((e) => e.leg)])];
     const result: Expense[] = [];
-    for (const leg of LEGS) {
+    for (const leg of legs) {
       const localLeg = local.filter((e) => e.leg === leg);
+      if (!isLeg(leg) && !presentLegs.has(leg)) {
+        result.push(...localLeg);
+        continue;
+      }
       const remoteLeg = remoteByLeg.get(leg) ?? [];
       const others = local.filter((e) => e.leg !== leg);
       // otherLiveIds (#532): a live row this device holds for the SAME id in a sibling leg — from
       // local or from that leg's own remote snapshot — must keep this leg's tombstone from aging
       // out, or GC here lets a pre-fix stale copy elsewhere resurface.
       const otherLiveIds = new Set(
-        LEGS.filter((l) => l !== leg).flatMap((l) => [
+        legs.filter((l) => l !== leg).flatMap((l) => [
           ...local.filter((e) => e.leg === l && e.deleted !== true).map((e) => e.id),
           ...(remoteByLeg.get(l) ?? []).filter((e) => e.deleted !== true).map((e) => e.id),
         ]),
@@ -255,7 +261,7 @@ export function subscribeRemoteExpenses(onDead?: () => void): () => void {
         result.push(...gcTombstoneRows(mergeItems(localLeg, remoteLeg), nowPt, undefined, otherLiveIds));
       }
     }
-    persistAndDispatch([...dedupeAcrossLegs(result), ...foreign]);
+    persistAndDispatch(dedupeAcrossLegs(result));
   };
 
   const attemptSetup = async () => {
@@ -285,7 +291,6 @@ export function subscribeRemoteExpenses(onDead?: () => void): () => void {
             const remoteByLeg = new Map<Leg, Expense[]>();
             const presentLegs = new Set<Leg>();
             for (const d of snapshot.docs) {
-              if (!LEGS.includes(d.id)) continue; // a doc id not in the ACTIVE pack's legs
               presentLegs.add(d.id);
               remoteByLeg.set(d.id, chunkDocToRows(d.data() as Record<string, unknown>));
             }

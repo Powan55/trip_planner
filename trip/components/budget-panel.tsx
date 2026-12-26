@@ -33,7 +33,8 @@ import { EXPENSE_OPEN_EVENT } from '@/components/expense-log-host';
 import { getNow } from '@/lib/trip-now';
 import { rosterForActiveTrip } from '@/lib/token-auth';
 import { getActiveTrip } from '@/core/trips';
-import { formatDate } from '@/core/dates';
+import { TRIP_DATE_LABEL, TRIP_DATES_PENDING } from '@/core/dates';
+import { legDates } from '@/lib/journey-legs';
 import { legLabel } from '@/lib/leg-label';
 import BurnRateView from '@/components/burn-rate-view';
 import ExpenseLog from '@/components/expense-log';
@@ -214,16 +215,13 @@ export default function BudgetPanel() {
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
             {LEGS.map((leg) => {
               const tripLeg = getActiveTrip().legs.find((l) => l.id === leg);
+              const dates = TRIP_DATES_PENDING ? TRIP_DATE_LABEL : legDates(leg);
               return (
                 <LegBudgetCard
                   key={leg}
                   leg={leg}
                   title={`${legLabel(leg)} leg`}
-                  subtitle={
-                    tripLeg
-                      ? `${formatDate(tripLeg.start)} – ${formatDate(tripLeg.end)} · ${tripLeg.fallbackCity}`
-                      : ''
-                  }
+                  subtitle={tripLeg ? (dates ? `${dates} · ${tripLeg.fallbackCity}` : 'No days yet') : ''}
                   model={model}
                   home={home}
                   legRoll={roll.legs.find((l) => l.leg === leg)}
@@ -333,7 +331,9 @@ function Ledger({
     return { category, no: String(i + 1).padStart(2, '0'), perLeg, homeTotal };
   });
   const legTotals = LEGS.map((_, j) => rows.reduce((sum, r) => sum + r.perLeg[j], 0));
-  const homeGrand = rows.reduce((sum, r) => sum + r.homeTotal, 0);
+  const unassigned = spent.unassigned ?? 0;
+  const unassignedHome = convert(unassigned, 'USD', home, model.rates);
+  const homeGrand = rows.reduce((sum, r) => sum + r.homeTotal, 0) + unassignedHome;
   const unwritten = entries === 0;
   const cell = 'px-2 py-1.5 text-right whitespace-nowrap border-b-hair border-[color:hsl(var(--border))]';
 
@@ -408,6 +408,24 @@ function Ledger({
                 </tr>
               );
             })}
+            {unassigned > 0 && (
+              <tr data-testid="budget-ledger-unassigned">
+                <td className="num px-2 py-1.5 border-b-hair border-[color:hsl(var(--border))] text-ink-mid">
+                  {String(rows.length + 1).padStart(2, '0')}
+                </td>
+                <td className="px-2 py-1.5 border-b-hair border-[color:hsl(var(--border))] text-t-body text-ink-hi">
+                  Unassigned, counted as USD
+                  {/* No leg column carries this amount, so it is printed here when the home column is hidden. */}
+                  <span className="num block min-[560px]:hidden">{formatMoney(unassigned, 'USD')}</span>
+                </td>
+                {LEGS.map((leg) => (
+                  <td key={leg} className={`num ${cell} text-ink-lo`}>—</td>
+                ))}
+                <td className={`num hidden min-[560px]:table-cell ${cell} text-ink-hi`}>
+                  {formatMoney(unassignedHome, home)}
+                </td>
+              </tr>
+            )}
             {/* The double rule is the ledger's own convention for a closing total. */}
             <tr data-testid="budget-ledger-total" className="border-t-[3px] border-double border-[color:hsl(var(--border))]">
               <td className="px-2 py-2" />
@@ -782,7 +800,7 @@ function CategoryBudgetInput({
             min={0}
             step="any"
             placeholder="0"
-            aria-label={`${category} budget for the ${leg} leg, in ${cur}`}
+            aria-label={`${category} budget for the ${legLabel(leg)} leg, in ${cur}`}
             {...draft}
             className={`num w-full min-h-tap rounded-r1 border-hair border-[color:var(--border-ui)] bg-[rgb(var(--surface))] py-1.5 pr-2.5 text-t-sm text-ink-hi placeholder:text-ink-lo focus-visible:border-[color:hsl(var(--accent))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 ${
               sym === 'Rs' ? 'pl-8' : 'pl-6'

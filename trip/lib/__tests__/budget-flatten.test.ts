@@ -157,15 +157,15 @@ describe('a leaf THIS BUILD CANNOT NAME is a peer forward field, never a clear',
     expect(other[FORWARD]).toEqual({ v: 400000, hlc: PEER_HLC });
   });
 
-  it('a path for a leg outside the active pack is treated the same way', () => {
+  it('an amount for a leg outside the active pack goes back with the same value and stamp', () => {
     const fields: BudgetFields = {
       ...modelToFields(fullModel()),
       'legBudgets.antarctica': { v: 900, hlc: PEER_HLC },
       'categoryBudgets.antarctica.food': { v: 25, hlc: PEER_HLC },
     };
     const pushedBack = modelToFields(fieldsToModel(fields));
-    expect(pushedBack['legBudgets.antarctica']).toBeUndefined();
-    expect(pushedBack['categoryBudgets.antarctica.food']).toBeUndefined();
+    expect(pushedBack['legBudgets.antarctica']).toEqual({ v: 900, hlc: PEER_HLC });
+    expect(pushedBack['categoryBudgets.antarctica.food']).toEqual({ v: 25, hlc: PEER_HLC });
     expect(mergeBudget(pushedBack, fields)['legBudgets.antarctica']).toEqual({ v: 900, hlc: PEER_HLC });
   });
 });

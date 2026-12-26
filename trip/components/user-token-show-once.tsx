@@ -85,8 +85,8 @@ export default function UserTokenShowOnce({
   const download = () => {
     try {
       const body = `${token}\n\nThis is your key — the only way back into your account. Keep it safe; never share it.\n`;
-      downloadBlob(new Blob([body], { type: 'text/plain' }), 'nepal-japan-your-key.txt');
-      setNotice({ tone: 'ok', text: 'Saved as nepal-japan-your-key.txt.' });
+      downloadBlob(new Blob([body], { type: 'text/plain' }), 'trip-journey-your-key.txt');
+      setNotice({ tone: 'ok', text: 'Saved as trip-journey-your-key.txt.' });
     } catch {
       setNotice({
         tone: 'err',

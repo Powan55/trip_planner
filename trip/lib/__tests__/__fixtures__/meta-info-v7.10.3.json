@@ -1,0 +1,25 @@
+{
+  "name": "Quiet Coast Week",
+  "updatedAt": 1795521600000,
+  "config": {
+    "start": "2027-06-01",
+    "end": "2027-06-06",
+    "destinations": [
+      "Port Alder",
+      "Merrow Bay"
+    ],
+    "vibe": "none",
+    "updatedAt": 0,
+    "currency": "EUR",
+    "stops": [
+      {
+        "date": "2027-06-01",
+        "city": "Port Alder"
+      },
+      {
+        "date": "2027-06-04",
+        "city": "Merrow Bay"
+      }
+    ]
+  }
+}

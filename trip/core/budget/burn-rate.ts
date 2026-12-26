@@ -195,10 +195,8 @@ export function expensesByDate(expenses: readonly Expense[] | null | undefined):
   for (const e of expenses) {
     // Defensive on a runtime-untyped list (a corrupt slot could smuggle a bad entry past the type).
     if (e === null || typeof e !== 'object') continue;
-    // A leg the ACTIVE pack does not know contributes nothing. `sanitizeExpense` deliberately
-    // RETAINS such a row verbatim (dropping it deleted real data on the next save), so the
-    // exclusion has to happen in every aggregate instead — `expensesToSpent` already carries the
-    // identical guard, and the two views must not disagree about which rows count.
+    // A leg the ACTIVE pack does not know is skipped here on purpose: a day is shown in one
+    // currency. The trip total still counts the row, as unassigned (`expensesToSpent`).
     if (!isLeg(e.leg)) continue;
     const date = e.date;
     if (typeof date !== 'string' || !DATE_RE.test(date)) continue; // undated / bad date → excluded

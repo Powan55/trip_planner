@@ -7,6 +7,7 @@ import { Compass, X } from 'lucide-react';
 import { getTodayInTrip } from '@/lib/trip-now';
 import { isTravelRoute } from '@/lib/travel-route';
 import { travelModeGate } from '@/core/storage/travel-mode-store';
+import { useActiveTraveler } from '@/hooks/use-active-traveler';
 import { useEnterTravelMode } from '@/hooks/use-travel-mode';
 
 /**
@@ -27,10 +28,15 @@ import { useEnterTravelMode } from '@/hooks/use-travel-mode';
 export default function TravelArrivalToast() {
   const pathname = usePathname();
   const enter = useEnterTravelMode();
+  const { traveler } = useActiveTraveler();
   const [show, setShow] = useState(false);
   const titleId = useId();
 
   useEffect(() => {
+    if (!traveler) {
+      setShow(false);
+      return;
+    }
     // Re-evaluate on mount and on route change; the persistence checks keep it exactly-once.
     if (isTravelRoute(pathname)) return;
     // Home only (#777): elsewhere it covers content and duplicates the hero's Travel Mode button.
@@ -41,7 +47,7 @@ export default function TravelArrivalToast() {
     if (travelModeGate.hasSeen()) return;
     if (getTodayInTrip() === null) return; // off-trip → never suggest
     setShow(true);
-  }, [pathname]);
+  }, [pathname, traveler]);
 
   const dismiss = () => {
     travelModeGate.markSeen(); // never again

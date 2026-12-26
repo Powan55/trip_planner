@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // The concierge's rewritten `renderAssistantContent`: a two-pass block grouper
-// (`fence`/`ul`/`ol`/`heading`/`para`) around the UNTOUCHED `renderInline`. Asserted on REAL DOM
+// (`fence`/`ul`/`ol`/`heading`/`para`) around `renderInline`. Asserted on REAL DOM
 // (render the returned nodes through react-dom and read the tree back), not on a string.
 // Supersedes `lib/__tests__/concierge-render.test.ts`, whose assertions pinned the OLD
 // one-`<span>`-per-line-with-a-literal-"•"-glyph shape that this rewrite deliberately replaces —
@@ -144,7 +144,7 @@ describe('renderAssistantContent: paragraphs / blank lines / empty input', () =>
     expect(b.map((el) => el.tagName)).toEqual(['STRONG', 'P', 'UL', 'P']);
     expect(b[2].querySelectorAll('li')).toHaveLength(2);
     expect(b[2].querySelector('strong')!.textContent).toBe('Boudhanath');
-    expect(b[3].querySelector('a')!.getAttribute('href')).toBe('https://example.com');
+    expect(b[3].textContent).toBe('Book via the site (https://example.com).');
   });
 });
 
@@ -214,14 +214,12 @@ describe('renderAssistantContent: one-line runs, dashes, rules, pipe rows', () =
   });
 });
 
-describe('renderInline is UNTOUCHED: the injection-safety boundary still holds', () => {
-  it('renders [text](url) as a safe external anchor', () => {
+describe('renderInline: links and emphasis', () => {
+  it('renders [text](url) as text and address', () => {
     const c = render('See [the guide](https://example.com/kathmandu) for more');
-    const a = c.querySelector('a')!;
-    expect(a.textContent).toBe('the guide');
-    expect(a.getAttribute('href')).toBe('https://example.com/kathmandu');
-    expect(a.getAttribute('target')).toBe('_blank');
-    expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(c.querySelector('a')).toBeNull();
+    expect(c.textContent).toBe('See the guide (https://example.com/kathmandu) for more');
+    expect(render('[https://example.com](https://example.com)').textContent).toBe('https://example.com');
   });
 
   it('a javascript: link is still NOT an anchor — renders the literal source text instead', () => {
