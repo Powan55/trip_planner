@@ -14,6 +14,7 @@ import { usePacking } from '@/hooks/use-packing';
 import { useDocs } from '@/hooks/use-docs';
 import { legCurrency, formatMoney, LEGS, type Leg } from '@/core/budget/model';
 import { legLabel } from '@/lib/leg-label';
+import { TRIP_DATES_PENDING } from '@/core/dates';
 import { getActiveTrip } from '@/core/trips';
 import { Reveal } from '@/components/reveal';
 import CelebrationBurst from '@/components/celebration-burst';
@@ -48,7 +49,7 @@ const STATUS_COPY: Record<WrappedStats['status'], { eyebrow: string; title: stri
   pre: {
     eyebrow: 'Coming together',
     title: 'Your trip, wrapped',
-    blurb: () => 'The countdown is on — your wrapped summary fills in the moment the trip begins.',
+    blurb: () => `${TRIP_DATES_PENDING ? 'Your' : 'The countdown is on — your'} wrapped summary fills in the moment the trip begins.`,
   },
   mid: {
     eyebrow: 'So far',
@@ -224,7 +225,8 @@ export default function WrappedStory() {
         <div className="cells mt-6 grid-cols-1 sm:grid-cols-2">
           <Reveal>
             <StatPanel testId="wrapped-stat-days" icon={<MapPin className="h-4 w-4" aria-hidden="true" />} label="Days lived">
-              <span className="num block text-n-lg leading-none text-ink-hi">{stats.daysElapsed}</span> of {stats.totalTripDays} trip days
+              <span className="num block text-n-lg leading-none text-ink-hi">{stats.daysElapsed}</span>{' '}
+              {!TRIP_DATES_PENDING && `of ${stats.totalTripDays} `}trip days
             </StatPanel>
           </Reveal>
 

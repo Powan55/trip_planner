@@ -8,7 +8,7 @@ import { usePacking } from '@/hooks/use-packing';
 import { useDocs } from '@/hooks/use-docs';
 import { rollUp } from '@/core/budget/model';
 import { expensesToSpent } from '@/core/budget/expenses';
-import { TRIP_DATES } from '@/lib/trip-data';
+import { TRIP_DATE_LABEL, TRIP_DATES, TRIP_DATES_PENDING } from '@/core/dates';
 
 /**
  * Home's readiness check — the one place that answers "what is done and what is not",
@@ -118,9 +118,9 @@ export default function HomeReadiness() {
       {
         id: 'days',
         label: 'Days planned',
-        detail: `${plannedDays} of ${totalDays} days have something on them`,
-        status: fracStatus(plannedDays, totalDays),
-        pct: totalDays > 0 ? Math.round((plannedDays / totalDays) * 100) : null,
+        detail: TRIP_DATES_PENDING ? TRIP_DATE_LABEL : `${plannedDays} of ${totalDays} days have something on them`,
+        status: TRIP_DATES_PENDING ? 'none' : fracStatus(plannedDays, totalDays),
+        pct: totalDays > 0 && !TRIP_DATES_PENDING ? Math.round((plannedDays / totalDays) * 100) : null,
       },
       {
         id: 'docs',

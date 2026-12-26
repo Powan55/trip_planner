@@ -86,9 +86,12 @@ const NEWER = {
   ],
 };
 
+const { start: _start, end: _end, ...REST } = NEWER;
+const UNDATED = { ...REST, stops: NEWER.stops.map(({ date: _date, ...stop }) => stop) };
+
 /** Join a trip a newer version published, through the real read path. */
-async function joinNewerTrip(): Promise<void> {
-  docs.set(META, { name: 'Andes', updatedAt: 1000, config: clone(NEWER) });
+async function joinNewerTrip(config: object = NEWER): Promise<void> {
+  docs.set(META, { name: 'Andes', updatedAt: 1000, config: clone(config) });
   joinTrip(ID);
   applyRemoteTripMeta(ID, (await fetchTripMeta(ID))!);
 }
@@ -124,9 +127,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('config fields from a newer version survive every write', () => {
+describe.each([
+  ['with dates', NEWER],
+  ['without dates', UNDATED],
+])('the config of a trip %s survives every write, fields from a newer version included', (_kind, CONFIG) => {
   it('a rename sends only the name and leaves the stored config alone', async () => {
-    await joinNewerTrip();
+    await joinNewerTrip(CONFIG);
     await renameInHub('Andes', 'Andes 2027');
     await vi.waitFor(() => expect(writes).toHaveLength(1));
 
@@ -135,11 +141,11 @@ describe('config fields from a newer version survive every write', () => {
       data: { name: 'Andes 2027', updatedAt: getKnownTrip(ID)!.updatedAt },
       merge: true,
     });
-    expect(docs.get(META)?.config).toEqual(NEWER);
+    expect(docs.get(META)?.config).toEqual(CONFIG);
   });
 
   it('a queued rename retried later sends them all', async () => {
-    await joinNewerTrip();
+    await joinNewerTrip(CONFIG);
     online = false;
     await renameInHub('Andes', 'Andes 2027');
     await vi.waitFor(() => expect(readTripSyncQueue().meta).toEqual([ID]));
@@ -149,39 +155,39 @@ describe('config fields from a newer version survive every write', () => {
     await flushPendingTripSync();
     expect(writes).toHaveLength(1);
     expect(writes[0].data).toMatchObject({ name: 'Andes 2027' });
-    expect(writes[0].data.config).toEqual(NEWER);
+    expect(writes[0].data.config).toEqual(CONFIG);
   });
 
   it('the start-up push over an older remote sends them all', async () => {
-    await joinNewerTrip();
+    await joinNewerTrip(CONFIG);
     renameKnownTrip(ID, 'Andes 2027');
     runTripMetaSelfHeal();
     await vi.waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0].path).toBe(META);
-    expect(writes[0].data.config).toEqual(NEWER);
+    expect(writes[0].data.config).toEqual(CONFIG);
   });
 
   it('the trip-list merge keeps them, whichever side holds the trip', async () => {
-    const entry = { id: ID, name: 'Andes', joinedAt: 1, updatedAt: 1000, config: clone(NEWER) } as TripMeta;
+    const entry = { id: ID, name: 'Andes', joinedAt: 1, updatedAt: 1000, config: clone(CONFIG) } as TripMeta;
     const pushedConfig = () => (writes.at(-1)!.data.trips as TripMeta[]).find((t) => t.id === ID)?.config;
     setSyncCode('tok-list');
 
     docs.set(LIST, { version: 1, trips: [entry] });
     await pushTripList('tok-list');
-    expect(pushedConfig()).toEqual(NEWER);
+    expect(pushedConfig()).toEqual(CONFIG);
 
     importRemoteTrips([entry]);
     docs.set(LIST, { version: 1, trips: [] });
     await pushTripList('tok-list');
-    expect(pushedConfig()).toEqual(NEWER);
+    expect(pushedConfig()).toEqual(CONFIG);
   });
 });
 
 describe('sanitizeTripConfig output is stable', () => {
-  it('sanitising twice, or from another key order, gives identical text', () => {
-    const once = JSON.stringify(sanitizeTripConfig(NEWER));
+  it.each([NEWER, UNDATED])('sanitising twice, or from another key order, gives identical text', (config) => {
+    const once = JSON.stringify(sanitizeTripConfig(config));
     expect(JSON.stringify(sanitizeTripConfig(JSON.parse(once)))).toBe(once);
-    const reversed = Object.fromEntries(Object.entries(NEWER).reverse());
+    const reversed = Object.fromEntries(Object.entries(config).reverse());
     expect(JSON.stringify(sanitizeTripConfig(reversed))).toBe(once);
   });
 

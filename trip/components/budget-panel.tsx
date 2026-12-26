@@ -33,7 +33,7 @@ import { EXPENSE_OPEN_EVENT } from '@/components/expense-log-host';
 import { getNow } from '@/lib/trip-now';
 import { rosterForActiveTrip } from '@/lib/token-auth';
 import { getActiveTrip } from '@/core/trips';
-import { formatDate } from '@/core/dates';
+import { formatDate, TRIP_DATE_LABEL, TRIP_DATES_PENDING } from '@/core/dates';
 import { legLabel } from '@/lib/leg-label';
 import BurnRateView from '@/components/burn-rate-view';
 import ExpenseLog from '@/components/expense-log';
@@ -221,7 +221,7 @@ export default function BudgetPanel() {
                   title={`${legLabel(leg)} leg`}
                   subtitle={
                     tripLeg
-                      ? `${formatDate(tripLeg.start)} – ${formatDate(tripLeg.end)} · ${tripLeg.fallbackCity}`
+                      ? `${TRIP_DATES_PENDING ? TRIP_DATE_LABEL : `${formatDate(tripLeg.start)} – ${formatDate(tripLeg.end)}`} · ${tripLeg.fallbackCity}`
                       : ''
                   }
                   model={model}

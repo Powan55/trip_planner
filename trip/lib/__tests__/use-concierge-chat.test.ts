@@ -304,11 +304,8 @@ describe('useConciergeChat ({reply, ops} JSON envelope)', () => {
   });
 
   it('#1093 — a timeout that fires after Stop changes nothing', async () => {
-    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
-      const c = new AbortController();
-      setTimeout(() => c.abort(new DOMException('signal timed out', 'TimeoutError')), 10);
-      return c.signal;
-    });
+    const timeout = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal);
     const fetchImpl = vi.fn(
       (_url: string, init: RequestInit) =>
         new Promise<Response>((_resolve, reject) => {
@@ -323,8 +320,8 @@ describe('useConciergeChat ({reply, ops} JSON envelope)', () => {
     });
     h.stop();
     await act(async () => {
+      timeout.abort(new DOMException('signal timed out', 'TimeoutError'));
       await p;
-      await new Promise((r) => setTimeout(r, 30));
     });
     expect(h.status).toBe('idle');
     expect(h.error).toBeNull();

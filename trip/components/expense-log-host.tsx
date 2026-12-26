@@ -8,6 +8,7 @@ import { isTravelRoute } from '@/lib/travel-route';
 import { getTodayInTripForWrite } from '@/lib/trip-now';
 import { getSelectedDay } from '@/lib/selected-day';
 import { getCountryForDate } from '@/core/dates';
+import { PLACEHOLDER_DATE } from '@/core/trips';
 import { TRIP_DATES } from '@/lib/trip-data';
 import type { Leg } from '@/core/budget/model';
 import type { Expense } from '@/core/budget/expenses';
@@ -55,9 +56,10 @@ function resolveLeg(): Leg {
   return getCountryForDate(selected) as Leg;
 }
 
-/** Resolve the add-mode date preset (today in-trip → selected day → first trip day). */
-function resolveDate(): string {
-  return getTodayInTripForWrite()?.date ?? getSelectedDay() ?? TRIP_DATES[0];
+/** Resolve the add-mode date preset (today in-trip → selected day → first trip day); none on a trip without dates. */
+export function resolveDate(): string | undefined {
+  const date = getTodayInTripForWrite()?.date ?? getSelectedDay() ?? TRIP_DATES[0];
+  return date === PLACEHOLDER_DATE ? undefined : date;
 }
 
 export default function ExpenseLogHost() {

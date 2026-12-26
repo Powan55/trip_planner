@@ -6,7 +6,7 @@ import { differenceInCalendarDays } from 'date-fns';
 import CelebrationBurst from '@/components/celebration-burst';
 import OptimizedImage from '@/components/optimized-image';
 import { claimStamps, type StampBoard } from '@/core/places/passport';
-import { TRIP_DATES, getCityForDate, getCountryForDate, formatDate } from '@/core/dates';
+import { TRIP_DATE_LABEL, TRIP_DATES, TRIP_DATES_PENDING, getCityForDate, getCountryForDate, formatDate } from '@/core/dates';
 import { elapsedTripDates } from '@/core/recap/model';
 import { useTripDay } from '@/hooks/use-trip-day';
 import { journeyLegs } from '@/lib/journey-legs';
@@ -81,9 +81,10 @@ function inkVar(country: string): string {
 /**
  * Days from today to `date`, which is the ONE T-minus convention on this surface — the
  * prototype shipped two and read `T−0` for the last day of the trip. Positive before, zero on
- * the day, negative after.
+ * the day, negative after. `null` before mount and on a trip without dates.
  */
-function tMinus(date: string, today: string): number {
+function tMinus(date: string, today: string): number | null {
+  if (!today || TRIP_DATES_PENDING) return null;
   return differenceInCalendarDays(new Date(`${date}T00:00:00`), new Date(`${today}T00:00:00`));
 }
 
@@ -161,7 +162,7 @@ export default function PassportStamps() {
         {legs.map((leg) => {
           const isEarned = earned.has(leg.label.trim().toLowerCase());
           const ink = inkVar(leg.label);
-          const days = today ? tMinus(leg.start, today) : null;
+          const days = tMinus(leg.start, today);
           return (
             <li
               key={leg.id}
@@ -267,7 +268,7 @@ export default function PassportStamps() {
           The slots
         </p>
         <p className="pr" style={{ color: 'var(--paper-lo)' }}>
-          {TRIP_DATES.length} days &middot; {elapsed.size} written
+          {TRIP_DATES_PENDING ? TRIP_DATE_LABEL : `${TRIP_DATES.length} days`} &middot; {elapsed.size} written
         </p>
       </div>
       <p
@@ -289,7 +290,7 @@ export default function PassportStamps() {
           const written = elapsed.has(date);
           const isToday = today !== '' && date === today;
           const ink = inkVar(country);
-          const days = today ? tMinus(date, today) : null;
+          const days = tMinus(date, today);
 
           return (
             <li
