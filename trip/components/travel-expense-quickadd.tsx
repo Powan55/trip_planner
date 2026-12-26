@@ -55,7 +55,7 @@ export default function TravelExpenseQuickAdd({ date }: { date: string }) {
     if (parsedAmount === null) return; // guard (the button is also disabled)
     const value = parsedAmount;
     const trimmedNote = note.trim();
-    addExpense({ leg, category, amount: value, date: date === PLACEHOLDER_DATE ? undefined : date, note: trimmedNote || undefined });
+    addExpense({ leg, category, amount: value, currency: cur, date: date === PLACEHOLDER_DATE ? undefined : date, note: trimmedNote || undefined });
     toast.success(`Logged ${formatMoney(value, cur)} ${category}`);
     // Clear + stay expanded, same as TravelLogDifferent, so several expenses can be logged in a row.
     setAmount('');
@@ -119,7 +119,7 @@ export default function TravelExpenseQuickAdd({ date }: { date: string }) {
                 }}
                 placeholder="0"
                 autoComplete="off"
-                className={`num min-h-tap w-full rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-overlay py-2 pr-3 text-t-body text-ink-hi placeholder:text-ink-lo outline-none focus:ring-1 focus:ring-ring focus-visible:ring-2 focus-visible:ring-ring ${sym === 'Rs' ? 'pl-9' : 'pl-8'}`}
+                className={`num min-h-tap w-full rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-overlay py-2 pr-3 text-t-body text-ink-hi placeholder:text-ink-lo outline-none focus:ring-1 focus:ring-ring focus-visible:ring-2 focus-visible:ring-ring ${sym.length > 2 ? 'pl-16' : sym.length > 1 ? 'pl-9' : 'pl-8'}`}
               />
             </div>
 

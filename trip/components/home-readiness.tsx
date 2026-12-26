@@ -106,13 +106,13 @@ export default function HomeReadiness() {
   const { progress: packing, hydrated: packingHydrated } = usePacking();
   const { completion: docs, hydrated: docsHydrated } = useDocs();
 
-  const roll = rollUp(model, expensesToSpent(expenses));
+  const roll = rollUp(model, expensesToSpent(expenses, model.rates));
+  const budgetSet = roll.legs.some((l) => l.budgetLocal > 0);
   const hydrated = itineraryHydrated && packingHydrated && docsHydrated;
 
   const checks = useMemo<Check[]>(() => {
     const totalDays = TRIP_DATES.length;
     const plannedDays = plans.filter((p) => p.items?.length).length;
-    const budgetSet = roll.totalBudgetHome > 0;
 
     return [
       {
@@ -150,7 +150,7 @@ export default function HomeReadiness() {
         pct: null,
       },
     ];
-  }, [plans, docs.done, docs.total, packing.checked, packing.total, roll.totalBudgetHome]);
+  }, [plans, docs.done, docs.total, packing.checked, packing.total, budgetSet]);
 
   const readyCount = checks.filter((c) => c.status === 'ready').length;
 

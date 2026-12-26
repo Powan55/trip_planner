@@ -53,10 +53,10 @@ describe('budget panel with spend on a leg this device does not know', () => {
     expect(usd(q('budget-grand-total-spent'))).toBe(sum);
 
     const row = q('budget-ledger-unassigned')!;
-    expect(row.textContent).toContain('Unassigned, counted as USD');
+    expect(row.textContent).toContain('Unassigned, in USD');
     expect(row.children.length).toBe(rows[0].children.length);
     expect(q('expense-item-e2-amount')!.textContent).toContain('Unassigned');
-    expect(q('settle-up-leg-lb')!.textContent).toContain('Unassigned, counted as USD');
+    expect(q('settle-up-leg-lb')!.textContent).toContain('Unassigned · USD');
   });
 
   it('shows no unassigned row when every leg is known', () => {

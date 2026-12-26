@@ -5411,3 +5411,17 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Consequences.** Screenshot drift can collect on `dev` and has to be cleared before a release into `main`. Branches cut before this must take `dev` before their next push. Merge a hotfix into `main` before opening its pull request into `dev`: checks belong to the commit, and an excused screenshot check would count for both.
 
 **Changes if:** drift on `dev` regularly holds up a release.
+
+### D-922 · Amends D-870, D-798, D-905; cites D-339, D-374 · Each expense keeps its currency, and stored codes are not checked against a list (issues #1226, #1195, 2026-12-27)
+
+**Decision.** The two expense forms store the leg's currency on a new expense, and again when a leg is picked on an old one. An expense without one is in its leg's currency, or in USD on a leg this device does not know; old rows are never rewritten. Sync and storage keep any three-letter code for a rate or the home currency.
+
+**Stamps.** A field's stamp is kept only while the model holds the value it came with. Before, a build that did not know a code kept the stamp, dropped the value, and sent its own replacement back under the other person's stamp (#1195).
+
+**Counting.** A code without a saved rate has no rate, never 1; the nine codes the app already offered still fall back to their built-in one. Money without a rate stays out of the home total, and Budget and Home name its currency. The day and recap figures leave it out without a notice. An amount in another currency than its leg is converted for totals, days and the recap. A debt is never converted: settling up groups by leg and currency.
+
+**Decimals.** A table in the code decides them, not `Intl`, because two browsers must round a debt the same way. NPR, INR and THB stay whole, so no existing debt changes. The converter keeps its own decimals: it looks up a rate, it does not store an amount.
+
+**Limits.** v7.10.3 still replaces a home currency it does not know. A trip whose rate was already lost by an earlier build has to have it typed again.
+
+**Changes if:** an expense gets its own currency picker, or debts are ever settled across currencies.

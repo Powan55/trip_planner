@@ -12,9 +12,8 @@
  * ── The seam (the whole point on the math side) ──────────────────────────────────────
  * built `rollUp(model, spent?: SpentInput)` which already returns spent/remaining on every
  * leg + category line + the grand total. This module's `expensesToSpent(expenses)` computes that
- * `SpentInput` by summing logged expenses per leg + per (leg, category). Amounts are stored in
- * each leg's LOCAL currency, mirroring the budget model, so the aggregator needs NO
- * currency conversion — it just sums. The rollup shape is unchanged; only consumes the seam.
+ * `SpentInput` by summing logged expenses per leg + per (leg, category), in each leg's LOCAL
+ * currency. A row in another currency is converted first. The rollup shape is unchanged.
  *
  * ── id / timestamp injection ──────────────────────────────────
  * The CRUD transforms (`addExpense` / `updateExpense` / `removeExpense`) are pure `Expense[]`
@@ -23,16 +22,16 @@
  */
 
 import type { ItineraryCategory } from '@/lib/trip-data';
-import type { Leg, SpentInput } from '@/core/budget/model';
-import { BUDGET_CATEGORIES, isLeg, safeAmount } from '@/core/budget/model';
+import type { CurrencyCode, Leg, Rates, SpentInput } from '@/core/budget/model';
+import {
+  BUDGET_CATEGORIES, codesWithoutRate, convert, isCurrencyCode, isLeg, legCurrency, safeAmount,
+} from '@/core/budget/model';
 import { compareHlc, parse, seedHlcFromLegacy } from '@/core/sync/hlc';
 
 // ── The Expense shape (gateway key 11 stores an `Expense[]`) ─────────────────────────────
 /**
- * A single logged expense. Amounts are in the LEG's LOCAL currency (Nepal → NPR, Japan → JPY),
- * matching the budget model so `expensesToSpent` sums with no conversion. `id` + `createdAt` are
- * supplied by the caller (injection — keeps the pure transforms deterministic). `date` / `note`
- * are optional.
+ * A single logged expense. `id` + `createdAt` are supplied by the caller (injection — keeps the pure
+ * transforms deterministic). `currency` / `date` / `note` are optional.
  */
 export interface Expense {
   /** Stable unique id — injected by the caller (the hook uses a monotonic browser id). */
@@ -51,8 +50,13 @@ export interface Expense {
    * is the guard, but it now gates AGGREGATION only, not sanitize-time retention.
    */
   category: string;
-  /** Amount in the LEG's local currency (NPR / JPY). Sanitized non-negative finite. */
+  /** Amount in `expenseCurrency(row)`. Sanitized non-negative finite. */
   amount: number;
+  /**
+   * ISO 4217 code of `amount`. Absent ⇒ the leg's currency; read it through `expenseCurrency`.
+   * Only the entry forms write it: a default added here would stamp old rows on restore.
+   */
+  currency?: CurrencyCode;
   /** Optional 'YYYY-MM-DD' the expense is attributed to (the logged/selected day). */
   date?: string;
   /** Optional short label. */
@@ -129,7 +133,7 @@ export interface SanitizeOptions {
  * read, so the very next commit or remote snapshot deleted them permanently, silently, and the
  * restore path still reported success because a fully-emptied `[]` is not `null`.
  *
- * An unknown leg is not fatal. `expensesToSpent` counts it as `unassigned` in USD and `settle`
+ * An unknown leg is not fatal. `expensesToSpent` counts it as `unassigned`, in USD, and `settle`
  * settles it on its own. Per-day figures (`expensesByDate`, the recap) still skip it, because a day
  * has one currency.
  *
@@ -185,6 +189,8 @@ export function sanitizeExpense(value: unknown, opts: SanitizeOptions = {}): Exp
     createdAt: typeof v.createdAt === 'string' ? v.createdAt : '',
   };
 
+  if (isCurrencyCode(v.currency)) expense.currency = v.currency;
+  else delete expense.currency;
   // `date` must look like 'YYYY-MM-DD'; anything else is dropped (optional field).
   if (typeof v.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.date)) expense.date = v.date;
   else delete expense.date;
@@ -236,21 +242,37 @@ export function sanitizeExpenses(value: unknown, opts: SanitizeOptions = {}): Ex
   return out;
 }
 
+// ── Currency ─────────────────────────────────
+/** What currency a row is in. A row without one is in its leg's (USD on a leg not known here). */
+export function expenseCurrency(e: Pick<Expense, 'leg' | 'currency'>): CurrencyCode {
+  return isCurrencyCode(e.currency) ? e.currency : legCurrency(e.leg);
+}
+
+/** A row's amount in its leg's currency (USD on a leg not known here); `null` without a rate. */
+export function amountInLegCurrency(e: Expense, rates: Rates): number | null {
+  return convert(e.amount, expenseCurrency(e), legCurrency(e.leg), rates);
+}
+
 // ── The aggregator ─────────────────────────────────
 /**
  * Sum logged expenses into the `SpentInput` shape `rollUp(model, spent?)` already accepts:
  * `byLeg[leg]` = total spent on that leg, `byCategory[leg][category]` = total on that (leg,
- * category). Amounts are already leg-local, so this is a plain sum — no conversion. Rows on a leg
- * this device does not know add up in `unassigned`, whatever their category.
+ * category), both in the leg's currency. Rows on a leg this device does not know add up in
+ * `unassigned`, in USD, whatever their category. A row with no rate is left out of every sum and
+ * its code goes into `missingRates`.
  * Malformed entries are ignored (each amount goes through `safeAmount`; an entry with an invalid
  * category is skipped). Empty input → `{}` (matches the "nothing spent" state exactly,
  * so `remaining === budget`). PURE + TOTAL.
  */
-export function expensesToSpent(expenses: readonly Expense[] | null | undefined): SpentInput {
+export function expensesToSpent(
+  expenses: readonly Expense[] | null | undefined,
+  rates: Rates = {},
+): SpentInput {
   if (!Array.isArray(expenses) || expenses.length === 0) return {};
 
   const byLeg: Partial<Record<Leg, number>> = {};
   const byCategory: Partial<Record<Leg, Partial<Record<ItineraryCategory, number>>>> = {};
+  const missing = new Set<CurrencyCode>();
   let unassigned = 0;
 
   for (const e of expenses) {
@@ -259,13 +281,17 @@ export function expensesToSpent(expenses: readonly Expense[] | null | undefined)
     if (e === null || typeof e !== 'object') continue;
     const leg = e.leg;
     const category = e.category;
+    if (safeAmount(e.amount) <= 0) continue; // a 0/negative/bad amount contributes nothing
+    const amount = amountInLegCurrency(e, rates);
+    if (amount === null) {
+      codesWithoutRate(expenseCurrency(e), legCurrency(leg), rates).forEach((c) => missing.add(c));
+      continue;
+    }
     if (!isLeg(leg)) {
-      unassigned += safeAmount(e.amount);
+      unassigned += amount;
       continue;
     }
     if (!isCategory(category)) continue;
-    const amount = safeAmount(e.amount);
-    if (amount <= 0) continue; // a 0/negative/bad amount contributes nothing
 
     byLeg[leg] = (byLeg[leg] ?? 0) + amount;
 
@@ -277,6 +303,7 @@ export function expensesToSpent(expenses: readonly Expense[] | null | undefined)
   if (Object.keys(byLeg).length > 0) spent.byLeg = byLeg;
   if (Object.keys(byCategory).length > 0) spent.byCategory = byCategory;
   if (unassigned > 0) spent.unassigned = unassigned;
+  if (missing.size > 0) spent.missingRates = [...missing];
   return spent;
 }
 

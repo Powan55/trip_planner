@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { useTripDay } from '@/hooks/use-trip-day';
 import { deriveWrapped, type WrappedStats } from '@/core/recap/wrapped';
 import { useItineraryContext } from '@/components/itinerary-provider';
+import { useBudget } from '@/hooks/use-budget';
 import { useExpenses } from '@/hooks/use-expenses';
 import { useJournal } from '@/hooks/use-journal';
 import { usePhotos } from '@/hooks/use-photos';
@@ -126,6 +127,7 @@ async function shareWrapped(stats: WrappedStats) {
 export default function WrappedStory() {
   const { plans, hydrated: itineraryHydrated } = useItineraryContext();
   const { expenses, hydrated: expensesHydrated } = useExpenses();
+  const { rates } = useBudget().model;
   const { entries: journalEntries, hydrated: journalHydrated } = useJournal();
   const { photos, hydrated: photosHydrated } = usePhotos();
   const { items: packingItems, hydrated: packingHydrated } = usePacking();
@@ -149,10 +151,10 @@ export default function WrappedStory() {
   const stats = useMemo(
     () =>
       deriveWrapped(
-        { plans, expenses, journalEntries, photos, packingItems, docItems },
+        { plans, expenses, rates, journalEntries, photos, packingItems, docItems },
         hydrated ? nowDateStr : '',
       ),
-    [plans, expenses, journalEntries, photos, packingItems, docItems, hydrated, nowDateStr],
+    [plans, expenses, rates, journalEntries, photos, packingItems, docItems, hydrated, nowDateStr],
   );
 
   // One-shot completion flourish: fires only the first time the FULL post-trip wrapped

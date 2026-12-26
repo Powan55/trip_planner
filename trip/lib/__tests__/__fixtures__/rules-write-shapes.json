@@ -74,6 +74,7 @@
               "category": "food",
               "amount": 1200,
               "createdAt": "2026-12-09T03:00:00.000Z",
+              "currency": "NPR",
               "date": "2026-12-09",
               "note": "Dal bhat",
               "createdBy": "Powan",

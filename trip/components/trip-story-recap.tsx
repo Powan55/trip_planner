@@ -11,6 +11,7 @@ import { useItineraryContext } from '@/components/itinerary-provider';
 import { useJournal } from '@/hooks/use-journal';
 import { type Mood, type JournalEntry } from '@/core/journal/model';
 import { summarizePlan, elapsedTripDates, sumExpensesForDate, isPostTrip, type PlanSummary } from '@/core/recap/model';
+import { useBudget } from '@/hooks/use-budget';
 import { useExpenses } from '@/hooks/use-expenses';
 import { legCurrency, formatMoney, LEGS, isLeg, type Leg } from '@/core/budget/model';
 import { legLabel } from '@/lib/leg-label';
@@ -61,6 +62,7 @@ export default function TripStoryRecap() {
   const { getDayPlan, hydrated: itineraryHydrated } = useItineraryContext();
   const { getEntry, hydrated: journalHydrated } = useJournal();
   const { expenses, hydrated: expensesHydrated } = useExpenses();
+  const { rates } = useBudget().model;
   const { photosFor, hydrated: photosHydrated } = usePhotos();
 
   // '' until mount (SSR-safe default). `getTripDayDate()` gates on the device day like the hero,
@@ -106,7 +108,7 @@ export default function TripStoryRecap() {
     // formatted with. Summing the date alone mixed a cross-leg row into the wrong currency here
     // AND into `spendByLeg`, which then contradicted `wrapped-story`'s own per-leg totals.
     const leg = getCountryForDate(date);
-    const spend = sumExpensesForDate(expenses, date, leg);
+    const spend = sumExpensesForDate(expenses, date, leg, rates);
     totalDone += summary.done;
     totalPlanned += summary.planned;
     if (entry) journaledDays += 1;
