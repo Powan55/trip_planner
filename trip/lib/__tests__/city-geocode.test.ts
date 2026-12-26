@@ -1,166 +1,374 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from 'vitest';
-import { resolveAndCacheCityCoords } from '@/lib/city-geocode';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { matchPlaceName, parsePlaces, searchPlaces } from '@/lib/city-geocode';
 import {
-  setTripConfig,
   getKnownTrip,
-  applyRemoteTripMeta,
+  joinTrip,
+  readTripSyncQueue,
+  removeKnownTrip,
+  setTripConfig,
   type TripConfigBlock,
 } from '@/core/trips/registry';
-import { resetWorldSearchState } from '@/lib/world-search';
 
-/**
- * #250 — a custom trip's city has no coordinates in `lib/city-coords.ts`'s hand-maintained table,
- * so weather silently goes unavailable forever. `resolveAndCacheCityCoords` is the one-shot,
- * user-initiated fix: geocode each destination via the SAME throttled Nominatim wrapper
- * `lib/world-search.ts` already enforces, and store the result on the TRIP'S OWN record —
- * never a second copy of `city-coords.ts`'s table.
- */
+type Row = [
+  name: string,
+  feature_code: string,
+  country_code: string,
+  population: number | undefined,
+  timezone: string,
+  latitude: number,
+  longitude: number,
+];
 
-const BASE: TripConfigBlock = {
-  start: '2027-03-01',
-  end: '2027-03-05',
-  destinations: ['Ubud'],
-  vibe: 'beach',
-  updatedAt: 0,
+/** Rows of real replies (2026-12-27), cut to the fields the app reads. */
+const REPLIES: Record<string, Row[]> = {
+  Cusco: [
+    ['Cusco', 'PPLA', 'PE', 428450, 'America/Lima', -13.53188, -71.96701],
+    ['Cusco', 'PPLA3', 'PE', undefined, 'America/Lima', -7.25556, -76.47555],
+    ['Cusco', 'PPL', 'PE', undefined, 'America/Lima', -3.27667, -72.42417],
+    ['Cusco Willa', 'PPL', 'US', undefined, 'America/New_York', 36.5932, -78.34333],
+    ['Cusco Airport', 'AIRP', 'PE', undefined, 'America/Lima', -13.53572, -71.93878],
+  ],
+  Kochi: [
+    ['Kochi', 'PPLA', 'JP', 332059, 'Asia/Tokyo', 33.55, 133.53333],
+    ['Kochi', 'PPL', 'IN', 633553, 'Asia/Kolkata', 9.93988, 76.26022],
+    ['Kōchi', 'PPL', 'JP', 7203, 'Asia/Tokyo', 34.70009, 138.9374],
+  ],
+  Cuzco: [
+    ['Cuzco', 'PPL', 'PE', undefined, 'America/Lima', -6.98333, -76.46667],
+    ['Cusco', 'PPLA3', 'PE', undefined, 'America/Lima', -7.25556, -76.47555],
+    ['Cuzco', 'PPL', 'US', undefined, 'America/Indiana/Vincennes', 38.47505, -86.72277],
+  ],
+  Saigon: [
+    ['Saigon', 'PPL', 'TD', undefined, 'Africa/Ndjamena', 14.26667, 21.13333],
+    ['Saigon', 'PPLX', 'CU', undefined, 'America/Havana', 21.87912, -82.79403],
+    ['Saigon, Gia Dinh', 'PPLL', 'VN', undefined, 'Asia/Ho_Chi_Minh', 10.80223, 106.69683],
+  ],
+  Peru: [
+    ['Peru', 'PCLI', 'PE', 34576665, 'America/Lima', -10, -75.25],
+    ['Peru', 'PPLA2', 'US', 11060, 'America/Indiana/Indianapolis', 40.75365, -86.06888],
+    ['Peru', 'PPL', 'US', 139, 'America/Chicago', 37.08867, -96.09471],
+  ],
+  Paris: [
+    ['Paris', 'PPLC', 'FR', 2138551, 'Europe/Paris', 48.85341, 2.3488],
+    ['Paris', 'PPLA2', 'US', 24782, 'America/Chicago', 33.66094, -95.55551],
+    ['París', 'PPLA3', 'PA', 894, 'America/Panama', 8.05267, -80.55379],
+  ],
+  Singapore: [
+    ['Singapore', 'PPLC', 'SG', 5638700, 'Asia/Singapore', 1.28967, 103.85007],
+    ['Singapore', 'PCLI', 'SG', 6111175, 'Asia/Singapore', 1.36667, 103.8],
+    ['Singapore', 'PPL', 'ZA', undefined, 'Africa/Johannesburg', -24.56233, 29.31502],
+  ],
+  Dallas: [
+    ['Dallas', 'PPLA2', 'US', 1326087, 'America/Chicago', 32.78306, -96.80667],
+    ['Dallas', 'PPLA2', 'US', 15277, 'America/Los_Angeles', 44.91928, -123.31705],
+    ['Dallas', 'PPLA2', 'US', 12870, 'America/New_York', 33.92371, -84.84077],
+    ['Dallas', 'PPL', 'US', 4622, 'America/New_York', 35.31653, -81.17619],
+    ['Dallas', 'PPL', 'US', 2783, 'America/New_York', 41.33619, -75.96325],
+    ['Dallas', 'PPL', 'US', 390, 'America/Chicago', 45.25913, -91.8149],
+    ['Dallas', 'PPL', 'US', 122, 'America/Chicago', 43.23611, -99.51705],
+    ['Dallas', 'PPL', 'US', undefined, 'America/New_York', 40.01619, -80.52702],
+    ['Bethany', 'PPLA2', 'US', 3149, 'America/Chicago', 40.26833, -94.02829],
+    ['Marble Hill', 'PPLA2', 'US', 1482, 'America/Chicago', 37.30589, -89.97038],
+    ['Dallas', 'PPL', 'US', 260, 'America/New_York', 44.997, -70.5559],
+    ['Dallas', 'PPL', 'SD', undefined, 'Africa/Khartoum', 10.18749, 30.71549],
+    ['Dallas', 'PPL', 'GB', undefined, 'Europe/London', 57.55271, -3.46798],
+  ],
+  'Hoi An': [
+    ['Hoi An', 'PPL', 'VN', 32757, 'Asia/Ho_Chi_Minh', 15.87944, 108.335],
+    ['Hội An', 'PPL', 'VN', undefined, 'Asia/Ho_Chi_Minh', 14.9, 108.95],
+  ],
 };
 
-function nominatimRow(name: string, displayName: string, lat: string, lon: string) {
-  return [{ place_id: 1, lat, lon, name, display_name: displayName }];
-}
-
-/** A realistic multi-row body — Nominatim ranks by relevance and the FIRST row is the match. */
-function nominatimRows(
-  ...rows: Array<[name: string, displayName: string, lat: string, lon: string]>
-) {
-  return rows.map(([name, display_name, lat, lon], i) => ({
-    place_id: i + 1,
-    lat,
-    lon,
-    name,
-    display_name,
+const body = (name: string) => {
+  const results = REPLIES[name]?.map(([n, feature_code, country_code, population, timezone, latitude, longitude]) => ({
+    name: n, feature_code, country_code, population, timezone, latitude, longitude,
   }));
+  return { results };
+};
+
+const json = (value: unknown, status = 200) =>
+  ({ ok: status < 400, status, json: async () => value }) as unknown as Response;
+
+/** Answers from REPLIES, cut to the count asked for, unless `respond` gives something else. Records the names. */
+function stubFetch(respond: (name: string) => Response | undefined = () => undefined) {
+  const names: string[] = [];
+  const fetchImpl = (async (url: string) => {
+    const params = new URL(url).searchParams;
+    const name = params.get('name')!;
+    names.push(name);
+    const { results } = body(name);
+    return respond(name) ?? json({ results: results?.slice(0, Number(params.get('count'))) });
+  }) as unknown as typeof fetch;
+  return { fetchImpl, names };
 }
 
-function jsonResponse(body: unknown, ok = true, status = 200): Response {
-  return { ok, status, json: async () => body } as unknown as Response;
-}
+const ID = '11111111-2222-4333-8444-555566667777';
+const CUSCO = { latitude: -13.53188, longitude: -71.96701 };
 
-function stubFetch(respond: (call: number, url: string) => Response) {
-  const urls: string[] = [];
-  const fetchImpl = async (url: string | URL | Request): Promise<Response> => {
-    urls.push(String(url));
-    return respond(urls.length - 1, String(url));
-  };
-  return { fetchImpl: fetchImpl as unknown as typeof fetch, urls };
+function seedTrip(destinations: string[], extra: Partial<TripConfigBlock> = {}): void {
+  joinTrip(ID, 'Trip');
+  setTripConfig(ID, {
+    start: '2027-03-01',
+    end: '2027-03-09',
+    destinations,
+    vibe: 'none',
+    updatedAt: 7,
+    stops: destinations.map((city, i) => ({ date: `2027-03-0${i + 1}`, city })),
+    ...extra,
+  });
 }
+const config = () => getKnownTrip(ID)?.config;
 
-describe('resolveAndCacheCityCoords (#250)', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-    resetWorldSearchState();
+let resolve: typeof import('@/lib/city-geocode').resolveAndCacheCityCoords;
+
+beforeEach(async () => {
+  localStorage.clear();
+  sessionStorage.clear();
+  // The set of names already answered lasts as long as the module.
+  vi.resetModules();
+  ({ resolveAndCacheCityCoords: resolve } = await import('@/lib/city-geocode'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('looking up a typed name', () => {
+  it('one possible country: zone, country and coordinate on the stop, coordinate in cityCoords', async () => {
+    seedTrip(['Cusco']);
+    await resolve(ID, ['Cusco'], stubFetch());
+    expect(config()?.cityCoords).toEqual({ Cusco: CUSCO });
+    expect(config()?.stops).toEqual([
+      { date: '2027-03-01', city: 'Cusco', tz: 'America/Lima', countryCode: 'PE', lat: -13.53188, lng: -71.96701 },
+    ]);
   });
 
-  it('geocodes a destination and caches the TOP result on the TRIP RECORD, not city-coords.ts', async () => {
-    setTripConfig('custom-1', BASE);
-    // TWO rows, not one: Nominatim ranks by relevance, so the FIRST row is the answer. A
-    // one-row fixture cannot tell `places[0]` apart from any other index.
-    const { fetchImpl } = stubFetch(() =>
-      jsonResponse(
-        nominatimRows(
-          ['Ubud', 'Ubud, Bali, Indonesia', '-8.5069', '115.2625'],
-          ['Ubud', 'Ubud, Gianyar Regency, Indonesia', '-8.4200', '115.1800'],
-        ),
-      ),
-    );
-
-    await resolveAndCacheCityCoords('custom-1', ['Ubud'], { fetchImpl, minIntervalMs: 0 });
-
-    const stored = getKnownTrip('custom-1')?.config;
-    expect(stored?.cityCoords).toEqual({ Ubud: { latitude: -8.5069, longitude: 115.2625 } });
+  it.each(['Kochi', 'Cuzco', 'Saigon', 'Peru', 'Marrakech'])('%s writes nothing', async (city) => {
+    seedTrip([city]);
+    const before = localStorage.getItem('tripPlannerKnownTrips');
+    const { fetchImpl, names } = stubFetch();
+    await resolve(ID, [city], { fetchImpl });
+    expect(names).toEqual([city]);
+    expect(localStorage.getItem('tripPlannerKnownTrips')).toBe(before);
   });
 
-  it('merges onto the config as it is AFTER the await, not the snapshot taken before it', async () => {
-    setTripConfig('custom-1', BASE);
-    // The concurrency guard the re-read at city-geocode.ts:55 exists for: an edit that lands
-    // WHILE the throttled request is in flight must survive the coordinate write.
+  it.each(['Paris', 'Singapore', 'Dallas'])('%s, a name in several countries, gets a coordinate and no zone or country', async (city) => {
+    seedTrip([city]);
+    await resolve(ID, [city], stubFetch());
+    const [, , , , , latitude, longitude] = REPLIES[city][0];
+    expect(config()?.cityCoords).toEqual({ [city]: { latitude, longitude } });
+    expect(config()?.stops).toEqual([{ date: '2027-03-01', city }]);
+  });
+
+  it('ignores accents and case', () => {
+    expect(matchPlaceName('  hội  AN ', parsePlaces(body('Hoi An')))).toMatchObject({
+      place: { countryCode: 'VN', population: 32757 },
+      certain: true,
+    });
+  });
+
+  it('is not certain when a row has no country', () => {
+    const [row] = parsePlaces(body('Cusco'));
+    expect(matchPlaceName('Cusco', [{ ...row, countryCode: undefined }])?.certain).toBe(false);
+  });
+
+  it('asks for as many rows as the service allows', async () => {
+    seedTrip(['Cusco']);
+    const fetchImpl = vi.fn(async (_url: string) => json(body('Cusco')));
+    await resolve(ID, ['Cusco'], { fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(new URL(fetchImpl.mock.calls[0][0]).searchParams.get('count')).toBe('100');
+  });
+
+  it.each([
+    ['99 rows, so all of them, is certain', 99, {}, true],
+    ['100 rows, so perhaps not all, is not certain', 100, {}, false],
+    ['100 rows, most of them unusable, is not certain', 100, { latitude: 'x' }, false],
+  ])('a reply in one country of %s', async (_label, rows, bad, certain) => {
+    seedTrip(['Cusco']);
+    const [city, hamlet] = body('Cusco').results!;
+    const results = [city, ...Array.from({ length: rows - 1 }, () => ({ ...hamlet, ...bad }))];
+    await resolve(ID, ['Cusco'], stubFetch(() => json({ results })));
+    expect(config()?.cityCoords).toEqual({ Cusco: CUSCO });
+    expect(config()?.stops?.[0].tz).toBe(certain ? 'America/Lima' : undefined);
+    expect(config()?.stops?.[0].countryCode).toBe(certain ? 'PE' : undefined);
+  });
+
+  it('does not take a city district, however large', () => {
+    const [town] = parsePlaces(body('Cusco'));
+    const district = { ...town, featureCode: 'PPLX', population: 900_000 };
+    expect(matchPlaceName('Cusco', [district, { ...town, population: 500 }])).toBeUndefined();
+  });
+
+  it('adds no stops to a trip that has none', async () => {
+    seedTrip(['Cusco'], { stops: undefined });
+    await resolve(ID, ['Cusco'], stubFetch());
+    expect(config()?.cityCoords).toEqual({ Cusco: CUSCO });
+    expect(config()).not.toHaveProperty('stops');
+  });
+});
+
+describe('writing to the trip', () => {
+  it('is not an edit: both stamps stay and nothing is queued', async () => {
+    seedTrip(['Cusco', 'Paris']);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+    const { updatedAt } = getKnownTrip(ID)!;
+    await resolve(ID, ['Cusco', 'Paris'], stubFetch());
+    expect(Object.keys(config()!.cityCoords!)).toEqual(['Cusco', 'Paris']);
+    expect(getKnownTrip(ID)?.updatedAt).toBe(updatedAt);
+    expect(config()?.updatedAt).toBe(7);
+    expect(readTripSyncQueue()).toEqual({ meta: [] });
+  });
+
+  it('keeps an edit that lands during the request', async () => {
+    seedTrip(['Cusco']);
     const { fetchImpl } = stubFetch(() => {
-      setTripConfig('custom-1', { ...BASE, vibe: 'city', destinations: ['Ubud', 'Kuta'] });
-      return jsonResponse(nominatimRow('Ubud', 'Ubud, Bali, Indonesia', '-8.5069', '115.2625'));
+      setTripConfig(ID, { ...config()!, vibe: 'city', destinations: ['Cusco', 'Lima'] });
+      return undefined;
     });
-
-    await resolveAndCacheCityCoords('custom-1', ['Ubud'], { fetchImpl, minIntervalMs: 0 });
-
-    const stored = getKnownTrip('custom-1')?.config;
-    expect(stored?.cityCoords).toEqual({ Ubud: { latitude: -8.5069, longitude: 115.2625 } });
-    // Reusing the pre-await snapshot would silently revert both of these.
-    expect(stored?.vibe).toBe('city');
-    expect(stored?.destinations).toEqual(['Ubud', 'Kuta']);
+    await resolve(ID, ['Cusco'], { fetchImpl });
+    expect(config()).toMatchObject({ vibe: 'city', destinations: ['Cusco', 'Lima'], cityCoords: { Cusco: CUSCO } });
   });
 
-  it('D-600: the coordinate write does not bump updatedAt, so an earlier peer rename still wins', async () => {
-    setTripConfig('custom-1', BASE);
-    const createdAt = getKnownTrip('custom-1')!.updatedAt!;
-    const { fetchImpl } = stubFetch(() =>
-      jsonResponse(nominatimRow('Ubud', 'Ubud, Bali, Indonesia', '-8.5069', '115.2625')),
-    );
-
-    await resolveAndCacheCityCoords('custom-1', ['Ubud'], { fetchImpl, minIntervalMs: 0 });
-    expect(getKnownTrip('custom-1')?.updatedAt).toBe(createdAt);
-
-    // A peer renamed after the create but before this geocode: its stamp is only just newer.
-    expect(applyRemoteTripMeta('custom-1', { name: 'Bali', updatedAt: createdAt + 1 })).toBe(true);
-    expect(getKnownTrip('custom-1')?.name).toBe('Bali');
-    expect(getKnownTrip('custom-1')?.config?.cityCoords).toBeDefined();
-  });
-
-  it('skips a destination already resolved (no second request)', async () => {
-    setTripConfig('custom-1', {
-      ...BASE,
-      cityCoords: { Ubud: { latitude: 1, longitude: 2 } },
+  it('does not bring back a trip forgotten during the request', async () => {
+    seedTrip(['Cusco', 'Paris']);
+    const { fetchImpl, names } = stubFetch(() => {
+      removeKnownTrip(ID);
+      return undefined;
     });
-    const { fetchImpl, urls } = stubFetch(() => jsonResponse([]));
-
-    await resolveAndCacheCityCoords('custom-1', ['Ubud'], { fetchImpl, minIntervalMs: 0 });
-
-    expect(urls).toHaveLength(0); // no request — already resolved
-    expect(getKnownTrip('custom-1')?.config?.cityCoords).toEqual({ Ubud: { latitude: 1, longitude: 2 } });
+    await resolve(ID, ['Cusco', 'Paris'], { fetchImpl });
+    expect(getKnownTrip(ID)).toBeUndefined();
+    expect(names).toEqual(['Cusco']);
   });
 
-  it('a destination Nominatim cannot resolve is skipped, others still resolve (best-effort, never throws)', async () => {
-    setTripConfig('custom-1', { ...BASE, destinations: ['Ubud', 'Nowhereville'] });
-    const { fetchImpl } = stubFetch((call) =>
-      call === 0
-        ? jsonResponse(nominatimRow('Ubud', 'Ubud, Bali, Indonesia', '-8.5069', '115.2625'))
-        : jsonResponse([]), // empty result for the unresolvable city
+  it('writes nothing for a city removed, or given a coordinate, during the request', async () => {
+    seedTrip(['Cusco', 'Paris']);
+    const mine = { latitude: 1, longitude: 2 };
+    const { fetchImpl } = stubFetch((name) => {
+      const now = config()!;
+      setTripConfig(ID, name === 'Cusco' ? { ...now, destinations: ['Paris'] } : { ...now, cityCoords: { Paris: mine } });
+      return undefined;
+    });
+    await resolve(ID, ['Cusco', 'Paris'], { fetchImpl });
+    expect(config()?.cityCoords).toEqual({ Paris: mine });
+  });
+});
+
+describe('how often it asks', () => {
+  it('skips a city that has a coordinate, and an unknown trip', async () => {
+    seedTrip(['Cusco'], { cityCoords: { Cusco: { latitude: 1, longitude: 2 } } });
+    const { fetchImpl, names } = stubFetch();
+    await resolve(ID, ['Cusco'], { fetchImpl });
+    await resolve('unknown-trip', ['Cusco'], { fetchImpl });
+    expect(names).toEqual([]);
+    expect(getKnownTrip('unknown-trip')).toBeUndefined();
+  });
+
+  it('asks once for a name with no match, overlapping calls included', async () => {
+    seedTrip(['Marrakech']);
+    const { fetchImpl, names } = stubFetch();
+    await Promise.all([resolve(ID, ['Marrakech'], { fetchImpl }), resolve(ID, ['Marrakech'], { fetchImpl })]);
+    await resolve(ID, ['Marrakech'], { fetchImpl });
+    expect(names).toEqual(['Marrakech']);
+  });
+
+  it.each([
+    ['a 429', () => json({}, 429)],
+    ['an error reply', () => json({ error: true, reason: 'x' })],
+    ['a network error', () => { throw new TypeError('Failed to fetch'); }],
+  ])('%s stops the run, and the next call tries again', async (_label, fail) => {
+    seedTrip(['Cusco', 'Paris']);
+    const down = stubFetch(fail);
+    await resolve(ID, ['Cusco', 'Paris'], down);
+    expect(down.names).toEqual(['Cusco']);
+    expect(config()).not.toHaveProperty('cityCoords');
+
+    const up = stubFetch();
+    await resolve(ID, ['Cusco', 'Paris'], up);
+    expect(up.names).toEqual(['Cusco', 'Paris']);
+    expect(Object.keys(config()!.cityCoords!)).toEqual(['Cusco', 'Paris']);
+  });
+
+  it('asks for at most 50 names per run', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => `Town ${i}`);
+    seedTrip(many, { stops: undefined });
+    const { fetchImpl, names } = stubFetch();
+    await resolve(ID, many, { fetchImpl });
+    expect(names).toHaveLength(50);
+  });
+
+  it('offline sends nothing', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { fetchImpl, names } = stubFetch();
+    expect(await searchPlaces('Cusco', { fetchImpl })).toEqual({ status: 'offline' });
+    expect(names).toEqual([]);
+  });
+});
+
+describe('the request and the reply', () => {
+  it('sends the name encoded, with no key and no header', async () => {
+    const fetchImpl = vi.fn(async (_url: string, _init?: RequestInit) => json({}));
+    expect(await searchPlaces(' São Tomé & Co ', { fetchImpl: fetchImpl as unknown as typeof fetch })).toEqual({
+      status: 'ok',
+      places: [],
+      full: false,
+    });
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe(
+      'https://geocoding-api.open-meteo.com/v1/search?name=S%C3%A3o+Tom%C3%A9+%26+Co&count=10&language=en&format=json',
     );
-
-    await expect(
-      resolveAndCacheCityCoords('custom-1', ['Ubud', 'Nowhereville'], { fetchImpl, minIntervalMs: 0 }),
-    ).resolves.toBeUndefined();
-
-    const coords = getKnownTrip('custom-1')?.config?.cityCoords;
-    expect(coords).toEqual({ Ubud: { latitude: -8.5069, longitude: 115.2625 } });
-    expect(coords?.Nowhereville).toBeUndefined();
+    expect(Object.keys(init!)).toEqual(['signal']);
   });
 
-  it('a network failure resolves quietly (never throws) and leaves the config untouched', async () => {
-    setTripConfig('custom-1', BASE);
-    const fetchImpl = (async () => {
-      throw new Error('offline');
-    }) as unknown as typeof fetch;
-
-    await expect(
-      resolveAndCacheCityCoords('custom-1', ['Ubud'], { fetchImpl, minIntervalMs: 0 }),
-    ).resolves.toBeUndefined();
-    expect(getKnownTrip('custom-1')?.config?.cityCoords).toBeUndefined();
+  it('gives up after the timeout with a plain abort, which the offline banner ignores', async () => {
+    vi.useFakeTimers();
+    let reason: unknown;
+    const fetchImpl = ((_url: string, init: RequestInit) =>
+      new Promise((_, reject) => {
+        init.signal!.addEventListener('abort', () => {
+          reason = init.signal!.reason;
+          reject(reason);
+        });
+      })) as unknown as typeof fetch;
+    const outcome = searchPlaces('Cusco', { fetchImpl });
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(await outcome).toEqual({ status: 'failed' });
+    expect((reason as Error).name).toBe('AbortError');
   });
 
-  it('no-op when the trip has no config yet', async () => {
-    const { fetchImpl, urls } = stubFetch(() => jsonResponse([]));
-    await resolveAndCacheCityCoords('no-config-trip', ['Ubud'], { fetchImpl, minIntervalMs: 0 });
-    expect(urls).toHaveLength(0);
-    expect(getKnownTrip('no-config-trip')).toBeUndefined();
+  it('drops unusable rows and unusable optional fields', () => {
+    const good = { name: 'Cusco', latitude: -13.5, longitude: -71.9 };
+    const RLO = String.fromCharCode(0x202e);
+    expect(
+      parsePlaces({
+        results: [
+          null,
+          'Cusco',
+          { ...good, latitude: '-13.5' },
+          { ...good, latitude: 91 },
+          { ...good, longitude: undefined },
+          { ...good, name: 'x'.repeat(5_000) },
+          { ...good, name: RLO },
+          {
+            ...good,
+            name: `Cus${RLO}co`,
+            admin1: 'y'.repeat(5_000),
+            country: 7,
+            country_code: 'pe',
+            timezone: 'America/Lima"><b>',
+            population: '428450',
+            feature_code: 1,
+          },
+          { ...good, admin1: 'Cusco', country: 'Peru', country_code: 'PE', timezone: 'Etc/GMT+5', population: 0 },
+        ],
+      }),
+    ).toEqual([
+      { name: 'Cus co', lat: -13.5, lng: -71.9 },
+      { name: 'Cusco', region: 'Cusco', country: 'Peru', countryCode: 'PE', timezone: 'Etc/GMT+5', lat: -13.5, lng: -71.9 },
+    ]);
+  });
+
+  it.each([null, undefined, 'x', [], {}, { results: null }, { results: { 0: {} } }])('%j has no places', (value) => {
+    expect(parsePlaces(value)).toEqual([]);
   });
 });

@@ -5343,6 +5343,24 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** the new address goes live, which ends the hotfix line.
 
+### D-916 · Amends D-321, D-600, D-797; cites D-314, D-906 · Trip cities come from Open-Meteo's place search (issue #1223, 2026-12-27)
+
+**Decision.** City names are looked up through Open-Meteo's geocoding service, called from the browser, when a trip is made and again when it is opened online with a city still not found. A stop can hold its country code and coordinates next to its time zone, and the coordinate also stays in `cityCoords`, which older versions read. Every new trip with dates gets a first stop, one-city trips included.
+
+**Automatic matches.** A typed name is matched only if it is spelled like a result (case and accents aside) with at least ten times the population of any other place of that name. If that name exists in more than one country, or the reply hit the service's row limit, only the coordinate is kept, for weather and the map; the country and time zone stay empty.
+
+**Sync.** A lookup is not an edit: it changes no `updatedAt` and is not pushed by itself. A device keeps what it found when a newer copy of the trip arrives without it.
+
+**Travel record.** A city without a known location is not added to the lifetime record. It is added once it is found. Nothing already recorded is removed.
+
+**Why.** The search used before does not allow automatic lookups and gave no time zone. The first result for a name is often the wrong place, and a wrong time zone is worse than none: without one the trip follows the phone.
+
+**Stands.** The map's world search stays on Nominatim and runs only on submit (D-321).
+
+**Limits.** Some well-known names share their spelling with other large places and stay unmatched. Some spellings are not in the data. A version before this one that renames a trip drops the country and time zone from the shared copy. Trips that already have coordinates do not gain a time zone.
+
+**Changes if:** the service stops being free without a key, or the app stops being non-commercial.
+
 ### D-917 · Changes D-790, extends D-227 · One backup format that carries the trip (issue #1222, 2026-12-25)
 
 **Decision.** The backup file gains optional top-level keys: `trip` (name and stored config), `history` (visited cities, countries and confirmations, without the last-check day), `ice`, and `log` (reserved, not written yet, no trip ids). `version` stays 1 and the keys stay outside `domains`, so v7.10.3 restores the file for the same trip and refuses it for another without writing anything. The built-in trip writes `trip` only once it was renamed or configured. No other trip's id goes in the file. The new keys count towards the size budget, ahead of the photos. Restore ignores them for now (#1243).

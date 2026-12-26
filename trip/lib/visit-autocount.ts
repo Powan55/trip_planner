@@ -31,6 +31,7 @@ import { TRIP_DATES, getCityForDate } from '@/core/dates';
 import { addVisit, confirmVisit, getVisitConfirmations, markVisitCheck } from '@/core/places/visited';
 import { getStoredDefaultTripShareId } from '@/core/storage/gateway';
 import { isDefaultTrip } from '@/core/trips';
+import { getActiveTripCityCoord } from '@/core/trips/registry';
 import { cityCoord } from '@/lib/city-coords';
 import { haversineKm } from '@/lib/day-anchor';
 import { ISO_COUNTRIES } from '@/lib/iso-countries';
@@ -177,7 +178,10 @@ export function runVisitAutocount(): void {
     // before departure, EST, is already Kathmandu's tomorrow). Before the trip this is earlier than
     // every trip date, so the loop below counts nothing.
     const today = getTripDayDate();
-    for (const place of tripPlacesThrough(today)) addVisit(place);
+    for (const place of tripPlacesThrough(today)) {
+      // A name with no location may not be a place, and the lifetime record is never cleaned up.
+      if (getActiveTripCityCoord(place.city) ?? cityCoord(place.city)) addVisit(place);
+    }
 
     // ── The one-shot confirmation ────────────────────────────────────────────────────────────
     // Off-trip is a hard stop, and it is what keeps this feature invisible to anyone who never

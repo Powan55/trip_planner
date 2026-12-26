@@ -214,11 +214,9 @@ export default function TripsHub() {
       .catch((err) => console.warn('[trips-hub] trip doc create unavailable:', err));
 
   /**
-   * #250 — one-shot, user-initiated geocode of this trip's destinations (via Nominatim's existing
-   * throttled wrapper), so weather works for a city outside `lib/city-coords.ts`'s hand-maintained
-   * table. Dynamically imported: `lib/city-geocode.ts` pulls in the Nominatim fetch client,
-   * which must not join the eager route bundle. Best-effort, never rejects — same shape as
-   * `pushMetaFor`/`createTripDocFor` above, so it composes into the same `settleWithin` budget.
+   * Look up this trip's destinations so weather, the map and the time zone work on the first load.
+   * Whatever is missed here (offline, over budget) `components/city-lookup.tsx` finds later. Never
+   * rejects, so it composes into the same `settleWithin` budget as the pushes.
    */
   const resolveCityCoordsFor = (id: string, destinations: string[]): Promise<void> =>
     import('@/lib/city-geocode')
@@ -329,24 +327,22 @@ export default function TripsHub() {
     setCreateError(null);
     const vibe = createVibe || NO_VIBE;
     const id = crypto.randomUUID();
+    // #1052 — split the span evenly: destination i begins on day floor(i * days / count).
+    const days = spanDays(start, end);
+    // More cities than days: only the first `days` get a day, so no two share a date.
+    const cities = destinations.slice(0, days);
     const config: TripConfigBlock = {
       start,
       end,
       destinations,
       vibe,
       currency: createCurrency,
-      updatedAt: 0, // setTripConfig stamps its own updatedAt
-    };
-    if (destinations.length > 1) {
-      // #1052 — split the span evenly: destination i begins on day floor(i * days / count).
-      const days = spanDays(start, end);
-      // More cities than days: only the first `days` get a day, so no two share a date.
-      const cities = destinations.slice(0, days);
-      config.stops = cities.map((city, i) => ({
+      stops: cities.map((city, i) => ({
         date: addDaysIso(start, Math.floor((i * days) / cities.length)),
         city,
-      }));
-    }
+      })),
+      updatedAt: 0, // setTripConfig stamps its own updatedAt
+    };
     markTripCreatedHere(id);
     // D-546 — same result check as join()/switchTo(): a minted uuid should always land, but
     // if it doesn't, surface the create error instead of pushing config for a trip nothing switched to.

@@ -200,6 +200,118 @@ describe('sanitizeTripConfig output is stable', () => {
   });
 });
 
+describe('a peer config keeps the places this device looked up', () => {
+  const LIMA = { latitude: -12.04318, longitude: -77.02824 };
+  const CUSCO = { latitude: -13.53188, longitude: -71.96701 };
+  const at = (c: typeof LIMA) => ({ tz: 'America/Lima', countryCode: 'PE', lat: c.latitude, lng: c.longitude });
+  const PLAIN = {
+    start: '2027-05-01',
+    end: '2027-05-10',
+    destinations: ['Lima', 'Cusco'],
+    vibe: 'none',
+    updatedAt: 5,
+    stops: [
+      { date: '2027-05-01', city: 'Lima' },
+      { date: '2027-05-05', city: 'Cusco' },
+    ],
+  };
+  const FILLED = {
+    ...PLAIN,
+    cityCoords: { Lima: LIMA, Cusco: CUSCO },
+    stops: [
+      { ...PLAIN.stops[0], ...at(LIMA) },
+      { ...PLAIN.stops[1], ...at(CUSCO) },
+    ],
+  };
+  const apply = (config: object, updatedAt = 2000) =>
+    applyRemoteTripMeta(ID, { name: 'Andes', updatedAt, config: sanitizeTripConfig(config)! });
+
+  async function joinAndFill(): Promise<void> {
+    await joinNewerTrip(PLAIN);
+    setTripConfig(ID, FILLED, false);
+  }
+
+  it.each([
+    ['none of them', PLAIN],
+    ['the coordinates only', { ...PLAIN, cityCoords: { Cusco: CUSCO, Lima: LIMA } }],
+    ['one of the coordinates', { ...PLAIN, cityCoords: { Cusco: CUSCO } }],
+    ['all of them', FILLED],
+  ])('a newer stamp on a config with %s is not a change', async (_label, config) => {
+    await joinAndFill();
+    expect(apply(config)).toBe(false);
+    expect(getKnownTrip(ID)?.updatedAt).toBe(2000);
+    expect(getKnownTrip(ID)?.config).toEqual(FILLED);
+  });
+
+  it('a rename is still taken, without losing them', async () => {
+    await joinAndFill();
+    applyRemoteTripMeta(ID, { name: 'Andes 2027', updatedAt: 2000, config: sanitizeTripConfig(PLAIN)! });
+    expect(getKnownTrip(ID)?.name).toBe('Andes 2027');
+    expect(getKnownTrip(ID)?.config).toEqual(FILLED);
+  });
+
+  it('a city visited twice and filled on one stop only is not a change', async () => {
+    const stops = [...FILLED.stops, { date: '2027-05-08', city: 'Lima' }];
+    await joinNewerTrip({ ...FILLED, stops });
+    expect(apply({ ...FILLED, stops })).toBe(false);
+  });
+
+  it('a coordinate both sides still hold for a removed city is not a change', async () => {
+    const cityCoords = { Quito: { latitude: -0.22985, longitude: -78.52495 }, ...FILLED.cityCoords };
+    await joinNewerTrip({ ...FILLED, cityCoords });
+    expect(apply({ ...FILLED, cityCoords })).toBe(false);
+  });
+
+  it('what the peer has wins, and a city the peer removed goes', async () => {
+    await joinAndFill();
+    const moved = { ...at(CUSCO), tz: 'America/Bogota', lat: 5, lng: -74 };
+    const theirs = {
+      ...PLAIN,
+      destinations: ['Cusco'],
+      cityCoords: { Cusco: { latitude: 5, longitude: -74 } },
+      stops: [{ date: '2027-05-01', city: 'Cusco', ...moved }],
+    };
+    expect(apply(theirs)).toBe(true);
+    expect(getKnownTrip(ID)?.config).toEqual(theirs);
+  });
+});
+
+describe('the place fields on a stop', () => {
+  const stopFrom = (fields: object) =>
+    sanitizeTripConfig({
+      start: '2027-05-01',
+      end: '2027-05-10',
+      destinations: ['Lima'],
+      vibe: 'none',
+      updatedAt: 5,
+      stops: [{ date: '2027-05-01', city: 'Lima', ...fields }],
+    })?.stops?.[0];
+  const STOP = { date: '2027-05-01', city: 'Lima' };
+
+  it.each([
+    [{ countryCode: 'PE', lat: -12, lng: -77 }, { countryCode: 'PE', lat: -12, lng: -77 }],
+    [{ countryCode: 'XK' }, { countryCode: 'XK' }],
+    [{ countryCode: 'pe', lat: -12, lng: -77 }, { lat: -12, lng: -77 }],
+    [{ countryCode: 'PER' }, {}],
+    [{ countryCode: 'PE', lat: -12 }, { countryCode: 'PE' }],
+    [{ lng: -77 }, {}],
+    [{ lat: 91, lng: 0 }, {}],
+    [{ lat: 0, lng: -181 }, {}],
+    [{ lat: '-12', lng: '-77' }, {}],
+    [{ lat: NaN, lng: 0 }, {}],
+  ])('%j is stored as %j', (fields, kept) => {
+    expect(stopFrom(fields)).toEqual({ ...STOP, ...kept });
+  });
+
+  it('are written after the zone and before unknown fields, and an older config gains nothing', () => {
+    const text = JSON.stringify(stopFrom({ nights: 3, lng: -77, lat: -12, countryCode: 'PE', tz: 'America/Lima' }));
+    expect(text).toBe(
+      '{"date":"2027-05-01","city":"Lima","tz":"America/Lima","countryCode":"PE","lat":-12,"lng":-77,"nights":3}',
+    );
+    expect(JSON.stringify(stopFrom({}))).toBe('{"date":"2027-05-01","city":"Lima"}');
+  });
+});
+
 describe('unknown config fields from hostile input are bounded', () => {
   const BASE = { start: '2027-05-01', end: '2027-05-10', destinations: ['Lima'], vibe: 'none', updatedAt: 5 };
 
