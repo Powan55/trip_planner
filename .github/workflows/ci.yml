@@ -1,8 +1,8 @@
 name: CI
 
 # Feature branches get the fast half on every push. The full browser suite runs
-# on pull requests only: it takes about ten minutes, and the pull request is
-# where the gate actually matters.
+# on pull requests only, in three shards: it is the slowest part, and the pull
+# request is where the gate actually matters.
 #
 # workflow_call exists so deploy.yml can block its build job on these checks.
 # Without it, a push to main deployed after a version check and a build and
@@ -10,7 +10,7 @@ name: CI
 # by nothing at all.
 #
 # Inside a workflow_call, github.event_name is the CALLER's ("push"), so the
-# e2e job below is skipped on the deploy path. That is deliberate, but the
+# e2e jobs below are skipped on the deploy path. That is deliberate, but the
 # reason is narrower than it first looks, and the difference matters.
 #
 # When the deploy came from a merged pull request, skipping is pure economy: the
@@ -174,7 +174,7 @@ jobs:
           # is where scripts/gen-sw.mjs produces its precache manifest, so a prefix bug
           # in there now fails here instead of on the live site.
           #
-          # DELIBERATELY NOT SET on the `e2e` and `visual` jobs below — that omission is
+          # DELIBERATELY NOT SET on the `e2e-shard` and `visual` jobs below — that omission is
           # not an oversight. Both serve out/ through scripts/serve-out.mjs, which maps
           # "/" to out/index.html and knows nothing about a prefix, so under a basePath
           # build every asset and every navigation would 404. Mounting serve-out.mjs at
@@ -305,16 +305,16 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: node scripts/release-gate.mjs
 
-  # Name kept exactly as-is (both dev's and main's branch protection require this
-  # literal context string). It reads "visual advisory" only because that half moved
-  # out: the visual specs now run for real in the `visual` job below, on a runner
-  # whose OS matches the committed baselines. Renaming this job would make the
-  # required check never report again until branch protection is updated to match
-  # (owner-only, out of scope here) — see D-379.
-  e2e:
-    name: E2E (behavioural · visual advisory)
+  # Branch protection requires the `e2e` job below, not these shards.
+  e2e-shard:
+    name: E2E shard ${{ matrix.shard }}
     needs: checks
     if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    timeout-minutes: 30
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -352,13 +352,15 @@ jobs:
         env:
           CI: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/pw-behavioural.json
-        run: npm run test:e2e -- --grep-invert @visual
+        run: npm run test:e2e -- --grep-invert @visual --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       # D-652. The build above has no firebase env, so isRemoteConfigured() is false and every
       # @firebase spec self-skips (proven by the Behavioural suite step, which runs them too).
       # Rebuilding here with a fake, demo- prefixed project id flips that gate for real without
       # an emulator or any credential — no request the app makes under it can resolve.
+      # One shard only, and 3 has the least to run. Keep this number inside the matrix.
       - name: Rebuild with a Firebase-configured build
+        if: matrix.shard == 3
         env:
           NEXT_PUBLIC_CONCIERGE_URL: https://concierge.test
           NEXT_PUBLIC_FIREBASE_API_KEY: demo-key
@@ -367,6 +369,7 @@ jobs:
         run: npm run build
 
       - name: Firebase-configured suite
+        if: matrix.shard == 3
         env:
           CI: '1'
           E2E_FIREBASE: '1'
@@ -396,11 +399,27 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ github.run_id }}
+          name: playwright-report-${{ github.run_id }}-${{ matrix.shard }}
           path: |
             trip/playwright-report
             trip/test-results
           retention-days: 14
+
+  # The pull request name is required by branch protection on dev and main, so keep it exact.
+  # Off pull requests it differs on purpose: a branch push shares its commit with the pull
+  # request, GitHub counts a skipped check as passed, and this job does not exist until the
+  # shards end. Under one name the push's skip would let the pull request merge early.
+  #
+  # always() so a skipped or cancelled shard turns this red instead of skipping it. The event
+  # test has to stay beside it: alone, always() would fail every push and block the deploy.
+  e2e:
+    name: ${{ github.event_name == 'pull_request' && 'E2E (behavioural · visual advisory)' || 'E2E result (pull requests only)' }}
+    needs: e2e-shard
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard passed
+        run: test "${{ needs.e2e-shard.result }}" = success
 
   # Real WebKit (#918). The chromium projects emulate iPhones on Chromium, so Safari storage
   # and cached-offline behaviour were never exercised. Own job so the chromium e2e job stays
@@ -455,13 +474,11 @@ jobs:
   # job runs on windows-latest instead of matching the rest of CI — that is the whole
   # fix: same OS as the baselines means the platform-suffixed snapshot path Playwright
   # looks for actually exists, so this is a real compare, not a guaranteed miss.
-  # No continue-on-error: unlike the old Linux step, this one can genuinely pass or
-  # fail, so it should do exactly that.
+  # D-921: a difference is a warning on a pull request into dev and a failure everywhere
+  # else. Only the compare step is excused, so a broken install or build is still red.
   #
-  # Same `if`/`needs` shape as `e2e` above, and for the same reason (D-302 clause 5):
-  # inside workflow_call (the deploy path) github.event_name is the caller's "push",
-  # so this stays off the deploy path too — that path is already covered by `e2e`'s
-  # own note on why the browser suite deliberately stays on the pull request.
+  # Same `needs` as `e2e-shard` above, and off the deploy path for the same reason
+  # (D-302 clause 5): inside workflow_call github.event_name is the caller's "push".
   #
   # Also runs on push to dev so baseline drift shows on dev, not on the next unrelated PR.
   # Keyed on github.ref, not event_name: in the deploy call ref is refs/heads/main, so it stays
@@ -506,12 +523,19 @@ jobs:
       # unquoted @name is splat syntax -- PowerShell tries to expand a variable named
       # $visual and the step fails before Playwright ever sees the argument.
       - name: Visual regression
+        id: visual
+        continue-on-error: ${{ github.base_ref == 'dev' }}
         env:
           CI: '1'
         run: npm run test:e2e -- --grep '@visual'
 
+      # Only reached when the failure above was excused.
+      - name: Warn about screenshot differences
+        if: steps.visual.outcome == 'failure'
+        run: echo "::warning::Visual regression failed. It does not block a pull request into dev, but it will block one into main. The report is attached to this run."
+
       - name: Upload the Playwright report
-        if: failure()
+        if: failure() || steps.visual.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-windows-visual-${{ github.run_id }}
