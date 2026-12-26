@@ -9,7 +9,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import {
-  TRIP_DATES, formatDate, getCountryForDate,
+  TRIP_DATES, formatDate,
   ItineraryItem, ItineraryCategory, CATEGORY_COLORS,
 } from '@/lib/trip-data';
 import { ALL_CATEGORIES } from '@/lib/itinerary-category';
@@ -21,7 +21,7 @@ import { showUndoToast } from '@/lib/undo-toast';
 import { flyChip } from '@/lib/fly-chip';
 import type { ItineraryDraft } from '@/lib/itinerary-adapter';
 import { buildMapsSearchUrl, buildMapsPlaceUrl } from '@/lib/maps-link';
-import { effectiveStartMinutes, offsetForCountry } from '@/core/dates';
+import { effectiveStartMinutes, offsetForDate } from '@/core/dates';
 import { describeClash, firstClashWith, timeFootprintChanged } from '@/lib/sort-items-by-time';
 import { minutesToHHMM, formatDurationText } from '@/lib/time-picker-format';
 import { describeItemTime } from '@/lib/item-time-display';
@@ -321,7 +321,7 @@ export default function AddToItineraryDialog({
       candidate,
       getDayPlan(selectedDate).items ?? [],
       selectedDate,
-      offsetForCountry(getCountryForDate(selectedDate)),
+      offsetForDate(selectedDate),
     );
   };
 

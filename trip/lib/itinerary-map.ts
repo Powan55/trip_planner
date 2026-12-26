@@ -14,7 +14,7 @@ import { MAP_MARKERS, type MapMarker, type MarkerCategory } from '@/lib/map-data
 import type { DayPlan, ItineraryItem, ItineraryCategory } from '@/lib/trip-data';
 import { cityCoord } from '@/lib/city-coords';
 import { sortItemsByTime } from '@/lib/sort-items-by-time';
-import { offsetForCountry, TRIP_DATES } from '@/core/dates';
+import { offsetForDate, TRIP_DATES } from '@/core/dates';
 import { legLabel } from '@/lib/leg-label';
 import { haversineKm } from '@/lib/day-anchor';
 import { isDefaultTrip } from '@/core/trips';
@@ -437,7 +437,7 @@ function buildRows(plans: DayPlan[], chrono: boolean): PlacementRow[] {
     const dayNo = tripDayNumber(plan.date) ?? idx + 1;
     const items = plan.items ?? [];
     const ordered = chrono
-      ? sortItemsByTime(items, plan.date, offsetForCountry(plan.country))
+      ? sortItemsByTime(items, plan.date, offsetForDate(plan.date))
       : items;
     for (const item of ordered) {
       rows.push({ day: dayNo, date: plan.date, item, placement: resolvePlacement(item, plan) });

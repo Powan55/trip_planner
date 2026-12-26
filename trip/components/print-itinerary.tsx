@@ -2,7 +2,7 @@
 
 import { useItineraryContext } from '@/components/itinerary-provider';
 import PrintButton from '@/components/print-button';
-import { offsetForCountry } from '@/core/dates';
+import { offsetForDate } from '@/core/dates';
 import { getActiveTrip, isDefaultTrip } from '@/core/trips';
 import { JOURNEYS, BOOKED_STAYS } from '@/lib/booking-data';
 import { describeItemTime } from '@/lib/item-time-display';
@@ -120,7 +120,7 @@ export default function PrintItinerary() {
           const items = groupItemsByPhase(
             day.items ?? [],
             day.date,
-            offsetForCountry(day.country),
+            offsetForDate(day.date),
           ).map((g) => g.item);
           const shade = dayShade(day.date);
 

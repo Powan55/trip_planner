@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { getNowUtcMsForPlace, getTodayInTrip, type TripToday } from '@/lib/trip-now';
 import { useTravelTick } from '@/lib/travel-tick';
 import {
-  offsetForCountry,
+  offsetForDate,
   getCountryForDate,
   placeWallClockToUtcMs,
   formatTimeAmPm,
@@ -39,13 +39,13 @@ export default function TravelTonightCard() {
   useEffect(() => {
     const t = getTodayInTrip();
     setTodayInTrip(t);
-    if (t) setNowUtcMs(getNowUtcMsForPlace(t.date, offsetForCountry(getCountryForDate(t.date))));
+    if (t) setNowUtcMs(getNowUtcMsForPlace(t.date, offsetForDate(t.date)));
   }, [tickN]);
 
   if (!hydrated || !todayInTrip) return null;
 
   const country = getCountryForDate(todayInTrip.date);
-  const offsetMin = offsetForCountry(country);
+  const offsetMin = offsetForDate(todayInTrip.date);
   // Inverse of placeWallClockToUtcMs at minutes=0: today's place-local midnight, as a UTC
   // instant. The difference to "now" (also a UTC instant) is today's local minutes-of-day.
   const midnightUtcMs = placeWallClockToUtcMs(todayInTrip.date, 0, offsetMin);

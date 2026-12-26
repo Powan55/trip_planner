@@ -114,7 +114,7 @@ export interface ItineraryItem {
   // item whose wall-clock time is physically in a different place than the day's `country`
   // (e.g. a Guangzhou layover logged on a Japan day). Absent = today's behavior unchanged: the
   // UTC-instant math (`core/dates/item-time.ts`'s `effectiveOffsetMin`) falls back to the day's
-  // `offsetForCountry`. Display is UNAFFECTED (the badge stays day-country-derived,
+  // `offsetForDate`. Display is UNAFFECTED (the badge stays day-country-derived,
   // never per-item) — this only corrects Travel Mode's now/next/progress instant compare.
   tzOffsetMin?: number;
 }

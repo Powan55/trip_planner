@@ -5371,6 +5371,21 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Limits.** The built-in trip has legs but no stops, so its stored days are shown as they are. The lifetime record takes a custom leg's name as a country only when it is in `lib/iso-countries.ts`.
 
 **Changes if:** a leg needs its own dates, two countries must share one budget, or a leg must be deletable while it holds money.
+
+### D-906 · Changes the fixed offsets; cites D-420, D-679 · A stop carries its IANA time zone (issue #1218, 2026-12-25)
+
+**Decision.** A stop may hold `tz`. A date's offset is its stop's zone at that local time, else the leg's fixed offset, else the phone's. An item's own offset still wins. The trip moves to the next stop once that date has begun both there and at the current stop, or once it has begun there if the phone is already on that stop's time. A zone the device does not know stays in storage and shows as no zone. The built-in trip keeps its fixed 345 and 540, and zone names are shown only there: 540 is Seoul as well as Japan.
+
+**Why.** Fixed offsets cannot express a clock change, and the old two-pass started the arrival day late going west.
+
+**Stands.** The trip window follows the phone's calendar (D-420). The hold for an item still in progress (D-679) now also applies to custom trips, on days with a known zone.
+
+**Limits.**
+- Screens use one offset per day, at noon; only the calendar file uses each item's own time. On a clock-change day, items before the change are an hour off against "now".
+- Seen from New York, day 1 in Auckland shows the countdown until New York reaches that date.
+- On an arrival day the trip day can step back if the phone leaves the next stop's time, or if its own clock changes then.
+
+**Changes if:** an item gets its own zone control, or a trip must cross more than 24 hours of offset.
 ### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
 
 **Decision.** The new site uses its own Firebase project with the rules in `firestore.next.rules`. Every request needs an account with an email. A trip is open only to the accounts in its `members` map; a missing trip, or a list that is missing, malformed or has no owner, is closed to everyone. Only owners manage members, a trip always keeps one, and owners are equal: any of them can add an account directly or remove another. Joining otherwise takes a single-use invite that lasts 7 days. An account's own documents are readable by that account only. Each trip holds one of 50 numbered slots, which caps trips per account. A deleted trip keeps a dated marker, so its id cannot be used again. An unverified email is enough to sync.
