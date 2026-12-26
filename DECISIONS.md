@@ -5354,6 +5354,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Why.** A backup without the trip's dates, stops and currency could not rebuild a custom trip on another device.
 
 **Changes if:** a key has to change meaning, which needs a version bump and a migration.
+
 ### D-905 · Replaces D-005 · Amends D-012, D-797, D-511, D-339, D-340 · A trip is one record; stops carry dates, legs are money buckets (issue #1217, 2026-12-25)
 
 **Decision.** A trip's config may hold `legs: {id, name, currency}[]`, and each stop may name one with `legId`. The city and leg for a date come from the last stop on or before it. Before the first stop, or for a stop without a `legId`, it is the first leg. A leg stores no dates, so returning to a country reuses its leg. A config without `legs` still gives the single `main` leg. Leg ids are permanent, never renamed or reused. A leg with a bad name or an unsupported currency is kept, because money is stored under its id.
@@ -5386,6 +5387,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - On an arrival day the trip day can step back if the phone leaves the next stop's time, or if its own clock changes then.
 
 **Changes if:** an item gets its own zone control, or a trip must cross more than 24 hours of offset.
+
 ### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
 
 **Decision.** The new site uses its own Firebase project with the rules in `firestore.next.rules`. Every request needs an account with an email. A trip is open only to the accounts in its `members` map; a missing trip, or a list that is missing, malformed or has no owner, is closed to everyone. Only owners manage members, a trip always keeps one, and owners are equal: any of them can add an account directly or remove another. Joining otherwise takes a single-use invite that lasts 7 days. An account's own documents are readable by that account only. Each trip holds one of 50 numbered slots, which caps trips per account. A deleted trip keeps a dated marker, so its id cannot be used again. An unverified email is enough to sync.

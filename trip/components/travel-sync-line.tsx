@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { getCountryForDate, TRIP_DATES } from '@/core/dates';
 import { useOnline } from '@/hooks/use-online';
+import { legLabel } from '@/lib/leg-label';
 
 /**
  * Travel Mode running head. The one piece of chrome on a chrome-free route: a scroller of
@@ -51,7 +52,7 @@ export default function TravelSyncLine({ date }: { date: string }) {
     };
   }, [online]);
 
-  const country = getCountryForDate(date);
+  const leg = legLabel(getCountryForDate(date));
   const dayNumber = TRIP_DATES.indexOf(date) + 1;
 
   return (
@@ -70,7 +71,7 @@ export default function TravelSyncLine({ date }: { date: string }) {
       </div>
       <div className="f f--now">
         <dt className="k">Leg</dt>
-        <dd className="v capitalize">{country}</dd>
+        <dd className="v max-w-[50vw] truncate">{leg}</dd>
       </div>
       <div className="f">
         <dt className="k">Net</dt>

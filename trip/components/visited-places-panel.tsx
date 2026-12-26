@@ -285,7 +285,7 @@ export default function VisitedPlacesPanel() {
                   setCityDraft(e.target.value);
                   setCityError(null);
                 }}
-                placeholder="Pokhara"
+                placeholder="Lisbon"
                 autoComplete="off"
                 autoCapitalize="words"
                 spellCheck={false}

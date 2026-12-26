@@ -51,16 +51,10 @@ import { loadPhotos, savePhotos, deletePhotoBlobs } from '@/core/photos/storage'
 import { defaultBlobStore, type BlobStorePort } from '@/core/photos/blob-store';
 import { compressToBlob, decompressBlobOrText, supportsCompression, MAX_IMPORT_BYTES } from '@/core/vault/compression';
 import { downloadBlob } from '@/lib/download-blob';
+import { tripFileName } from '@/lib/trip-file-name';
 import { exportItinerary, parseBackup } from '@/core/vault/export-import';
 import { savePlans } from '@/core/vault/storage';
 import type { DayPlan } from '@/lib/trip-data';
-
-/** Export filenames (moved here from `backup-restore.tsx` — Ruling 2 pure lift, so the ONE
- * caller-side download helper below owns the filename choice, not each call site.) */
-const EXPORT_FILENAME = 'nepal-japan-trip-backup.json';
-// gzip-compressed exports (native CompressionStream) get a `.gz` filename; the bytes stay
-// auto-detected on import by gzip magic bytes regardless of what a user renames the file to.
-const EXPORT_FILENAME_GZ = 'nepal-japan-trip-backup.json.gz';
 
 /**
  * Itinerary commit on import. Defaults to a local overwrite; under sync the UI injects the store's
@@ -403,7 +397,8 @@ export async function downloadTripBackup(
   includeIce = false,
 ): Promise<{ filename: string; missing: number; omitted: number }> {
   const { blob, missing, omitted } = await buildTripBackup(blobStore, MAX_IMPORT_BYTES, includeIce);
-  const filename = supportsCompression() ? EXPORT_FILENAME_GZ : EXPORT_FILENAME;
+  // The name is only a label: import detects gzip from the bytes.
+  const filename = tripFileName(supportsCompression() ? 'trip-backup.json.gz' : 'trip-backup.json');
   downloadBlob(blob, filename);
   return { filename, missing, omitted };
 }

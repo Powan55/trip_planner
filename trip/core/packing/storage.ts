@@ -17,7 +17,7 @@
 
 import { packingStore, hasKey, keyFor } from '@/core/storage/gateway';
 import type { StoragePort } from '@/core/ports';
-import { sanitizeItems, DEFAULT_TEMPLATE, type PackingItem } from '@/core/packing/model';
+import { sanitizeItems, neutralItem, DEFAULT_TEMPLATE, type PackingItem } from '@/core/packing/model';
 import { isDefaultTrip } from '@/core/trips';
 
 /** What this trip seeds from when nothing was ever persisted: the full 28-row template on the
@@ -25,7 +25,9 @@ import { isDefaultTrip } from '@/core/trips';
  * trip must never be handed Nepal/Japan leg content. Exported so the "restore the default
  * checklist" affordance seeds from the same source as a first load. */
 export function packingSeed(): readonly PackingItem[] {
-  return isDefaultTrip() ? DEFAULT_TEMPLATE : DEFAULT_TEMPLATE.filter((i) => i.category === 'universal');
+  return isDefaultTrip()
+    ? DEFAULT_TEMPLATE
+    : DEFAULT_TEMPLATE.filter((i) => i.category === 'universal').map(neutralItem);
 }
 
 /** Load + sanitize the persisted packing list (the trip's seed template when absent/SSR/corrupt;
@@ -38,7 +40,8 @@ export function loadPacking(): PackingItem[] {
   if (!hasKey('local', keyFor('packing'))) return [...seed];
   const raw = packingStore.get<unknown>(seed, (v) => sanitizeItems(v, []));
   if (Array.isArray(raw) && raw.length === 0) return [];
-  return sanitizeItems(raw, seed);
+  const items = sanitizeItems(raw, seed);
+  return isDefaultTrip() ? items : items.map(neutralItem);
 }
 
 /** Sanitize + persist the whole packing list as JSON. No-op / never-throws under SSR or storage failure. */

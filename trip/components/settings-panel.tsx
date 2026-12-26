@@ -57,6 +57,7 @@ import { useJournal } from '@/hooks/use-journal';
 import { usePhotos } from '@/hooks/use-photos';
 import { expensesToCsvBlob } from '@/lib/expense-csv';
 import { itineraryToIcsBlob } from '@/lib/itinerary-ics';
+import { tripFileName } from '@/lib/trip-file-name';
 import { exportExpenses, parseExpenseBackup } from '@/lib/expense-export';
 import { compressToBlob, decompressBlobOrText, supportsCompression } from '@/core/vault/compression';
 import { downloadBlob } from '@/lib/download-blob';
@@ -1617,7 +1618,7 @@ function DataGroup() {
   const handleExportCsv = () => {
     // BOM-prefixed (see `expensesToCsvBlob`) — without it Excel on Windows decodes the download
     // with the system codepage and a non-ASCII note or name arrives as mojibake.
-    downloadBlob(expensesToCsvBlob(expenses), 'nepal-japan-expenses.csv');
+    downloadBlob(expensesToCsvBlob(expenses), tripFileName('expenses.csv'));
   };
 
   const hasItineraryItems = plans.some((day) => day.items.some((item) => !item.deleted));
@@ -1625,7 +1626,7 @@ function DataGroup() {
   // #259 — calendar export (.ics) so itinerary items can reach a phone's lock screen / alarms.
   // Same Blob/URL.createObjectURL/<a download> idiom as the CSV/JSON exports above.
   const handleExportIcs = () => {
-    downloadBlob(itineraryToIcsBlob(plans), 'nepal-japan-itinerary.ics');
+    downloadBlob(itineraryToIcsBlob(plans), tripFileName('itinerary.ics'));
   };
 
   return (
@@ -1754,7 +1755,7 @@ function ExpensesBackupRestore({
     // same gzip-via-CompressionStream helper the itinerary export uses, shared rather
     // than re-implemented — feature-detects and falls back to plain bytes automatically.
     const blob = await compressToBlob(json);
-    const filename = supportsCompression() ? 'nepal-japan-expenses.json.gz' : 'nepal-japan-expenses.json';
+    const filename = tripFileName(supportsCompression() ? 'expenses.json.gz' : 'expenses.json');
     downloadBlob(blob, filename);
     setStatus({ kind: 'success', message: `Exported your expenses to ${filename}.` });
   };

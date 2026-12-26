@@ -10,7 +10,7 @@ import { FlightsHeroSubtitle, FlightsSection, TripBookings, WorldClockStrip } fr
 
 export const metadata = {
   title: 'Flights · Trip Journey',
-  description: 'Flights and hotel bookings for the Nepal and Japan legs — journeys, booked stays, and what still needs booking.',
+  description: 'Flights and hotel bookings for your trip — journeys, booked stays, and what still needs booking.',
 };
 
 export default function FlightsPage() {

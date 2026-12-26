@@ -802,7 +802,7 @@ function CategoryBudgetInput({
             min={0}
             step="any"
             placeholder="0"
-            aria-label={`${category} budget for the ${leg} leg, in ${cur}`}
+            aria-label={`${category} budget for the ${legLabel(leg)} leg, in ${cur}`}
             {...draft}
             className={`num w-full min-h-tap rounded-r1 border-hair border-[color:var(--border-ui)] bg-[rgb(var(--surface))] py-1.5 pr-2.5 text-t-sm text-ink-hi placeholder:text-ink-lo focus-visible:border-[color:hsl(var(--accent))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 ${
               sym === 'Rs' ? 'pl-8' : 'pl-6'

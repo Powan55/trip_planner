@@ -80,6 +80,29 @@ export const DEFAULT_TEMPLATE: readonly PackingItem[] = [
   { id: 'japan-carry-passport', label: 'Original passport on you at all times in Japan (a copy is not enough)', category: 'japan', checked: false },
 ] as const;
 
+/** Plain wording for trips you make. `was` holds every shipped text it replaces, matched exactly. */
+const NEUTRAL_LABELS: readonly { id: string; label: string; was: readonly string[] }[] = [
+  {
+    id: 'universal-power-adapter',
+    label: 'Plug adapters',
+    was: ['Plug adapters — Nepal 230 V type C/D/M, Japan 100 V type A/B'],
+  },
+  {
+    id: 'universal-first-aid',
+    label: 'First-aid kit + basic medications (check the medicine rules where you are going)',
+    was: [
+      'First-aid kit + basic medications (check Japan medicine rules) + N95 masks (Kathmandu dust and smog)',
+      'First-aid kit + basic medications + N95 masks (Kathmandu dust and smog)',
+    ],
+  },
+];
+
+/** A row with its label in plain wording. A label the traveler edited is returned as it is. */
+export function neutralItem(item: PackingItem): PackingItem {
+  const hit = NEUTRAL_LABELS.find((n) => n.id === item.id && n.was.includes(item.label));
+  return hit ? { ...item, label: hit.label } : item;
+}
+
 /**
  * Coerce any parsed-from-storage value into a valid `PackingItem`, or `null` when too malformed
  * to salvage (no id, no label, or an invalid category). `checked` coerces to a strict boolean

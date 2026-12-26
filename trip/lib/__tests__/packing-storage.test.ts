@@ -17,6 +17,16 @@ import { DEFAULT_TEMPLATE, type PackingItem } from '@/core/packing/model';
 
 const KEY = 'nepal_japan_packing';
 
+const ADAPTERS = 'Plug adapters';
+const FIRST_AID = 'First-aid kit + basic medications (check the medicine rules where you are going)';
+const CUSTOM_SEED = DEFAULT_TEMPLATE.filter((i) => i.category === 'universal').map((i) =>
+  i.id === 'universal-power-adapter'
+    ? { ...i, label: ADAPTERS }
+    : i.id === 'universal-first-aid'
+      ? { ...i, label: FIRST_AID }
+      : i,
+);
+
 describe('packing checklist storage (gateway key 21, D-097)', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -131,7 +141,7 @@ describe('loadPacking — trip-aware fallback (D-355, A-15/#102)', () => {
     setActiveTripId('custom-1');
     const loaded = loadPacking();
     expect(loaded.every((i) => i.category === 'universal')).toBe(true);
-    expect(loaded).toEqual(DEFAULT_TEMPLATE.filter((i) => i.category === 'universal'));
+    expect(loaded).toEqual(CUSTOM_SEED);
   });
 
   it('#939: the passport-carry row seeds on the default trip once, never on a custom trip', () => {
@@ -149,6 +159,24 @@ describe('loadPacking — trip-aware fallback (D-355, A-15/#102)', () => {
     expect(loadPacking()).toEqual(saved);
     expect(loadPacking()).toEqual(saved); // re-load is idempotent
     expect(loadPacking().some((i) => i.id === 'japan-carry-passport')).toBe(false);
+  });
+
+  it('#1219: a list saved on a custom trip gets the plain labels; ticks, order and edited labels stay', () => {
+    setActiveTripId('custom-1');
+    const old = DEFAULT_TEMPLATE.filter((i) => i.category === 'universal').map((i) => ({ ...i, checked: true }));
+    const own: PackingItem = { id: 'custom-x', label: old[3].label, category: 'universal', checked: false };
+    packingStore.set([...old, own]);
+    expect(loadPacking()).toEqual([...CUSTOM_SEED.map((i) => ({ ...i, checked: true })), own]);
+
+    const edited = { ...old[3], label: 'Plug adapters for Japan' };
+    const earlier = { ...old[5], label: 'First-aid kit + basic medications + N95 masks (Kathmandu dust and smog)' };
+    packingStore.set([edited, earlier]);
+    expect(loadPacking()).toEqual([edited, { ...earlier, label: FIRST_AID }]);
+  });
+
+  it('#1219: the built-in trip keeps its saved labels', () => {
+    savePacking([...DEFAULT_TEMPLATE]);
+    expect(loadPacking()).toEqual(DEFAULT_TEMPLATE);
   });
 
   it('a custom trip with a CORRUPT slot also falls back to universal-only, not the full template', () => {
@@ -236,7 +264,7 @@ describe('#328 — an EMPTY list is a real value, not an absent one', () => {
 
     window.localStorage.removeItem(keyFor('packing'));
     const reseeded = loadPacking();
-    expect(reseeded).toEqual(DEFAULT_TEMPLATE.filter((i) => i.category === 'universal'));
+    expect(reseeded).toEqual(CUSTOM_SEED);
   });
 });
 
