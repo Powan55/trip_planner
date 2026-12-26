@@ -36,11 +36,13 @@ export type TripConfigBlock = {
   currency?: string;
   /** Geocoded coordinates per destination, filled lazily by lib/city-geocode.ts. Optional. */
   cityCoords?: Record<string, CityCoord>;
+  /** Currency buckets, usually one per country. No dates: those come from `stops`. Absent = one `main` leg. */
+  legs?: { id: string; name: string; currency: string }[];
   /**
-   * Multi-city trips: from `date` on, the city is `city` (one of `destinations`). Before the first
-   * stop it's `destinations[0]`. Optional; older clients ignore it.
+   * Multi-city trips: from `date` on, the city is `city` (one of `destinations`) and the leg is
+   * `legId`, else the first leg. Optional; older clients ignore it.
    */
-  stops?: { date: string; city: string }[];
+  stops?: { date: string; city: string; legId?: string }[];
   updatedAt: number;
 };
 
@@ -80,9 +82,11 @@ function isoDayMs(iso: string): number {
     : NaN;
 }
 
-const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'stops', 'updatedAt'];
-const STOP_KEYS = ['date', 'city'];
+const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'legs', 'stops', 'updatedAt'];
+const LEG_KEYS = ['id', 'name', 'currency'];
+const STOP_KEYS = ['date', 'city', 'legId'];
 const CONFIG_EXTRA_MAX = 32_000;
+const LEG_EXTRA_MAX = 1_000;
 const STOP_EXTRA_MAX = 1_000;
 
 /**
@@ -136,29 +140,62 @@ export function sanitizeTripConfig(raw: unknown): TripConfigBlock | undefined {
   if (typeof c.currency === 'string' && c.currency.trim().length > 0) out.currency = c.currency.trim();
   const cityCoords = sanitizeCityCoords(c.cityCoords);
   if (cityCoords) out.cityCoords = cityCoords;
-  const stops = sanitizeStops(c.stops, destinations);
+  const legs = sanitizeLegs(c.legs, out.currency ?? 'USD');
+  if (legs) out.legs = legs;
+  const stops = sanitizeStops(c.stops, destinations, legs);
   if (stops) out.stops = stops;
   return Object.assign(out, unknownKeys(c, CONFIG_KEYS, CONFIG_EXTRA_MAX));
+}
+
+const LEGS_MAX = 50;
+/** No dots: the id is also one segment of a budget field path. */
+const LEG_ID = /^[\w-]{1,40}$/;
+
+/** Validate raw `legs`: unique safe ids, first wins. Money hangs off the id, so a bad name or
+ *  currency gets a fallback instead of dropping the leg, and an unsupported currency is kept. */
+function sanitizeLegs(raw: unknown, fallbackCurrency: string): TripConfigBlock['legs'] {
+  if (!Array.isArray(raw)) return undefined;
+  const text = (v: unknown) => (typeof v === 'string' && v.trim()) || undefined;
+  const out: { id: string; name: string; currency: string }[] = [];
+  for (const l of raw) {
+    if (out.length === LEGS_MAX) break;
+    if (l === null || typeof l !== 'object') continue;
+    const { id, name, currency } = l as Record<string, unknown>;
+    if (typeof id !== 'string' || !LEG_ID.test(id) || !isSafeTripSegment(id) || id in {}) continue;
+    if (out.some((o) => o.id === id)) continue;
+    out.push({
+      id,
+      name: text(name) ?? id,
+      currency: text(currency) ?? fallbackCurrency,
+      ...unknownKeys(l, LEG_KEYS, LEG_EXTRA_MAX),
+    });
+  }
+  return out.length > 0 ? out : undefined;
 }
 
 const STOPS_MAX = 50;
 
 /** Validate raw `stops`: keep only entries with a real ISO day and a city that is verbatim in
- *  `destinations`; sort by date, one per date (first wins), cap at STOPS_MAX. `undefined` when
- *  nothing survives. TOTAL, never throws. */
-function sanitizeStops(raw: unknown, destinations: string[]): TripConfigBlock['stops'] {
+ *  `destinations`; drop a `legId` that names no leg; sort by date, one per date (first wins), cap at
+ *  STOPS_MAX. `undefined` when nothing survives. TOTAL, never throws. */
+function sanitizeStops(
+  raw: unknown,
+  destinations: string[],
+  legs: TripConfigBlock['legs'],
+): TripConfigBlock['stops'] {
   if (!Array.isArray(raw)) return undefined;
   const seen = new Set<string>();
-  const out: { date: string; city: string }[] = [];
+  const out: { date: string; city: string; legId?: string }[] = [];
   for (const s of raw) {
     if (s === null || typeof s !== 'object') continue;
-    const { date, city } = s as Record<string, unknown>;
+    const { date, city, legId } = s as Record<string, unknown>;
     if (typeof date !== 'string' || !ISO_DATE.test(date) || Number.isNaN(isoDayMs(date))) continue;
     // `__proto__` guard as in `sanitizeCityCoords`; `includes` already rejects it as a city, kept explicit.
     if (typeof city !== 'string' || city === '__proto__' || !destinations.includes(city)) continue;
     if (seen.has(date)) continue;
     seen.add(date);
-    out.push({ date, city, ...unknownKeys(s, STOP_KEYS, STOP_EXTRA_MAX) });
+    const leg = legs?.find((l) => l.id === legId);
+    out.push({ date, city, ...(leg ? { legId: leg.id } : {}), ...unknownKeys(s, STOP_KEYS, STOP_EXTRA_MAX) });
   }
   out.sort((a, b) => (a.date < b.date ? -1 : 1));
   return out.length > 0 ? out.slice(0, STOPS_MAX) : undefined;

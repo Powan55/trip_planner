@@ -31,7 +31,7 @@ export const TRIP_PACKS: Record<string, TripConfig> = {
 
 /**
  * TOTAL — resolve a trip's config. Precedence: a registered static PACK, else a
- * CUSTOM trip's synthesized single-leg config (from its TripMeta config block, or an empty
+ * CUSTOM trip's synthesized config (from its TripMeta config block, or an empty
  * placeholder when that block is absent or the id isn't listed — `customTripConfig`). The default pack
  * short-circuits on the first lookup, so its path is unchanged (no registry read, no side effect)
  * and byte-identical to pre-. Never throws.

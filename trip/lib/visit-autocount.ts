@@ -33,6 +33,7 @@ import { getStoredDefaultTripShareId } from '@/core/storage/gateway';
 import { isDefaultTrip } from '@/core/trips';
 import { cityCoord } from '@/lib/city-coords';
 import { haversineKm } from '@/lib/day-anchor';
+import { ISO_COUNTRIES } from '@/lib/iso-countries';
 import { countryLabelForDate } from '@/lib/leg-label';
 import { SHARED_TRIP_ID } from '@/lib/shared-trip';
 import { getActiveTraveler } from '@/lib/token-auth';
@@ -84,7 +85,9 @@ export function tripPlacesThrough(throughISO: string): VisitPlace[] {
     const key = city.toLowerCase();
     if (!city || seen.has(key)) continue;
     seen.add(key);
-    places.push({ city, country: countryLabelForDate(date) });
+    const country = countryLabelForDate(date);
+    // A stored leg can have any name; only a real country may enter the lifetime record.
+    places.push({ city, country: isDefaultTrip() || ISO_COUNTRIES.includes(country) ? country : '' });
   }
   return places;
 }
