@@ -1,6 +1,7 @@
-import { test, expect } from './fixtures';
+import { test, expect, seedTrip } from './fixtures';
 import type { Page, ConsoleMessage } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { HARBOUR_LOOP } from '../lib/__tests__/__fixtures__/harbour-loop';
 
 /**
  * Travel Mode Essentials block E2E pack (weather · currency · safety ·
@@ -241,21 +242,6 @@ test.describe('axe — the Essentials block', () => {
 });
 
 test.describe('#99 · currency panel omitted when leg currency equals home currency', () => {
-  const CUSTOM_TRIP_ID = '11111111-2222-4333-8444-555566667777';
-
-  async function seedCustomTrip(page: Page) {
-    await page.addInitScript(
-      ({ id }: { id: string }) => {
-        window.localStorage.setItem('tripPlannerActiveTrip', id);
-        window.localStorage.setItem(
-          'tripPlannerKnownTrips',
-          JSON.stringify([{ id, name: 'Bali Getaway', joinedAt: 1 }]),
-        );
-      },
-      { id: CUSTOM_TRIP_ID },
-    );
-  }
-
   test('a custom trip with no config yet (home + leg currency both default to USD) renders no currency panel, and Frankfurter is never hit', async ({
     page,
   }) => {
@@ -265,7 +251,7 @@ test.describe('#99 · currency panel omitted when leg currency equals home curre
       return route.fulfill({ json: FRANKFURTER_JPY_FIXTURE });
     });
     await stubOpenMeteo(page);
-    await seedCustomTrip(page);
+    await seedTrip(page, { ...HARBOUR_LOOP, meta: { ...HARBOUR_LOOP.meta, config: undefined } });
 
     // A registered-but-unconfigured custom trip (no `config` block) resolves to the
     // placeholder single-day trip (`core/trips/custom.ts`, `PLACEHOLDER_DATE`), whose sole
