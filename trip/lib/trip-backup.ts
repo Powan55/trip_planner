@@ -29,6 +29,9 @@ import {
 } from '@/core/storage/gateway';
 import { myPlacesStore } from '@/core/storage/my-places-store';
 import { getActiveTrip } from '@/core/trips';
+import { getKnownTrip, type TripConfigBlock } from '@/core/trips/registry';
+import { getVisited, getVisitConfirmations, type VisitConfirmation } from '@/core/places/visited';
+import { loadIce, type IceCard } from '@/core/ice/ice';
 import type { StoragePort, SyncPort } from '@/core/ports';
 import { expensesSyncPort, expensesStoragePort } from '@/lib/expenses-ports';
 import { budgetSyncPort, budgetStoragePort } from '@/lib/budget-ports';
@@ -99,6 +102,14 @@ export interface TripBackup {
   remoteId?: string;
   domains: Record<string, unknown>;
   photos: { meta: PhotoMeta[]; blobs: Record<string, string> };
+  // The keys below are additive and stay outside `domains`; builds that don't know them ignore them.
+  /** Absent for the built-in trip unless it was renamed. */
+  trip?: { name: string; config?: TripConfigBlock };
+  history?: { cities: string[]; countries: string[]; confirmed: VisitConfirmation[] };
+  /** Only when the person ticked the box for this file. */
+  ice?: IceCard;
+  /** Past trips. Reserved, not written yet. No trip ids: an id opens a trip. */
+  log?: { name: string; config?: TripConfigBlock; note?: string }[];
 }
 
 const NOTHING_WRITTEN =
@@ -252,7 +263,7 @@ type _ExhaustiveBackupDomains = [TripScopedSlot] extends
     | 'journalDraft'
     // D-725 — raw unreadable bytes, a quarantine slot like itineraryCorrupt.
     | 'localRescue'
-    // D-790 — medical and contact details never leave the device, backup file included.
+    // D-917 — medical and contact details: the file's own `ice` key, only when asked for.
     | 'ice'
     // D-801 — values lost in a merge, ephemeral and device-local.
     | 'conflicts',
@@ -296,6 +307,22 @@ export type TripBackupExport = {
   omitted: number;
 };
 
+/** The built-in trip's name until it is renamed. */
+const BUILT_IN_NAME = 'Nepal × Japan';
+
+function tripInfo(): TripBackup['trip'] {
+  const id = getActiveTripId();
+  const known = getKnownTrip(id);
+  if (!known || (id === DEFAULT_TRIP_ID && known.name === BUILT_IN_NAME && !known.config)) return undefined;
+  return { name: known.name, ...(known.config && { config: known.config }) };
+}
+
+function travelHistory(): TripBackup['history'] {
+  const { cities, countries } = getVisited();
+  const { confirmed } = getVisitConfirmations();
+  return cities.length + countries.length + confirmed.length > 0 ? { cities, countries, confirmed } : undefined;
+}
+
 /**
  * Serialize the active trip into one gzip blob. Photos are inlined until the byte budget runs out;
  * the rest keep metadata only (restored as placeholders), so the file stays importable.
@@ -303,6 +330,7 @@ export type TripBackupExport = {
 export async function buildTripBackup(
   blobStore: BlobStorePort = defaultBlobStore,
   maxBytes: number = MAX_IMPORT_BYTES,
+  includeIce = false,
 ): Promise<TripBackupExport> {
   const domains: Record<string, unknown> = {};
 
@@ -319,6 +347,9 @@ export async function buildTripBackup(
   // trips' blobs), inlining each present blob as a base64 data URL.
   const meta = loadPhotos();
   const blobs: Record<string, string> = {};
+  const trip = tripInfo();
+  const history = travelHistory();
+  const ice = includeIce ? loadIce() : {};
   const envelope: TripBackup = {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -327,6 +358,9 @@ export async function buildTripBackup(
     remoteId: getTripId(),
     domains,
     photos: { meta, blobs },
+    ...(trip && { trip }),
+    ...(history && { history }),
+    ...(Object.keys(ice).length > 0 && { ice }),
   };
   // KNOWN CEILING: budget uses uncompressed JSON size, so a few photos that would fit gzipped are omitted
   // (it bounds the gzip output, and equals it in the plain-JSON fallback).
@@ -366,8 +400,9 @@ export async function exportTripBackup(blobStore: BlobStorePort = defaultBlobSto
  */
 export async function downloadTripBackup(
   blobStore: BlobStorePort = defaultBlobStore,
+  includeIce = false,
 ): Promise<{ filename: string; missing: number; omitted: number }> {
-  const { blob, missing, omitted } = await buildTripBackup(blobStore);
+  const { blob, missing, omitted } = await buildTripBackup(blobStore, MAX_IMPORT_BYTES, includeIce);
   const filename = supportsCompression() ? EXPORT_FILENAME_GZ : EXPORT_FILENAME;
   downloadBlob(blob, filename);
   return { filename, missing, omitted };

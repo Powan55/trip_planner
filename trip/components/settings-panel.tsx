@@ -392,7 +392,8 @@ function ExportAccount() {
       <p className="mt-1 max-w-2xl text-t-body text-ink-mid">
         Downloads one JSON file with your account, every trip you belong to (including what other
         travellers added to shared trips), your journal, and what this browser stores. Photos are
-        not included; use the trip backup for those.
+        not included; use the trip backup for those. Your emergency card is not included; a trip
+        backup can include it.
       </p>
       <p className="mt-2 max-w-2xl text-t-body text-ink-hi">
         This file contains your account key and trip links. Anyone who has it can open and edit
