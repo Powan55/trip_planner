@@ -4,9 +4,9 @@ import {
   matchMarker,
   stopMarkerFor,
   segmentKm,
-  NAME_INDEX,
   type Placement,
 } from '@/lib/itinerary-map';
+import { NAME_INDEX } from '@/lib/curated-markers';
 import { MAP_MARKERS } from '@/lib/map-data';
 import { TRIP_ITINERARY } from '@/core/content/itinerary';
 import type { DayPlan, ItineraryItem } from '@/lib/trip-data';

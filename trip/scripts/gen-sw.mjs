@@ -82,7 +82,8 @@ async function eagerStaticAssets(htmlFiles, baseDir = OUT_DIR) {
 // The seed is derived, never hand-listed (a hand list once missed an island):
 // 1. walk the static import graph of app/layout.tsx and every app/**/page.tsx;
 // 2. keep the manifest call sites found in that graph;
-// 3. follow only specifiers that resolve under components/, transitively.
+// 3. follow only specifiers that resolve under components/, transitively, plus CURATED_MODULE:
+//    the built-in trip loses its pins offline without it.
 // Step 3 keeps lazily imported libraries (firebase via lib/presence, ~600 KB) out: those
 // only reject a promise, while a missing component chunk throws during render.
 //
@@ -136,6 +137,45 @@ async function isMaplibreChunk(file) {
 // regex and not a TS parse: we only need local module EDGES, and every import in
 // this codebase is a plain static one at the top of the file.
 const STATIC_IMPORT_RE = /(?:^|\n)\s*import\s+(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/g;
+
+// The built-in trip's place list. Only one call site may load it, so other trips never do.
+const CURATED_MODULE = 'lib/curated-markers.ts';
+const CURATED_SITE = 'lib/with-curated-markers.ts -> @/lib/curated-markers';
+// Text from one place in lib/map-data.ts, used to find its chunk by content.
+const CURATED_MARKER = 'Shinsekai shop near Tsutenkaku';
+
+// `chunks` are the out/-relative files that contain CURATED_MARKER. `eagerFiles` are the ones
+// route HTML loads up front, which the manifest doesn't list.
+function assertCuratedChunk(chunks, manifest, precacheFiles, eagerFiles) {
+  if (chunks.length === 0) {
+    throw new Error(
+      `gen-sw: no chunk contains "${CURATED_MARKER}", so the place list check sees nothing. ` +
+        'If that place was edited, pick another text from lib/map-data.ts.'
+    );
+  }
+  const precached = new Set(precacheFiles);
+  for (const chunk of chunks) {
+    const sites = Object.entries(manifest)
+      .filter(([, entry]) => (entry.files ?? []).some((file) => `_next/${file}` === chunk))
+      .map(([key]) => key.split('\\').join('/'));
+    if (sites.length !== 1 || sites[0] !== CURATED_SITE) {
+      throw new Error(
+        `gen-sw: ${chunk} holds the built-in place list and must load only through ` +
+          `${CURATED_SITE}, but it is loaded by: ${sites.join(', ') || 'a page or shared bundle'}. ` +
+          'Use `import type` from lib/map-data.ts everywhere else.'
+      );
+    }
+    if (eagerFiles.has(chunk)) {
+      throw new Error(
+        `gen-sw: ${chunk} holds the built-in place list and is in a page's first load. ` +
+          'Use `import type` from lib/map-data.ts everywhere else.'
+      );
+    }
+    if (!precached.has(chunk)) {
+      throw new Error(`gen-sw: ${chunk} holds the built-in place list and is not precached.`);
+    }
+  }
+}
 
 async function islandAssets() {
   const onDisk = async (rel) => {
@@ -226,7 +266,7 @@ async function islandAssets() {
     visited.add(source);
     for (const { specifier, files: chunkFiles } of bySource.get(source) ?? []) {
       const target = await resolveLocal(source, specifier);
-      if (!target || !target.startsWith('components/')) continue; // render path only
+      if (!target?.startsWith('components/') && target !== CURATED_MODULE) continue; // render path only
       sites.push(`${source} -> ${specifier}`);
       let mapChunks = 0;
       for (const file of chunkFiles) {
@@ -1177,6 +1217,19 @@ async function main() {
   const precacheFiles = await buildPrecacheList(allFiles);
   const precacheUrls = precacheFiles.map(toPrecacheUrl);
 
+  const curatedChunks = [];
+  for (const rel of allFiles) {
+    if (!/^_next\/.*\.js$/.test(rel)) continue;
+    if ((await readFile(join(OUT_DIR, rel), 'utf8')).includes(CURATED_MARKER)) curatedChunks.push(rel);
+  }
+  assertCuratedChunk(
+    curatedChunks,
+    JSON.parse(await readFile(join(NEXT_DIR, 'react-loadable-manifest.json'), 'utf8')),
+    precacheFiles,
+    await eagerStaticAssets(allFiles.filter((f) => f.endsWith('.html')))
+  );
+  console.log(`gen-sw: built-in place list OK, precached and loaded only by ${CURATED_SITE}: ${curatedChunks.join(', ')}`);
+
   // 3) Hash the precached files' CONTENTS (rel path + '\0' + bytes, over the
   // already-sorted list) -> cache name. Hashing only the URL list (the old
   // scheme) missed builds where a stable-URL file's BYTES changed — e.g.
@@ -1241,4 +1294,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   });
 }
 
-export { eagerStaticAssets, isDedupedSegmentPayload, precacheRevision };
+export { assertCuratedChunk, eagerStaticAssets, isDedupedSegmentPayload, precacheRevision };
