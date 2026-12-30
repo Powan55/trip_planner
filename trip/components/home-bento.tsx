@@ -62,7 +62,7 @@ export default function HomeBento() {
 
   const budgetSet = LEGS.some((leg) => model.legBudgets[leg] > 0);
   const legsInUse = LEGS.filter((leg) => model.legBudgets[leg] > 0 || model.categoryBudgets[leg]);
-  const { rates } = useRates(model.rates, budgetSet ? codesToConvert(expenses, model.homeCurrency, legsInUse) : []);
+  const { rates, loading } = useRates(model.rates, budgetSet ? codesToConvert(expenses, model.homeCurrency, legsInUse) : []);
   const roll = rollUp(model, expensesToSpent(expenses, rates), rates);
 
   const todayItems = todayInTrip ? getDayPlan(todayInTrip.date).items : [];
@@ -220,7 +220,7 @@ export default function HomeBento() {
               {!budgetSet
                 ? 'Set a budget in Settings'
                 : roll.missingRates
-                  ? <MissingRatesNotice codes={roll.missingRates} />
+                  ? <MissingRatesNotice codes={roll.missingRates} loading={loading} />
                   : `of ${formatMoney(roll.totalBudgetHome, roll.home)}`}
             </span>
           </div>

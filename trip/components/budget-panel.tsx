@@ -270,7 +270,7 @@ export default function BudgetPanel() {
           {/* With part of the money missing, any pace shown here would be a false claim. */}
           {roll.missingRates ? (
             <p data-testid="burn-rate-no-rate" className="empty border-hair border-[color:hsl(var(--border))] p-gut">
-              <MissingRatesNotice codes={roll.missingRates} />
+              <MissingRatesNotice codes={roll.missingRates} loading={ratesInUse.loading} />
             </p>
           ) : (
             <BurnRateView
@@ -630,7 +630,7 @@ function GrandTotal({
         )}
         {roll.missingRates && (
           <p data-testid="budget-no-rate" className="mt-1 text-t-sm text-ink-hi">
-            <MissingRatesNotice codes={roll.missingRates} />
+            <MissingRatesNotice codes={roll.missingRates} loading={ratesInUse.loading} />
           </p>
         )}
       </div>

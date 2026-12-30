@@ -65,7 +65,7 @@ describe('fetchCurrencyRate (total; write-through + offline fallback)', () => {
   });
 
   it('stale: a failed fetch 12 hours after a prior success returns the cached value tagged stale:true', async () => {
-    const past = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 12 * 3_600_000);
+    const past = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 13 * 3_600_000);
     await fetchCurrencyRate('JPY', async () => jsonResponse(FRANKFURTER_JPY_FIXTURE));
     const result = await fetchCurrencyRate('JPY', async () => {
       throw new Error('offline');

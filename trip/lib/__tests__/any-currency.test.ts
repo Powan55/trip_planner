@@ -418,6 +418,7 @@ describe('the screens', () => {
     root = createRoot(container);
     act(() => root!.render(createElement(component as ComponentType<Record<string, unknown>>, props)));
   }
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
   async function openDialog(expense?: Expense) {
     const { default: ExpenseDialog } = await import('@/components/expense-dialog');
     render(ExpenseDialog, { open: true, presetLeg: expense?.leg ?? 'japan', expense, onClose: vi.fn() });
@@ -480,6 +481,7 @@ describe('the screens', () => {
 
     const { default: BudgetPanel } = await import('@/components/budget-panel');
     render(BudgetPanel);
+    await settle();
     expect(q('budget-no-rate').textContent).toBe(notice);
     expect(q('budget-grand-total-value').textContent).toBe('—');
     expect(q('budget-grand-total-spent')).not.toBeNull();
@@ -495,6 +497,7 @@ describe('the screens', () => {
 
     const { default: HomeBento } = await import('@/components/home-bento');
     render(HomeBento);
+    await settle();
     expect(q('home-bento-budget').textContent).toBe(`Budget—${notice}`);
   });
 
@@ -508,6 +511,7 @@ describe('the screens', () => {
     it('on Home', async () => {
       const { default: HomeBento } = await import('@/components/home-bento');
       render(HomeBento);
+      await settle();
       expect(q('home-bento-budget').textContent).toBe('Budget—No rate for CHF, so it is not in the total. Type one in Settings.');
     });
 

@@ -181,10 +181,11 @@ describe('useOnline — reachability corroborated from real traffic', () => {
     h.unmount();
   });
 
-  it('a failed basemap-host request does not read as offline; another cross-origin failure still does', async () => {
+  it('a failed basemap or exchange-rate request does not read as offline; another cross-origin failure still does', async () => {
     const h = renderOnline();
     fetchOutcome = { kind: 'reject' };
     await fetchOnce('https://tiles.openfreemap.org/planet');
+    await fetchOnce('https://api.frankfurter.dev/v2/rates?base=USD');
     expect(h.current).toBe(true);
 
     await fetchOnce(CROSS_ORIGIN);

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Page, BrowserContext } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { stubRates } from './fixtures';
 
 /**
  * The landing-page product-shot SHOOT. This is an ASSET GENERATOR, not a check.
@@ -298,6 +299,7 @@ test.describe('landing product shots', () => {
       reducedMotion: 'reduce',
       deviceScaleFactor: 1, // 390px-wide source → gen-images emits no sub-native variants (R2).
     });
+    await stubRates(ctx);
     await seedFictionalTrip(ctx);
     page = await ctx.newPage();
   });

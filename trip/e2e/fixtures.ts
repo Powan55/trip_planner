@@ -63,10 +63,13 @@ export async function pinClock(context: BrowserContext, instant = '2026-11-26T15
   }, Date.parse(instant) - Date.now());
 }
 
-/** Answer the exchange-rate service, one unit per USD for each code. A later call wins. */
-export async function stubRates(page: Page, rates: Record<string, number> = { NPR: 138, JPY: 155 }): Promise<void> {
+/** Answer the exchange-rate service, in units per USD for each code. A call on the page wins over the context's. */
+export async function stubRates(
+  target: Page | BrowserContext,
+  rates: Record<string, number> = { NPR: 138, JPY: 155 },
+): Promise<void> {
   const json = Object.entries(rates).map(([quote, rate]) => ({ date: '2026-07-15', base: 'USD', quote, rate }));
-  await page.route('**/api.frankfurter.dev/**', (route) => route.fulfill({ json }));
+  await target.route('**/api.frankfurter.dev/**', (route) => route.fulfill({ json }));
 }
 
 /** A custom trip looks its cities up on load; answer "nothing found" instead of the live service. */
@@ -79,6 +82,7 @@ export const anonTest = base.extend({
   context: async ({ context }, use) => {
     await pinClock(context);
     await stubPlaceSearch(context);
+    await stubRates(context);
     await use(context);
   },
 });
@@ -181,7 +185,6 @@ export const test = anonTest.extend({
           })
         : route.fulfill({ status: 200, contentType: 'application/x-protobuf', body: '' }),
     );
-    await stubRates(page);
     await use(page);
   },
 });

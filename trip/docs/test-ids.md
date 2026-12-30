@@ -351,7 +351,7 @@ Restore is no longer on `/plan`; it moved into the Settings Data group (sections
 | `budget-grand-total` | the grand-total `<div aria-live="polite">` | Announces the total when it changes (currency toggle / any budget edit). |
 | `budget-grand-total-value` | the grand-total value `<p>` | Nepal + Japan summed and converted to the home currency; grouped, no decimals; never `NaN`. `—` when a rate is missing. |
 | `budget-rate-date` | the date line in the grand total | "Rate of 26 Dec 2026", or "Last rate, …" offline or when a refresh is due. The oldest date in use. Absent when every rate used is saved with the trip. |
-| `budget-no-rate` | the missing-rate notice `<p>` in the grand total | Rendered only when some money has no rate to the home currency; names the codes. `budget-grand-total-remaining` is absent then. |
+| `budget-no-rate` | the missing-rate notice `<p>` in the grand total | Rendered only when some money has no rate to the home currency; names the codes, or reads "Getting rates" until the first request settles. `budget-grand-total-remaining` is absent then. |
 | `burn-rate-no-rate` | the same notice `<p>` on the Burn tab | Rendered in place of `burn-rate`. |
 | `settle-up-*-<leg>` / `settle-up-*-<leg>-<CODE>` | the leg block, balances and transfers on the Settle tab | Plain `<leg>` for the leg's own currency; `-<CODE>` follows it for any other, e.g. `settle-up-leg-nepal-VND`, `settle-up-balance-nepal-VND-<name>`. |
 
@@ -779,7 +779,7 @@ behind Radix `AlertDialog` confirms). There is no notifications group (D-130 dec
 | `settings-forget-device` / `-dialog` / `-cancel` / `-confirm` / `-backup` | the "Forget this device" `<button>` + its confirm dialog | Settings-only, strictly more destructive than plain sign-out: does everything sign-out does and clears every locally-stored photo blob (`defaultBlobStore.clear()`, IndexedDB). |
 | `budget-currency-toggle` / `budget-currency-<code>` | the home-currency chips | One for USD, each leg's currency and the current home currency, e.g. `budget-currency-npr`. |
 | `budget-currency-other` | the "Another currency" `<select>` | Every currency that is not USD or a leg's. Shows the home currency when it is one of these. |
-| `budget-rate-<code>` / `-source` | a rate `<input>` and the `<p>` that describes it | One per currency the trip converts, units per 1 USD. The value is the rate saved with the trip; the last fetched one is only the placeholder. `-source` reads "Saved with this trip", "Rate of …", "Last rate, …" or "No rate. Type one." |
+| `budget-rate-<code>` / `-source` | a rate `<input>` and the `<p>` that describes it | One per currency the trip converts, units per 1 USD. The value is the rate saved with the trip; the last fetched one is only the placeholder. `-source` reads "Saved with this trip", "Rate of …", "Last rate, …", "Getting rates" or "No rate. Type one." |
 | `budget-rate-reset` | the "Use latest rates" `<button>` | Clears every saved rate. |
 | `settings-clear-{itinerary,expenses,budget,journal}` | each destructive "Clear" trigger `<button>` | Opens its `AlertDialog` confirm. |
 | `settings-clear-<domain>-dialog` / `-confirm` / `-cancel` | the confirm dialog + its two actions | `-confirm` runs the domain's clear (itinerary `clearAll`, expenses `clearAll`, budget `reset`, journal `clearAll`, all local only per D-152); `-cancel` leaves data intact. Under sync each clear propagates (tombstone/LWW); dormant is a plain local wipe (D-038). |

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ratePerUsd, type CurrencyCode, type Rates } from '@/core/budget/model';
 import { RATES_CHANGED_EVENT } from '@/core/storage/events';
 import { useOnline } from '@/hooks/use-online';
@@ -17,6 +17,8 @@ export interface RatesInUse {
   asOf: Partial<Record<CurrencyCode, string>>;
   /** The fetched rates are the last known ones: offline, or a refresh is due. */
   last: boolean;
+  /** The first refresh has not settled, so a missing rate may still arrive. */
+  loading: boolean;
 }
 
 const NO_RATES: RateMap = {};
@@ -36,13 +38,14 @@ export function useRates(saved: Rates, codes: readonly CurrencyCode[]): RatesInU
   const fetched = useSyncExternalStore(subscribe, readRates, () => NO_RATES);
   const online = useOnline();
   const refreshKey = useRefreshKey();
+  const [settled, setSettled] = useState(false);
 
   useEffect(() => {
-    if (unsaved) void refreshRates(unsaved.split(' '));
+    if (unsaved) void refreshRates(unsaved.split(' ')).then(() => setSettled(true));
   }, [unsaved, refreshKey]);
 
   return useMemo(() => {
-    const out: RatesInUse = { rates: { ...saved }, asOf: {}, last: false };
+    const out: RatesInUse = { rates: { ...saved }, asOf: {}, last: false, loading: unsaved !== '' && online && !settled };
     for (const code of unsaved ? unsaved.split(' ') : []) {
       const entry = fetched[code];
       if (!entry) continue;
@@ -51,7 +54,7 @@ export function useRates(saved: Rates, codes: readonly CurrencyCode[]): RatesInU
       if (!online || !isFresh(entry)) out.last = true;
     }
     return out;
-  }, [saved, unsaved, fetched, online]);
+  }, [saved, unsaved, fetched, online, settled]);
 }
 
 /** "Rate of 26 Dec 2026", with the oldest of several dates; `null` without one. */

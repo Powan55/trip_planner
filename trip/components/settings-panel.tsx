@@ -1460,7 +1460,7 @@ function CurrencyGroup() {
   // A chosen one stays in the list: without it the arrow keys would start from the top each time.
   const others = CURRENCIES.filter((c) => !tripCodes.includes(c));
   const rateCodes = codesToConvert(expenses, home);
-  const { rates, asOf, last } = useRates(model.rates, rateCodes);
+  const { rates, asOf, last, loading } = useRates(model.rates, rateCodes);
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -1526,7 +1526,9 @@ function CurrencyGroup() {
               label={currencySymbol(c) === c ? `${c} per $1` : `${currencySymbol(c)} (${c}) per $1`}
               fetched={asOf[c] ? rates[c] : undefined}
               source={
-                model.rates[c] ? 'Saved with this trip' : rateDateText([asOf[c]], last) ?? 'No rate. Type one.'
+                model.rates[c]
+                  ? 'Saved with this trip'
+                  : rateDateText([asOf[c]], last) ?? (loading ? 'Getting rates' : 'No rate. Type one.')
               }
               value={model.rates[c] ?? 0}
               onChange={(v) => setRate(c, v)}
@@ -1732,9 +1734,9 @@ function DataGroup() {
           <ClearRow
             testId="settings-clear-budget"
             label="Budget"
-            description="Reset budgets and rates to defaults."
+            description="Reset budgets and clear the exchange rates saved with this trip."
             title="Reset the budget?"
-            body="This resets every leg and category budget and the exchange rates back to the seeded defaults. On a shared trip it resets the budget for everyone. This cannot be undone."
+            body="This resets every leg and category budget and clears the exchange rates saved with this trip. On a shared trip it resets the budget for everyone. This cannot be undone."
             confirmLabel="Reset budget"
             onConfirm={resetBudget}
           />

@@ -261,6 +261,22 @@ describe('a trip with a VND leg and an NZD leg', () => {
     await homeBento();
     expect(text('home-bento-budget')).toContain('No rate for NZD');
   });
+
+  it('says it is getting rates until the first reply, but not offline', async () => {
+    let reply!: (res: unknown) => void;
+    request.mockImplementation(() => new Promise((resolve) => (reply = resolve)));
+    await save({ legBudgets });
+    await budgetPanel();
+    expect([text('budget-no-rate'), text('burn-rate-no-rate')]).toEqual(['Getting rates', 'Getting rates']);
+    reply({ ok: false });
+    await settle();
+    expect(text('budget-no-rate')).toContain('Type one in Settings.');
+    unmount();
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await budgetPanel();
+    expect(text('budget-no-rate')).toContain('Type one in Settings.');
+  });
 });
 
 describe('Settings', () => {

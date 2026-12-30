@@ -40,7 +40,7 @@ function conciergeOrigin(): string {
  *   `OPEN_METEO_AQ_URL`). Same operator, same keyless/no-account free tier as the forecast
  *   host above, but a genuinely different origin — it does not fall under that entry.
  * - `https://geocoding-api.open-meteo.com` — trip city lookup (lib/city-geocode.ts), again its own origin.
- * - `https://api.frankfurter.dev` — FX rates (lib/currency-rate.ts `FRANKFURTER_URL`).
+ * - `https://api.frankfurter.dev` — FX rates (lib/currency-rate.ts `RATES_URL`).
  * - `https://nominatim.openstreetmap.org` — place search (lib/world-search.ts).
  * - `https://firestore.googleapis.com` — Firestore. Its WebChannel transport is HTTPS
  *   long-polling; the bundle contains no `wss://` and no `WebSocket`, so no `wss:` here.
