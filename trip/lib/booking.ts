@@ -1,7 +1,7 @@
 import type { Booking, BookingPoint } from '@/lib/trip-data';
 import { formatTimeAmPm, placeWallClockToUtcMs, wallClockOffsetMin } from '@/core/dates/item-time';
 
-const KINDS = new Map([
+export const KINDS = new Map([
   ['flight', 'Flight'],
   ['train', 'Train'],
   ['bus', 'Bus'],
@@ -9,6 +9,13 @@ const KINDS = new Map([
   ['car', 'Car'],
   ['stay', 'Stay'],
 ]);
+
+export const addDays = (day: string, days: number): string =>
+  new Date(placeWallClockToUtcMs(day, days * 1440, 0)).toISOString().slice(0, 10);
+
+/** The morning after the last night; one night without a later `endDate`. */
+export const checkOutDay = (day: string, endDate?: string): string =>
+  addDays(endDate && /^\d{4}-\d\d-\d\d$/.test(endDate) && endDate > day ? endDate : day, 1);
 
 export interface BookingArrival {
   date: string;
@@ -21,7 +28,7 @@ export interface BookingArrival {
 export function bookingArrival(day: string, booking: Booking): BookingArrival | null {
   const minutes = booking.arriveMinutes;
   if (minutes === undefined) return null;
-  const date = new Date(placeWallClockToUtcMs(day, (booking.arriveDay ?? 0) * 1440, 0)).toISOString().slice(0, 10);
+  const date = addDays(day, booking.arriveDay ?? 0);
   const offset = wallClockOffsetMin(booking.to?.tz, date, minutes);
   return { date, minutes, ms: offset === null ? null : placeWallClockToUtcMs(date, minutes, offset) };
 }
