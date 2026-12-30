@@ -23,8 +23,8 @@
  * usdToHome(usd, home) = usd * rate[home]
  * convert(amount, from, home) = amount / rate[from] * rate[home]
  *
- * The seeded rates are APPROXIMATE mid-2026 defaults, clearly labelled as seeds in the UI —
- * the whole point is the manual override.
+ * The model holds only the rates typed for the trip. The last fetched ones stay beside it
+ * (`hooks/use-rates.ts`) and are passed in as `rates`; without either there is no conversion.
  *
  * ── The rollup shape ───────────────────────────────────────────────
  * `rollUp()` returns a `budget` and a `spent` for every leg + category + the grand total.
@@ -38,8 +38,6 @@ import type { ItineraryCategory } from '@/lib/trip-data';
 import { getActiveTrip } from '@/core/trips';
 
 // ── Types ───────────────────────────────────────────────────────────────────
-/** Currencies beyond the original USD/NPR/JPY that have a seed rate (D-870). */
-export type ExtraCurrency = 'EUR' | 'GBP' | 'INR' | 'AUD' | 'CAD' | 'THB';
 /** Any ISO 4217 code. Stored codes are never checked against a list. */
 export type CurrencyCode = string;
 // a leg id is a generic `string` (=== DayPlan.country). The DEFAULT pack's ids are still
@@ -70,15 +68,20 @@ export function isLeg(value: unknown): value is Leg {
 
 export type HomeCurrency = CurrencyCode;
 
-/** Every currency a trip leg or the home/display choice may use, in toggle order. */
+/** The currencies a trip leg or the home/display choice can be set to: those the rate service has. */
 export const LOCAL_CURRENCIES: readonly CurrencyCode[] = [
   'USD', 'NPR', 'JPY',
   'EUR', 'GBP', 'INR', 'AUD', 'CAD', 'THB',
+  ...('AED AFN ALL AMD AOA ARS AWG AZN BAM BBD BDT BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CDF '
+    + 'CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB FJD FKP GEL GHS GIP GMD GNF GTQ '
+    + 'GYD HKD HNL HTG HUF IDR ILS IQD IRR ISK JMD JOD KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP '
+    + 'LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NZD '
+    + 'OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD '
+    + 'SSP STN SYP SZL TJS TMT TND TOP TRY TTD TWD TZS UAH UGX UYU UZS VES VND VUV WST XAF XCD XCG '
+    + 'XOF XPF YER ZAR ZMW ZWG'
+  ).split(' '),
 ];
 export const CURRENCIES: readonly HomeCurrency[] = LOCAL_CURRENCIES;
-
-/** The extras beyond USD/NPR/JPY, each stored as an additive `rates.<CODE>` path. */
-export const EXTRA_CURRENCIES = LOCAL_CURRENCIES.slice(3) as readonly ExtraCurrency[];
 
 export function isCurrencyCode(value: unknown): value is CurrencyCode {
   return typeof value === 'string' && /^[A-Z]{3}$/.test(value);
@@ -151,8 +154,8 @@ export interface BudgetModel {
   version: 1;
   /** Display/roll-up currency (default USD). Presentation-only — see the header note. */
   homeCurrency: CurrencyCode;
-  /** Units of local currency per 1 USD (the fixed anchor). User-overridable; NPR/JPY are seeded. */
-  rates: Rates & { NPR: number; JPY: number };
+  /** Rates saved with the trip, in units per 1 USD (the fixed anchor). Never a fetched one. */
+  rates: Rates;
   /** Total budget per leg, in that leg's LOCAL currency (Nepal→NPR, Japan→JPY). */
   legBudgets: Record<Leg, number>;
   /** Optional per-category budgets per leg, in the leg's LOCAL currency. */
@@ -167,24 +170,13 @@ export interface BudgetModel {
   sync?: { fieldHlc: Record<string, string> };
 }
 
-// ── Seeds / defaults (build-time constants; NOT authoritative — the point is the override) ──
-/** Approximate seed rates (units of local currency per 1 USD), checked 2026-08-15. Clearly a
- * default, and overridable — but a seed a traveller never touches is the number they budget
- * against, so it gets re-checked with the NPR reference rate rather than left to drift. */
-export const SEED_RATES: { NPR: number; JPY: number } = { NPR: 152.7, JPY: 159.2 };
-
-/** Approximate seeds for the leg-only extras (units per 1 USD, Frankfurter mid-rates 2026-11-06).
- * Kept out of SEED_RATES so a default model's stored shape is unchanged. */
-export const SEED_EXTRA_RATES: Record<ExtraCurrency, number> = {
-  EUR: 0.9, GBP: 0.75, INR: 94, AUD: 1.46, CAD: 1.41, THB: 33.5,
-};
-
-/** The seeded default model a fresh visitor sees (no budgets set yet, USD display). `legBudgets`
+// ── Defaults ─────────────────────────────────────────────────────────────────
+/** The default model a fresh visitor sees (no budgets set yet, USD display). `legBudgets`
  * is keyed by the ACTIVE pack's legs — `{ nepal: 0, japan: 0 }` for the default pack. */
 export const DEFAULT_BUDGET: BudgetModel = {
   version: 1,
   homeCurrency: 'USD',
-  rates: { ...SEED_RATES },
+  rates: {},
   legBudgets: Object.fromEntries(LEGS.map((leg) => [leg, 0])),
   categoryBudgets: {},
 };
@@ -194,10 +186,8 @@ export const DEFAULT_BUDGET: BudgetModel = {
 /** The fixed LOCAL currency of a leg, derived from the active pack (Nepal→NPR, Japan→JPY). Total. */
 export function legCurrency(leg: Leg): CurrencyCode {
   // `?? 'USD'` never fired for a prototype key name ('toString', 'valueOf', 'constructor'):
-  // the lookup returns a FUNCTION, not undefined, which is none of USD/NPR/JPY, so it fell
-  // through `ratePerUsd`'s chain to the JPY rate 155 instead of the USD anchor 1 — the amount
-  // rendered 155x too small (convert(1000, .., 'USD') gave 6.45, not 1000) and with an empty
-  // symbol. Own-key form, same as lib/city-coords.ts:55. D-307.
+  // the lookup returns a FUNCTION, not undefined, which is no currency code and has no rate.
+  // Own-key form, same as lib/city-coords.ts:55. D-307.
   return Object.prototype.hasOwnProperty.call(LEG_CURRENCY, leg) ? LEG_CURRENCY[leg] : 'USD';
 }
 
@@ -231,7 +221,7 @@ export function parseAmountInput(raw: string, cur: CurrencyCode): number | null 
 
 /**
  * A rate must be a FINITE POSITIVE number (a 0 or negative rate would divide-by-zero / flip
- * signs). A bad rate falls back to its seed so conversion is always well-defined.
+ * signs). A bad rate gives `fallback`.
  */
 export function safeRate(value: unknown, fallback: number): number {
   const n = typeof value === 'number' ? value : Number(value);
@@ -240,13 +230,12 @@ export function safeRate(value: unknown, fallback: number): number {
 }
 
 /**
- * Units of local currency per 1 USD: the given rate, else the seed, else `null`. USD is the
- * anchor (1). A missing rate is never 1 and never another currency's rate.
+ * Units of local currency per 1 USD: the given rate, else `null`. USD is the anchor (1). A missing
+ * rate is never 1 and never another currency's rate.
  */
 export function ratePerUsd(rates: Rates | undefined, cur: CurrencyCode): number | null {
   if (cur === 'USD') return 1;
-  const seeds: Rates = { ...SEED_RATES, ...SEED_EXTRA_RATES };
-  return safeRate(rates?.[cur], seeds[cur] ?? 0) || null;
+  return safeRate(rates?.[cur], 0) || null;
 }
 
 /**
@@ -433,9 +422,9 @@ export function normalizeLegCurrency(value: unknown): CurrencyCode {
   return normalizeCurrency(value);
 }
 
-/** Coerce an unknown into valid rates: NPR/JPY seed-defaulted; any other code kept only if valid. */
-export function normalizeRates(value: unknown): BudgetModel['rates'] {
-  const out: BudgetModel['rates'] = { ...SEED_RATES };
+/** Coerce an unknown into valid rates: any well-formed code with a finite positive rate. */
+export function normalizeRates(value: unknown): Rates {
+  const out: Rates = {};
   for (const [code, rate] of Object.entries(value ?? {})) {
     const r = safeRate(rate, 0);
     if (r > 0 && isCurrencyCode(code)) out[code] = r;
@@ -447,10 +436,10 @@ export function normalizeRates(value: unknown): BudgetModel['rates'] {
  * Turn ANY parsed-from-storage value into a valid `BudgetModel` (the gateway is byte-transport
  * only; this module owns the shape, so it also owns the "make a corrupt slot safe" step). A
  * missing/garbage slot → `DEFAULT_BUDGET`; a partially-valid slot keeps its good fields and
- * seed-defaults the rest. TOTAL — never throws.
+ * defaults the rest. TOTAL — never throws.
  */
 export function normalizeModel(value: unknown): BudgetModel {
-  if (value === null || typeof value !== 'object') return { ...DEFAULT_BUDGET, rates: { ...SEED_RATES } };
+  if (value === null || typeof value !== 'object') return { ...DEFAULT_BUDGET, rates: {} };
   const v = value as Partial<BudgetModel>;
 
   // ── Unknown leg keys are PRESERVED (a deliberate stored-schema guard) ────────────────────

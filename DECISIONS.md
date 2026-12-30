@@ -5412,13 +5412,17 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** drift on `dev` regularly holds up a release.
 
-### D-922 · Amends D-870, D-798, D-905; cites D-339, D-374 · Each expense keeps its currency, and stored codes are not checked against a list (issues #1226, #1195, 2026-12-27)
+### D-922 · Amends D-870, D-798, D-905, D-189, D-328; cites D-339, D-374 · Each expense keeps its currency, and stored codes are not checked against a list (issues #1226, #1195, 2026-12-27)
 
 **Decision.** The two expense forms store the leg's currency on a new expense, and again when a leg is picked on an old one. An expense without one is in its leg's currency, or in USD on a leg this device does not know; old rows are never rewritten. Sync and storage keep any three-letter code for a rate or the home currency.
 
 **Stamps.** A field's stamp is kept only while the model holds the value it came with. Before, a build that did not know a code kept the stamp, dropped the value, and sent its own replacement back under the other person's stamp (#1195).
 
-**Counting.** A code without a saved rate has no rate, never 1; the nine codes the app already offered still fall back to their built-in one. Money without a rate stays out of the home total, and Budget and Home name its currency. The day and recap figures leave it out without a notice. An amount in another currency than its leg is converted for totals, days and the recap. A debt is never converted: settling up groups by leg and currency.
+**Counting.** A missing rate is no rate, never 1. Money without a rate stays out of the home total, and Budget and Home name its currency. The day and recap figures leave it out without a notice. An amount in another currency than its leg is converted for totals, days and the recap. A debt is never converted: settling up groups by leg and currency.
+
+**Rates.** There is no built-in rate. A rate saved with the trip is used first, then the last one fetched on this device, then none. All rates come in one Frankfurter v2 request, sent only when a conversion needs a rate that is not saved and the cached one is over 12 hours old. A fetched rate is never stored in the budget or synced, so two phones can show slightly different home totals. This ends D-189's reference rate for NPR, and the part of D-328 that reads `SEED_RATES`; tests still pin their own rates. Rates already saved, the old defaults included, count until someone clears them. A total that used the built-in table moves once.
+
+**Choices.** The leg, home and converter lists hold the 153 national currencies the service publishes.
 
 **Decimals.** A table in the code decides them, not `Intl`, because two browsers must round a debt the same way. NPR, INR and THB stay whole, so no existing debt changes. The converter keeps its own decimals: it looks up a rate, it does not store an amount.
 

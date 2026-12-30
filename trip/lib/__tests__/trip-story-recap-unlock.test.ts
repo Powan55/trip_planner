@@ -27,6 +27,7 @@ vi.mock('framer-motion', async () => {
 import TripStoryRecap from '@/components/trip-story-recap';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
 
 describe('TripStoryRecap — unlock follows the hero day', () => {
   it('is locked on the last trip day and unlocks on the tick after midnight', () => {

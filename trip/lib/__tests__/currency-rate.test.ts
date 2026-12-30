@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { fetchCurrencyRate, parseFrankfurter, type CurrencyRateNow } from '@/lib/currency-rate';
+import { fetchCurrencyRate, parseRates, type CurrencyRateNow } from '@/lib/currency-rate';
 import { STORAGE_KEYS } from '@/core/storage/gateway';
 
 /**
@@ -9,9 +9,8 @@ import { STORAGE_KEYS } from '@/core/storage/gateway';
  * ever touched.
  *
  * What this proves:
- *   - `parseFrankfurter` maps a captured Frankfurter body → { rate, asOf }, rejects malformed/
- *     missing-symbol bodies (e.g. NPR absent from the response — the real-world risk this slice
- *     flags as a known risk).
+ *   - `parseRates` maps a captured Frankfurter body → { rate, asOf } per code and rejects
+ *     malformed bodies. More of it is in components/__tests__/live-rates.test.tsx.
  *   - `fetchCurrencyRate` write-throughs a fresh value to its own localStorage cache.
  *   - the offline path (fetch rejects / non-200 / missing symbol) returns the CACHED last-good
  *     value (stale:true).
@@ -19,29 +18,22 @@ import { STORAGE_KEYS } from '@/core/storage/gateway';
  *   - a corrupted cache entry (malformed JSON) degrades to an empty cache, not a crash.
  */
 
-const FRANKFURTER_JPY_FIXTURE = { amount: 1, base: 'USD', date: '2026-07-15', rates: { JPY: 155.32 } };
+const FRANKFURTER_JPY_FIXTURE = [{ date: '2026-07-15', base: 'USD', quote: 'JPY', rate: 155.32 }];
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
   return { ok, status, json: async () => body } as unknown as Response;
 }
 
-describe('parseFrankfurter (pure)', () => {
+describe('parseRates (pure)', () => {
   it('maps a captured Frankfurter body into a rate + as-of date', () => {
-    const r = parseFrankfurter(FRANKFURTER_JPY_FIXTURE, 'JPY');
-    expect(r).toEqual({ rate: 155.32, asOf: '2026-07-15' });
+    expect(parseRates(FRANKFURTER_JPY_FIXTURE)).toEqual({ JPY: { rate: 155.32, asOf: '2026-07-15' } });
   });
 
-  it('returns null when the requested symbol is absent (e.g. NPR not carried)', () => {
-    expect(parseFrankfurter(FRANKFURTER_JPY_FIXTURE, 'NPR')).toBeNull();
-  });
-
-  it('returns null on a malformed body', () => {
-    expect(parseFrankfurter({}, 'JPY')).toBeNull();
-    expect(parseFrankfurter({ date: '2026-07-15' }, 'JPY')).toBeNull();
-    expect(parseFrankfurter({ date: '2026-07-15', rates: {} }, 'JPY')).toBeNull();
-    expect(parseFrankfurter({ date: '2026-07-15', rates: { JPY: 'not-a-number' } }, 'JPY')).toBeNull();
-    expect(parseFrankfurter({ date: '2026-07-15', rates: { JPY: -5 } }, 'JPY')).toBeNull();
-    expect(parseFrankfurter(null, 'JPY')).toBeNull();
+  it('is empty on a malformed body', () => {
+    const row = FRANKFURTER_JPY_FIXTURE[0];
+    for (const bad of [{}, null, [], [{ ...row, date: undefined }], [{ ...row, rate: 'x' }], [{ ...row, rate: -5 }]]) {
+      expect(parseRates(bad)).toEqual({});
+    }
   });
 });
 
@@ -58,7 +50,6 @@ describe('fetchCurrencyRate (total; write-through + offline fallback)', () => {
       expect(result.data.rate).toBe(155.32);
       expect(result.data.asOf).toBe('2026-07-15');
       expect(result.data.stale).toBe(false);
-      expect(result.data.source).toBe('live');
     }
     const cached = JSON.parse(localStorage.getItem('nepal_japan_currency_rate_cache')!);
     expect(cached.JPY.rate).toBe(155.32);
@@ -73,7 +64,8 @@ describe('fetchCurrencyRate (total; write-through + offline fallback)', () => {
     expect(fetchMock.mock.calls[0][0]).not.toMatch(/api[_-]?key|apikey|appid|token=/i);
   });
 
-  it('stale: a failed fetch after a prior success returns the cached value tagged stale:true', async () => {
+  it('stale: a failed fetch 12 hours after a prior success returns the cached value tagged stale:true', async () => {
+    const past = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 12 * 3_600_000);
     await fetchCurrencyRate('JPY', async () => jsonResponse(FRANKFURTER_JPY_FIXTURE));
     const result = await fetchCurrencyRate('JPY', async () => {
       throw new Error('offline');
@@ -83,6 +75,7 @@ describe('fetchCurrencyRate (total; write-through + offline fallback)', () => {
       expect(result.data.rate).toBe(155.32);
       expect(result.data.stale).toBe(true);
     }
+    past.mockRestore();
   });
 
   it('#980 — offline, a 200 answered from the service worker cache is not trusted: cached value comes back stale', async () => {
@@ -106,8 +99,6 @@ describe('fetchCurrencyRate (total; write-through + offline fallback)', () => {
   });
 
   it('absent: no cache + a 200 response missing the requested symbol → unavailable', async () => {
-    // A currency NOT in the confirmed-unsupported set (so this still exercises the real
-    // fetch → parse → "symbol absent" branch, not the NPR short-circuit below).
     const result = await fetchCurrencyRate('EUR', async () => jsonResponse(FRANKFURTER_JPY_FIXTURE));
     expect(result).toEqual({ status: 'unavailable', currency: 'EUR' });
   });
@@ -127,44 +118,17 @@ describe('fetchCurrencyRate (total; write-through + offline fallback)', () => {
     expect(localStorage.getItem('nepal_japan_currency_rate_cache')).toBeNull();
   });
 
-  it('NPR (#951): derived as USD→INR × 1.6 — asks Frankfurter for INR only, never NPR, and caches under NPR', async () => {
-    const urls: string[] = [];
-    const fetchImpl = async (url: unknown) => {
-      urls.push(String(url));
-      return jsonResponse({ amount: 1, base: 'USD', date: '2026-11-01', rates: { INR: 94.95 } });
-    };
-    const result = await fetchCurrencyRate('NPR', fetchImpl as unknown as typeof fetch);
-    expect(result.status).toBe('ok');
-    if (result.status === 'ok') {
-      expect(result.data.rate).toBe(151.92);
-      expect(result.data.asOf).toBe('2026-11-01');
-      expect(result.data.source).toBe('live');
-      expect(result.data.stale).toBe(false);
-    }
-    expect(urls).toHaveLength(1);
-    expect(urls[0]).toContain('symbols=INR');
-    expect(urls[0]).not.toContain('NPR');
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.currencyRateCache)!).NPR.rate).toBe(151.92);
+  it('NPR (#951): requested like any other code, never derived', async () => {
+    const body = [...FRANKFURTER_JPY_FIXTURE, { date: '2026-11-01', base: 'USD', quote: 'NPR', rate: 151.92 }];
+    const result = await fetchCurrencyRate('NPR', async () => jsonResponse(body));
+    expect(result).toMatchObject({ status: 'ok', data: { rate: 151.92, asOf: '2026-11-01', stale: false } });
   });
 
-  it('NPR: fetch fails and nothing cached → labeled static reference rate, never `unavailable`', async () => {
-    const offline = async () => {
+  it('NPR: fetch fails and nothing cached → unavailable, no built-in figure', async () => {
+    const result = await fetchCurrencyRate('NPR', async () => {
       throw new Error('offline');
-    };
-    const result = await fetchCurrencyRate('NPR', offline);
-    expect(result.status).toBe('ok');
-    if (result.status === 'ok') {
-      expect(result.data.source).toBe('reference');
-      expect(result.data.rate).toBe(152.7);
-      expect(result.data.asOf).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(result.data.stale).toBe(false);
-    }
-  });
-
-  it('NPR: a response without INR also falls back to the reference rate', async () => {
-    const result = await fetchCurrencyRate('NPR', async () => jsonResponse(FRANKFURTER_JPY_FIXTURE));
-    expect(result.status).toBe('ok');
-    if (result.status === 'ok') expect(result.data.source).toBe('reference');
+    });
+    expect(result).toEqual({ status: 'unavailable', currency: 'NPR' });
   });
 
   it('NPR: fetch fails with a prior cached value → the cache wins over the reference, stale', async () => {

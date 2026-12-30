@@ -63,6 +63,12 @@ export async function pinClock(context: BrowserContext, instant = '2026-11-26T15
   }, Date.parse(instant) - Date.now());
 }
 
+/** Answer the exchange-rate service, one unit per USD for each code. A later call wins. */
+export async function stubRates(page: Page, rates: Record<string, number> = { NPR: 138, JPY: 155 }): Promise<void> {
+  const json = Object.entries(rates).map(([quote, rate]) => ({ date: '2026-07-15', base: 'USD', quote, rate }));
+  await page.route('**/api.frankfurter.dev/**', (route) => route.fulfill({ json }));
+}
+
 /** Signed out, nothing seeded, clock pinned. */
 export const anonTest = base.extend({
   context: async ({ context }, use) => {
@@ -169,6 +175,7 @@ export const test = anonTest.extend({
           })
         : route.fulfill({ status: 200, contentType: 'application/x-protobuf', body: '' }),
     );
+    await stubRates(page);
     await use(page);
   },
 });
@@ -179,13 +186,8 @@ const BUDGET_KEY = 'nepal_japan_budget';
 /**
  * The FX rates every USD assertion in the budget / expenses / burn-rate packs is written against.
  *
- * A LOCAL CONSTANT ON PURPOSE — deliberately NOT `SEED_RATES` from `core/budget/model`. A spec that
- * reads the seed can only assert that the app agrees with itself, and it goes red the moment the
- * seed is refreshed for reasons that have nothing to do with the behaviour under test: the
- * 2026-08-15 refresh (NPR 138 → 152.7, JPY 155 → 159.2, PR #71) took seven of those tests with it.
- * A spec that PINS the rate its arithmetic is written against cannot be broken by a refresh — the
- * shape `settings.spec.ts` (`BUDGET_100_300`) and `home-bento.spec.ts` were already using, which is
- * why neither of them failed that run. Importing the seed here would re-couple every one of them.
+ * Saved with the trip, so no spec depends on the rate service. `settings.spec.ts`
+ * (`BUDGET_100_300`) and `home-bento.spec.ts` do the same.
  *
  * (No e2e spec imports through the `@/…` path alias, and this is not the place to become the first:
  * Playwright's resolution for it is unverified in this harness.)

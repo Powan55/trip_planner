@@ -413,7 +413,7 @@ function CurrencyRow({ currency, rate }: { currency: string; rate: CurrencyRateR
         name="Currency"
         condition={
           <span data-testid="travel-essentials-currency-unavailable">
-            no rate available — the Budget page carries the seeded one
+            no rate on this device yet
           </span>
         }
         value="—"
@@ -430,28 +430,17 @@ function CurrencyRow({ currency, rate }: { currency: string; rate: CurrencyRateR
       name="Currency"
       condition={
         <span data-testid="travel-essentials-currency-asof">
-          {d.source === 'reference' ? (
-            <span data-testid="travel-essentials-currency-reference">
-              reference rate, as of {d.asOf} — not a live quote (
-              <span data-testid="travel-essentials-currency-age">{daysOld(d.asOf)}</span>)
-            </span>
-          ) : (
+          1 USD, as of {d.asOf}
+          {currency === 'NPR' ? ', mid-market (not an ATM rate)' : ''}
+          {d.stale && (
             <>
-              1 USD, as of {d.asOf}
-              {currency === 'NPR' ? ', mid-market (not an ATM rate)' : ''}
-              {d.stale ? (
-                <>
-                  {' '}
-                  (cached, <span data-testid="travel-essentials-currency-age">{daysOld(d.asOf)}</span>)
-                </>
-              ) : (
-                ''
-              )}
+              {' '}
+              (cached, <span data-testid="travel-essentials-currency-age">{daysOld(d.asOf)}</span>)
             </>
           )}
         </span>
       }
-      value={`${d.source === 'reference' ? '≈' : ''}${d.rate.toLocaleString('en-US')}`}
+      value={d.rate.toLocaleString('en-US')}
       unit={`${currency} per USD`}
     />
   );

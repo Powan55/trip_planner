@@ -71,9 +71,8 @@ export default function ExpenseLog({
             ))}
           </div>
           <p className="empty px-gut py-3">
-            Nothing has been written into the log yet. Ten categories and two leg currencies are
-            ruled and waiting — “Log expense” records the first meal, taxi or ticket against the
-            budget above.
+            Nothing has been written into the log yet. Ten categories are ruled and waiting — “Log
+            expense” records the first meal, taxi or ticket against the budget above.
           </p>
         </div>
       ) : (

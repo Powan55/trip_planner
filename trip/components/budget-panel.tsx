@@ -7,6 +7,7 @@ import { useDraftOnBlur } from '@/hooks/use-draft-on-blur';
 import { showUndoToast } from '@/lib/undo-toast';
 import { CATEGORY_COLORS, type ItineraryCategory } from '@/lib/trip-data';
 import { useBudget } from '@/hooks/use-budget';
+import { rateDateText, useRates, type RatesInUse } from '@/hooks/use-rates';
 import {
   rollUp,
   legCurrency,
@@ -14,21 +15,20 @@ import {
   formatMoney,
   safeAmount,
   convert,
-  missingRatesText,
   BUDGET_CATEGORIES,
   LEGS,
-  SEED_RATES,
   type BudgetModel,
   type BudgetRollup,
   type LegRollup,
   type CategoryRollup,
   type CurrencyCode,
   type Leg,
+  type Rates,
   type SpentInput,
 } from '@/core/budget/model';
 import { useExpenses } from '@/hooks/use-expenses';
 import { usePhotos } from '@/hooks/use-photos';
-import { expenseCurrency, expensesToSpent, type Expense } from '@/core/budget/expenses';
+import { codesToConvert, expenseCurrency, expensesToSpent, type Expense } from '@/core/budget/expenses';
 import { settle } from '@/core/budget/settlement';
 import { EXPENSE_OPEN_EVENT } from '@/components/expense-log-host';
 import { getNow } from '@/lib/trip-now';
@@ -39,6 +39,7 @@ import { legDates } from '@/lib/journey-legs';
 import { legLabel } from '@/lib/leg-label';
 import BurnRateView from '@/components/burn-rate-view';
 import ExpenseLog from '@/components/expense-log';
+import MissingRatesNotice from '@/components/missing-rates-notice';
 import SettleUpSummary from '@/components/settle-up-summary';
 
 /**
@@ -51,8 +52,8 @@ import SettleUpSummary from '@/components/settle-up-summary';
  * - a total budget per leg (Nepal in NPR, Japan in JPY);
  * - optional per-category budgets per leg;
  * - the home/display currency (USD / NPR / JPY);
- * - a manual override of the two exchange rates (NPR-per-USD, JPY-per-USD) — the seeds are
- * labelled as approximate defaults; there is NO rate API / fetch.
+ * - the rates typed in Settings, else the last fetched ones (`useRates`). `model` never holds a
+ * fetched rate: every edit below saves and syncs the whole of it.
  * Per-leg totals + a grand total roll up into the home currency. Every edit persists through the
  * typed storage gateway via `saveBudget`, so it survives a reload.
  *
@@ -124,9 +125,11 @@ export default function BudgetPanel() {
   // the sync-on expense Undo re-adds a FRESH-ID copy, so any receipt photo pointed at the
   // old id must follow. `repointExpense` is a no-op when the id is unchanged (dormant restore).
   const { repointExpense, photosFor, removePhoto } = usePhotos();
-  const spent = useMemo(() => expensesToSpent(expenses, model.rates), [expenses, model.rates]);
-  const roll = useMemo(() => rollUp(model, spent), [model, spent]);
   const home = model.homeCurrency;
+  const ratesInUse = useRates(model.rates, codesToConvert(expenses, home));
+  const { rates } = ratesInUse;
+  const spent = useMemo(() => expensesToSpent(expenses, rates), [expenses, rates]);
+  const roll = useMemo(() => rollUp(model, spent, rates), [model, spent, rates]);
 
   // the read-only "who owes whom" settlement over the SAME expenses (per-leg / per-currency).
   // Separate from the spend rollup above — split never changes totals, only who reimburses whom.
@@ -211,7 +214,7 @@ export default function BudgetPanel() {
           {/* The ruled ledger. It is the SHAPE of the record, drawn at the
               size it will be: every category line, every leg currency and the derived home
               column, ruled and totalled, whether or not anything has been written into it. */}
-          <Ledger spent={spent} model={model} entries={expenses.length} home={home} />
+          <Ledger spent={spent} saved={model.rates} ratesInUse={ratesInUse} entries={expenses.length} home={home} />
 
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
             {LEGS.map((leg) => {
@@ -224,6 +227,7 @@ export default function BudgetPanel() {
                   title={`${legLabel(leg)} leg`}
                   subtitle={tripLeg ? (dates ? `${dates} · ${tripLeg.fallbackCity}` : 'No days yet') : ''}
                   model={model}
+                  rates={rates}
                   home={home}
                   legRoll={roll.legs.find((l) => l.leg === leg)}
                   onLegBudget={(v) => setLegBudget(leg, v)}
@@ -232,7 +236,7 @@ export default function BudgetPanel() {
               );
             })}
           </div>
-          <GrandTotal roll={roll} home={home} />
+          <GrandTotal roll={roll} home={home} ratesInUse={ratesInUse} />
         </div>
 
         {/* Expenses: the fast-log trigger + the logged-expense list */}
@@ -266,7 +270,7 @@ export default function BudgetPanel() {
           {/* With part of the money missing, any pace shown here would be a false claim. */}
           {roll.missingRates ? (
             <p data-testid="burn-rate-no-rate" className="empty border-hair border-[color:hsl(var(--border))] p-gut">
-              {missingRatesText(roll.missingRates)}
+              <MissingRatesNotice codes={roll.missingRates} />
             </p>
           ) : (
             <BurnRateView
@@ -312,28 +316,31 @@ export default function BudgetPanel() {
  * first entry rather than captioned as absent.
  *
  * Every figure is READ, never asserted: the categories are `BUDGET_CATEGORIES`, the currencies
- * `legCurrency`, the rates `model.rates` (labelled `seed` only while they still equal
- * `SEED_RATES`), and the amounts the same `expensesToSpent` aggregate the rollup consumes.
+ * `legCurrency`, the rates those in use with their date, and the amounts the same `expensesToSpent` aggregate the rollup consumes.
  *
  * The home column DROPS below 560px, not clips: it is derived from the leg columns at the rates
  * printed in the head, so nothing unrecoverable leaves the screen.
  */
 function Ledger({
   spent,
-  model,
+  saved,
+  ratesInUse,
   entries,
   home,
 }: {
   spent: SpentInput;
-  model: BudgetModel;
+  saved: Rates;
+  ratesInUse: RatesInUse;
   entries: number;
   home: CurrencyCode;
 }) {
-  const seeded = model.rates.NPR === SEED_RATES.NPR && model.rates.JPY === SEED_RATES.JPY;
+  const { rates, asOf, last } = ratesInUse;
+  const provenance =
+    rateDateText(Object.values(asOf), last) ?? (Object.values(saved).some(Boolean) ? 'saved rates' : null);
   const rows = BUDGET_CATEGORIES.map((category, i) => {
     const perLeg = LEGS.map((leg) => safeAmount(spent.byCategory?.[leg]?.[category]));
     const homeParts = LEGS.map((leg, j) =>
-      perLeg[j] > 0 ? convert(perLeg[j], legCurrency(leg), home, model.rates) : 0,
+      perLeg[j] > 0 ? convert(perLeg[j], legCurrency(leg), home, rates) : 0,
     );
     // `null` when a part has no rate: a partial sum here would read as the whole.
     const homeTotal = homeParts.includes(null) ? null : homeParts.reduce<number>((sum, n) => sum + (n ?? 0), 0);
@@ -341,7 +348,7 @@ function Ledger({
   });
   const legTotals = LEGS.map((_, j) => rows.reduce((sum, r) => sum + r.perLeg[j], 0));
   const unassigned = spent.unassigned ?? 0;
-  const unassignedHome = convert(unassigned, 'USD', home, model.rates);
+  const unassignedHome = convert(unassigned, 'USD', home, rates);
   const homeGrand = rows.reduce((sum, r) => sum + (r.homeTotal ?? 0), 0) + (unassignedHome ?? 0);
   const homeComplete = !spent.missingRates && unassignedHome !== null && rows.every((r) => r.homeTotal !== null);
   const unwritten = entries === 0;
@@ -357,7 +364,7 @@ function Ledger({
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {unwritten && <span className="stamp stamp--dry">Unwritten</span>}
         {LEGS.map((leg) => {
-          const rate = convert(1, home, legCurrency(leg), model.rates);
+          const rate = convert(1, home, legCurrency(leg), rates);
           return (
             <span key={leg} className="chip">
               {legCurrency(leg)}{' '}
@@ -366,7 +373,7 @@ function Ledger({
             </span>
           );
         })}
-        <span className="chip">{seeded ? 'seed rates' : 'rates overridden'}</span>
+        {provenance && <span className="chip">{provenance}</span>}
       </div>
 
       {/* No `focus-visible:outline-none` utility here on purpose: the ring comes from the
@@ -594,7 +601,16 @@ function CountUpMoney({
 }
 
 /** The grand-total block: budget + (once anything is spent) spent + remaining in the home currency. */
-function GrandTotal({ roll, home }: { roll: BudgetRollup; home: CurrencyCode }) {
+function GrandTotal({
+  roll,
+  home,
+  ratesInUse,
+}: {
+  roll: BudgetRollup;
+  home: CurrencyCode;
+  ratesInUse: RatesInUse;
+}) {
+  const rateDate = rateDateText(Object.values(ratesInUse.asOf), ratesInUse.last);
   const over = roll.totalRemainingHome < 0;
   const anySpend = roll.totalSpentHome > 0;
   return (
@@ -607,9 +623,14 @@ function GrandTotal({ roll, home }: { roll: BudgetRollup; home: CurrencyCode }) 
         <p className="mt-1 text-t-sm text-ink-mid">
           {LEGS.map(legLabel).join(' + ')}, converted to {home}
         </p>
+        {rateDate && (
+          <p data-testid="budget-rate-date" className="mt-1 text-t-sm text-ink-mid">
+            {rateDate}
+          </p>
+        )}
         {roll.missingRates && (
           <p data-testid="budget-no-rate" className="mt-1 text-t-sm text-ink-hi">
-            {missingRatesText(roll.missingRates)}
+            <MissingRatesNotice codes={roll.missingRates} />
           </p>
         )}
       </div>
@@ -658,6 +679,7 @@ function LegBudgetCard({
   title,
   subtitle,
   model,
+  rates,
   home,
   legRoll,
   onLegBudget,
@@ -667,6 +689,7 @@ function LegBudgetCard({
   title: string;
   subtitle: string;
   model: BudgetModel;
+  rates: Rates;
   home: CurrencyCode;
   legRoll: LegRollup | undefined;
   onLegBudget: (value: string) => void;
@@ -723,7 +746,7 @@ function LegBudgetCard({
         <p className="font-machine text-t-sm text-ink-mid" data-testid={`budget-leg-${leg}-home`}>
           {home === cur ? (
             <span>Shown in {cur}</span>
-          ) : convert(1, cur, home, model.rates) === null ? (
+          ) : convert(1, cur, home, rates) === null ? (
             <span>No rate from {cur} to {home}</span>
           ) : (
             <>

@@ -46,10 +46,11 @@ import {
   OWN_ACCOUNT_TOKEN_COPY,
 } from '@/core/trips/registry';
 import { TRIP_DATES, TRIP_DATES_PENDING } from '@/core/dates';
-import { isDefaultTrip, PLACEHOLDER_DATE } from '@/core/trips';
+import { PLACEHOLDER_DATE } from '@/core/trips';
 import { getTripId, isRemoteConfigured } from '@/lib/firebase-config';
 import { withBasePath } from '@/lib/utils';
 import { useBudget } from '@/hooks/use-budget';
+import { rateDateText, useRates } from '@/hooks/use-rates';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import { useExpenses } from '@/hooks/use-expenses';
 import { useDocs } from '@/hooks/use-docs';
@@ -61,17 +62,8 @@ import { tripFileName } from '@/lib/trip-file-name';
 import { exportExpenses, parseExpenseBackup } from '@/lib/expense-export';
 import { compressToBlob, decompressBlobOrText, supportsCompression } from '@/core/vault/compression';
 import { downloadBlob } from '@/lib/download-blob';
-import {
-  currencySymbol,
-  CURRENCIES,
-  EXTRA_CURRENCIES,
-  LEGS,
-  legCurrency,
-  SEED_EXTRA_RATES,
-  SEED_RATES,
-  type CurrencyCode,
-  type ExtraCurrency,
-} from '@/core/budget/model';
+import { currencySymbol, CURRENCIES, LEGS, legCurrency, type CurrencyCode } from '@/core/budget/model';
+import { codesToConvert } from '@/core/budget/expenses';
 import BackupRestore from '@/components/backup-restore';
 import {
   AlertDialog,
@@ -1448,24 +1440,27 @@ function TripGroup() {
  */
 function CurrencyGroup() {
   const { model, commit, setHomeCurrency } = useBudget();
+  const { expenses } = useExpenses();
 
-  const setRate = (currency: Exclude<CurrencyCode, 'USD'>, value: string) => {
-    // 0 is the "blank / mid-edit / use the seed" sentinel that `ratePerUsd` already falls back on,
-    // so anything that isn't a positive number collapses to it here. A negative rate used to
-    // persist and redisplay while every conversion silently used the seed instead (#120).
+  const setRate = (currency: CurrencyCode, value: string) => {
+    // 0 means "not saved": `ratePerUsd` and the write path both drop it, so anything that isn't a
+    // positive number collapses to it here (#120).
     const n = value === '' ? 0 : Number(value);
     const rate = Number.isFinite(n) && n > 0 ? n : 0;
     commit((cur) => ({ ...cur, rates: { ...cur.rates, [currency]: rate } }));
   };
 
   const resetRates = () => {
-    commit((cur) => ({ ...cur, rates: { ...SEED_RATES } }));
+    commit((cur) => ({ ...cur, rates: {} }));
   };
 
   const home = model.homeCurrency;
-  // Extras used by a leg, or picked as the home currency, each get their own rate field.
-  const legExtras = EXTRA_CURRENCIES.filter((c) => c === home || LEGS.some((l) => legCurrency(l) === c));
-  const showBase = isDefaultTrip() || home !== 'USD';
+  const tripCodes = [...new Set(['USD', ...LEGS.map(legCurrency)])];
+  const chips = [...new Set([...tripCodes, home])];
+  // A chosen one stays in the list: without it the arrow keys would start from the top each time.
+  const others = CURRENCIES.filter((c) => !tripCodes.includes(c));
+  const rateCodes = codesToConvert(expenses, home);
+  const { rates, asOf, last } = useRates(model.rates, rateCodes);
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -1473,7 +1468,7 @@ function CurrencyGroup() {
       <fieldset className="border-hair border-border bg-surface-raised px-gut py-4">
         <legend className="pr pr--l px-1 text-ink-hi">Show totals in</legend>
         <div data-testid="budget-currency-toggle" className="mt-2 flex flex-wrap gap-2">
-          {CURRENCIES.map((cur) => {
+          {chips.map((cur) => {
             const active = home === cur;
             return (
               <button
@@ -1486,48 +1481,53 @@ function CurrencyGroup() {
                   active ? 'chip--struck bg-[rgb(62_216_255/0.10)]' : 'chip--hollow hover:bg-white/[0.05]'
                 }`}
               >
-                <span aria-hidden="true">{currencySymbol(cur)}</span>
+                {currencySymbol(cur) !== cur && <span aria-hidden="true">{currencySymbol(cur)}</span>}
                 {cur}
               </button>
             );
           })}
         </div>
+        <div className="mt-3 flex flex-col gap-1">
+          <label htmlFor="budget-currency-other" className="pr pr--lo">
+            Another currency
+          </label>
+          <select
+            id="budget-currency-other"
+            data-testid="budget-currency-other"
+            value={others.includes(home) ? home : ''}
+            onChange={(e) => setHomeCurrency(e.target.value)}
+            className="min-h-tap w-full min-w-0 rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-overlay px-3 py-2.5 text-t-body text-ink-hi focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+          >
+            <option value="" disabled className="bg-surface text-ink-hi">
+              Choose a currency
+            </option>
+            {others.map((cur) => (
+              <option key={cur} value={cur} className="bg-surface text-ink-hi">
+                {currencyLabel(cur)}
+              </option>
+            ))}
+          </select>
+        </div>
       </fieldset>
 
-      {/* Exchange rates (manual override; seeded). A custom trip is USD-only, so NPR/JPY rates
-          only show once a non-USD display currency is picked. */}
-      {(showBase || legExtras.length > 0) && (
+      {/* One field per currency this trip converts; none when every amount is in the home currency. */}
+      {rateCodes.length > 0 && (
       <fieldset className="border-hair border-border bg-surface-raised px-gut py-4">
         <legend className="pr pr--l px-1 text-ink-hi">Exchange rates</legend>
         <p className="mt-1 flex items-center gap-1.5 text-t-sm text-ink-mid">
           <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          Approximate defaults — edit to match today&apos;s rate. Units per 1 US dollar.
+          Units per 1 US dollar. A rate typed here is saved for everyone on this trip.
         </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {showBase && (
-            <>
-              <RateField
-                id="budget-rate-npr"
-                label="Rs per $1"
-                seed={SEED_RATES.NPR}
-                value={model.rates.NPR}
-                onChange={(v) => setRate('NPR', v)}
-              />
-              <RateField
-                id="budget-rate-jpy"
-                label="¥ per $1"
-                seed={SEED_RATES.JPY}
-                value={model.rates.JPY}
-                onChange={(v) => setRate('JPY', v)}
-              />
-            </>
-          )}
-          {legExtras.map((c: ExtraCurrency) => (
+          {rateCodes.map((c) => (
             <RateField
               key={c}
               id={`budget-rate-${c.toLowerCase()}`}
-              label={`${currencySymbol(c)} (${c}) per $1`}
-              seed={SEED_EXTRA_RATES[c]}
+              label={currencySymbol(c) === c ? `${c} per $1` : `${currencySymbol(c)} (${c}) per $1`}
+              fetched={asOf[c] ? rates[c] : undefined}
+              source={
+                model.rates[c] ? 'Saved with this trip' : rateDateText([asOf[c]], last) ?? 'No rate. Type one.'
+              }
               value={model.rates[c] ?? 0}
               onChange={(v) => setRate(c, v)}
             />
@@ -1540,7 +1540,7 @@ function CurrencyGroup() {
           className="btn btn--2 mt-3 px-3"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          Reset to defaults
+          Use latest rates
         </button>
       </fieldset>
       )}
@@ -1548,22 +1548,34 @@ function CurrencyGroup() {
   );
 }
 
-/** A labelled numeric rate input with its seed shown as the placeholder/hint (moved from budget-panel). */
+/** "VND, Vietnamese Dong"; just the code where the browser has no name for it. */
+function currencyLabel(code: CurrencyCode): string {
+  try {
+    const name = new Intl.DisplayNames(['en'], { type: 'currency', fallback: 'none' }).of(code);
+    return name ? `${code}, ${name}` : code;
+  } catch {
+    return code;
+  }
+}
+
+/** A labelled rate input: the saved rate, or the fetched one as its placeholder, with the source below. */
 function RateField({
   id,
   label,
-  seed,
+  fetched,
+  source,
   value,
   onChange,
 }: {
   id: string;
   label: string;
-  seed: number;
+  fetched: number | undefined;
+  source: string;
   value: number;
   onChange: (value: string) => void;
 }) {
-  // Show the empty string when the stored rate is the "unset" sentinel 0 (so the placeholder seed
-  // shows through); otherwise the typed number. This keeps a mid-edit blank possible.
+  // Show the empty string when the stored rate is the "unset" sentinel 0 (so the fetched rate
+  // shows through as the placeholder); otherwise the typed number. This keeps a mid-edit blank possible.
   const display = value === 0 ? '' : String(value);
   const draft = useDraftOnBlur(display, onChange);
   return (
@@ -1578,10 +1590,14 @@ function RateField({
         inputMode="decimal"
         min={0}
         step="any"
-        placeholder={String(seed)}
+        placeholder={fetched === undefined ? undefined : String(fetched)}
+        aria-describedby={`${id}-source`}
         {...draft}
         className="min-h-tap w-full rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-overlay px-3 py-2 num text-t-body text-ink-hi placeholder:text-ink-lo focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
       />
+      <p id={`${id}-source`} data-testid={`${id}-source`} className="text-t-sm text-ink-mid">
+        {source}
+      </p>
     </div>
   );
 }

@@ -37,6 +37,7 @@ vi.mock('framer-motion', async (orig) => ({
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
 
 const PEER ='000000000005000:000000:peer';
 
@@ -86,7 +87,7 @@ describe('a budget value this build cannot hold is never overwritten or cleared'
   const cases: [string, string, string | number | null][] = [
     ['a home currency outside the chooser', 'homeCurrency', 'CHF'],
     ['a home value of a form this build replaces', 'homeCurrency', 'EUR-2'],
-    ['a rate outside the seeded ones', 'rates.VND', 26026],
+    ['a rate', 'rates.VND', 26026],
     ['a category from a newer build', 'categoryBudgets.la.laundry', 250],
     ['a real clear', 'categoryBudgets.la.food', null],
   ];
@@ -286,7 +287,7 @@ describe('decimals and symbols', () => {
 });
 
 describe('samples saved by v7.10.3', () => {
-  async function open(name: string) {
+  async function open(name: string, fetched: Record<string, number> = {}) {
     const dump = JSON.parse(readFileSync(join(__dirname, '__fixtures__', `storage-${name}-v7.10.3.json`), 'utf8'));
     for (const [key, value] of Object.entries(dump.localStorage)) localStorage.setItem(key, value as string);
     for (const [key, value] of Object.entries(dump.sessionStorage)) sessionStorage.setItem(key, value as string);
@@ -296,14 +297,15 @@ describe('samples saved by v7.10.3', () => {
     const { settle } = await import('@/core/budget/settlement');
     const budget = loadBudget();
     const expenses = loadExpenses();
+    const rates = { ...fetched, ...budget.rates };
     return {
-      roll: rollUp(budget, expensesToSpent(expenses, budget.rates)),
+      roll: rollUp(budget, expensesToSpent(expenses, rates), rates),
       settlements: settle(expenses).map((s) => ({ ...s, balances: { ...s.balances } })),
     };
   }
 
   it('the built-in trip totals and settles exactly as before', async () => {
-    const { roll, settlements } = await open('built-in');
+    const { roll, settlements } = await open('built-in', { NPR: 1, JPY: 1 });
     expect(roll).toStrictEqual({
       home: 'USD',
       legs: [
@@ -367,8 +369,8 @@ describe('samples saved by v7.10.3', () => {
     ]);
   });
 
-  it('a custom trip totals exactly as before', async () => {
-    const { roll, settlements } = await open('custom');
+  it('a custom trip totals exactly as before at the same rate', async () => {
+    const { roll, settlements } = await open('custom', { EUR: 0.9 });
     const line = (spentLocal: number, spentHome: number) => ({
       budgetLocal: 0, budgetHome: 0, spentLocal, spentHome, remainingLocal: -spentLocal, remainingHome: -spentHome,
     });
@@ -390,6 +392,14 @@ describe('samples saved by v7.10.3', () => {
       totalRemainingHome: -40.55555555555556,
     });
     expect(settlements).toStrictEqual([]);
+  });
+
+  it('a custom trip follows the rate, and without one names it and keeps its own figures', async () => {
+    const { roll } = await open('custom', { EUR: 0.93534 });
+    expect(roll.totalSpentHome).toBeCloseTo(39.02, 2);
+    const without = (await open('custom')).roll;
+    expect(without).toMatchObject({ totalSpentHome: 0, missingRates: ['EUR'] });
+    expect(without.legs[0].spentLocal).toBe(36.5);
   });
 });
 
@@ -460,13 +470,13 @@ describe('the screens', () => {
   it('Budget and Home name the missing rate instead of a total or a pace', async () => {
     const { saveBudget } = await import('@/core/budget/storage');
     const { normalizeModel } = await import('@/core/budget/model');
-    saveBudget(normalizeModel({ legBudgets: { nepal: 1000 } }));
+    saveBudget(normalizeModel({ rates: { NPR: 152.7 }, legBudgets: { nepal: 1000 } }));
     const split = { paidBy: 'Ana', split: ['Ana', 'Bo'] };
     h.expenses = [
       row({ leg: 'nepal', amount: 500, ...split }),
       row({ id: 'e2', leg: 'nepal', amount: 50000, currency: 'VND', ...split }),
     ];
-    const notice = 'No rate for VND, so it is not in the total.';
+    const notice = 'No rate for VND, so it is not in the total. Type one in Settings.';
 
     const { default: BudgetPanel } = await import('@/components/budget-panel');
     render(BudgetPanel);
@@ -475,6 +485,7 @@ describe('the screens', () => {
     expect(q('budget-grand-total-spent')).not.toBeNull();
     expect(q('budget-grand-total-remaining')).toBeNull();
     expect(q('burn-rate-no-rate').textContent).toBe(notice);
+    expect(q('budget-no-rate').querySelector('a')!.getAttribute('href')).toMatch(/^\/settings\b/);
     expect(q('burn-rate')).toBeNull();
     expect(q('budget-ledger-total').lastElementChild!.textContent).toBe('—');
     expect(q('expense-item-e2-amount').textContent).toContain('₫50,000');
@@ -491,13 +502,13 @@ describe('the screens', () => {
     beforeEach(async () => {
       const { saveBudget } = await import('@/core/budget/storage');
       const { normalizeModel } = await import('@/core/budget/model');
-      saveBudget(normalizeModel({ homeCurrency: 'CHF', legBudgets: { nepal: 1000 } }));
+      saveBudget(normalizeModel({ homeCurrency: 'CHF', rates: { NPR: 152.7 }, legBudgets: { nepal: 1000 } }));
     });
 
     it('on Home', async () => {
       const { default: HomeBento } = await import('@/components/home-bento');
       render(HomeBento);
-      expect(q('home-bento-budget').textContent).toBe('Budget—No rate for CHF, so it is not in the total.');
+      expect(q('home-bento-budget').textContent).toBe('Budget—No rate for CHF, so it is not in the total. Type one in Settings.');
     });
 
     it('on Readiness', async () => {

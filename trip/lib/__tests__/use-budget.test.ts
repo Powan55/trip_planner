@@ -15,7 +15,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import { useBudget, type BudgetStore } from '@/hooks/use-budget';
 import { loadBudget } from '@/core/budget/storage';
-import { DEFAULT_BUDGET, SEED_RATES, type BudgetModel } from '@/core/budget/model';
+import { DEFAULT_BUDGET, type BudgetModel } from '@/core/budget/model';
 
 interface Handle {
   current: BudgetStore;
@@ -76,7 +76,7 @@ describe('use-budget — factory-backed reactive budget store (D-148)', () => {
     const h = render();
     expect(h.current.hydrated).toBe(true);
     expect(h.current.model).toEqual(DEFAULT_BUDGET);
-    expect(h.current.model.rates).toEqual(SEED_RATES);
+    expect(h.current.model.rates).toEqual({});
     h.unmount();
   });
 

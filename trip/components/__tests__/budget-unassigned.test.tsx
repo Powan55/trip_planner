@@ -18,6 +18,8 @@ import BudgetPanel from '@/components/budget-panel';
 import { saveBudget, saveExpenses } from '@/core/budget/storage';
 import { normalizeModel } from '@/core/budget/model';
 
+vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+
 let root: ReturnType<typeof createRoot> | null = null;
 afterEach(() => {
   act(() => root?.unmount());

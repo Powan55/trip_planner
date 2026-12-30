@@ -48,7 +48,6 @@ vi.mock('@/lib/token-auth', async (importOriginal) => {
 
 import { useBudget } from '@/hooks/use-budget';
 import { STORAGE_KEYS } from '@/core/storage/gateway';
-import { SEED_RATES } from '@/core/budget/model';
 
 interface HookHandle {
   current: BudgetStore;
@@ -140,7 +139,7 @@ describe('DORMANT — no stamping, byte-for-byte pre-sync (D-038)', () => {
     expect(raw).toEqual({
       version: 1,
       homeCurrency: 'USD',
-      rates: { ...SEED_RATES },
+      rates: {},
       legBudgets: { nepal: 20000, japan: 0 },
       categoryBudgets: {},
     });

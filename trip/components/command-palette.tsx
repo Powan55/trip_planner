@@ -111,8 +111,7 @@ import { useDialogOpenFlag } from '@/hooks/use-dialog-open-flag';
  * cmdk's filter). Typing "100 usd to jpy" is parsed by the pure `parseConversionQuery`;
  * a match renders a single result `CommandItem` under a "Currency Converter" heading,
  * populated by `convertCurrency` (lib/currency-convert.ts), which is a thin wrapper over
- * `fetchCurrencyRate` (lib/currency-rate.ts) — same cache, same NPR
- * short-circuit, no second fetch path. Selecting the result is a no-op (there is nowhere
+ * `fetchCurrencyRate` (lib/currency-rate.ts) — same cache, no second fetch path. Selecting the result is a no-op (there is nowhere
  * to navigate to; it's a read-only answer), so the palette stays open for editing the
  * query further.
  */
@@ -686,19 +685,12 @@ export default function CommandPalette() {
                   {conversionResult?.status === 'ok' && (
                     <div className="min-w-0">
                       <h3 role="presentation" className="num truncate">
-                        {conversionResult.source === 'reference' ? '≈ ' : ''}
                         {parsedConversion.amount} {parsedConversion.from} ={' '}
                         {formatConvertedAmount(conversionResult.converted, parsedConversion.to)}{' '}
                         {parsedConversion.to}
                       </h3>
-                      {conversionResult.source === 'reference' ? (
-                        <span className="mt">
-                          reference rate, as of {conversionResult.asOf} — not a live quote
-                        </span>
-                      ) : (
-                        conversionResult.stale && (
-                          <span className="mt">cached, as of {conversionResult.asOf}</span>
-                        )
+                      {conversionResult.stale && (
+                        <span className="mt">cached, as of {conversionResult.asOf}</span>
                       )}
                     </div>
                   )}
