@@ -205,7 +205,9 @@ export function useMyPlaces(): MyPlacesStore {
 /** Coordinates for plan items added from a saved place, keyed by the item's `sourceId`. */
 export function usePlacePins() {
   const { value } = useMyPlacesStore();
-  return useMemo(() => placePins(value), [value]);
+  // Keyed by content: a new map on every places event would make an open map fit its route again.
+  const key = JSON.stringify([...placePins(value)]);
+  return useMemo(() => new Map(JSON.parse(key)) as ReturnType<typeof placePins>, [key]);
 }
 
 // Re-exported so tests/callers can compare byte-transport values directly.

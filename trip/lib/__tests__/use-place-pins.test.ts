@@ -62,6 +62,16 @@ describe('usePlacePins', () => {
     expect(hooks.pins.get('myplace-a')).toEqual({ lat: 10, lng: 20 });
   });
 
+  it('stays the same map when no coordinate changed, so an open map keeps its camera', () => {
+    const before = hooks.pins;
+    act(() => {
+      saveMyPlaces([{ ...ROW, name: 'Corner bar' }]);
+      window.dispatchEvent(new CustomEvent(MY_PLACES_CHANGED_EVENT));
+    });
+    expect(hooks.store.places[0].name).toBe('Corner bar');
+    expect(hooks.pins).toBe(before);
+  });
+
   it('updates when the stored rows change', () => {
     act(() => {
       saveMyPlaces([{ ...ROW, lat: 11 }]);

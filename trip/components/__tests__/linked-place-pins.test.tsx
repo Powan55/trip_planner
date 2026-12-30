@@ -126,7 +126,7 @@ describe('an item that only links to a saved place', () => {
     expect(byId('travel-day-map')!.dataset.stopCount).toBe('0');
   });
 
-  it('Plan offers "show on map" and draws the stop', async () => {
+  it('Plan offers "show on map", draws the stop and follows the place', async () => {
     await show(createElement(screens.plan));
     await click('plan-map-toggle');
     expect(byId('calendar-item-locate-i1')).not.toBeNull();
@@ -134,6 +134,8 @@ describe('an item that only links to a saved place', () => {
       await settle();
       expect(dayStops.last).toMatchObject([{ marker: { id: 'i1', lat: 10, lng: 20 } }]);
     });
+    await movePlace({ lat: 11, lng: 20 });
+    expect(dayStops.last).toMatchObject([{ marker: { lat: 11, lng: 20 } }]);
   });
 
   it("the editor's maps link uses the place, and saving copies nothing onto the item", async () => {
