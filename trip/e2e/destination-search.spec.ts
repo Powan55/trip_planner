@@ -52,7 +52,7 @@ test('picks a destination with the keyboard at 320 px and 200% text', async ({ p
   await page.keyboard.type('Nowhereville');
   await expect(options).toHaveCount(2);
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('destination-chosen').getByRole('listitem')).toHaveText([
+  await expect(page.getByTestId('destination-name')).toHaveText([
     'Springfield Illinois, United States',
     'Nowhereville Not found yet. No weather, map position or time zone until it is.',
   ]);
@@ -85,7 +85,7 @@ test.describe('with eight results', () => {
     await expect(page.getByTestId('destination-options').getByRole('option')).toHaveCount(8);
   });
 
-  const chosen = (page: Page) => page.getByTestId('destination-chosen').getByRole('listitem');
+  const chosen = (page: Page) => page.getByTestId('destination-name');
   /** Sent without waiting for one another, on a slowed page. */
   const pressFast = async (page: Page, ...keys: string[]) => {
     const cdp = await page.context().newCDPSession(page);

@@ -5164,6 +5164,8 @@ The `ok` gate stays: a refused local write pushes nothing.
 
 **Changes if:** stops become editable after creation, which needs a plan for days already written.
 
+**Ended by D-905 and D-924.** Several legs and a changed split are possible at creation. The stop rules above stay.
+
 ### D-798 · Trip currencies beyond USD, NPR and JPY are leg-only (issue #1052, 2026-11-08)
 
 **Decision.** EUR, GBP, INR, AUD, CAD and THB can be a trip's leg currency (`LOCAL_CURRENCIES`). `CURRENCIES` and `homeCurrency` stay USD, NPR and JPY, so an older client never sees a home code it cannot name. Each extra rate is its own additive `rates.<CODE>` path and falls back to that code's own seed. `ratePerUsd` is an explicit per-code lookup with no JPY fallthrough. Cents show for USD, EUR, GBP, AUD and CAD; INR and THB are whole units.
@@ -5389,7 +5391,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - D-339 and D-340: money on an unknown leg counts as unassigned, in USD, and syncs like any other. "No leg check in a sanitizer" stays. See the amendment there for the known limit.
 - D-303 stands: `country` is still written and passes through unchanged.
 
-**Limits.** The built-in trip has legs but no stops, so its stored days are shown as they are. The lifetime record takes a custom leg's name as a country only when it is in `lib/iso-countries.ts`. Screens list each visit to a leg, not its first to last day.
+**Limits.** The built-in trip has legs but no stops, so its stored days are shown as they are. The lifetime record takes the country from the stop, not from the leg (D-924). Screens list each visit to a leg, not its first to last day.
 
 **Changes if:** a leg needs its own dates, two countries must share one budget, or a leg must be deletable while it holds money.
 
@@ -5440,6 +5442,28 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Proof.** `scripts/rules-next-check.mjs` runs on every pull request in the `rules-check` job. It repeats each guarded refusal with the guard taken out and expects it to go through.
 
 **Changes if:** the free plan's daily quota forces a different document layout, or a public read of a trip is ever wanted.
+
+### D-924 · Amends D-905, D-916; ends the "create-time split" of D-797 · New trips get one money section per country, or no dates at all (issue #1224, 2026-12-31)
+
+**Decision.** The create form groups the chosen places by country. With two or more countries it stores one leg per country, in the order they first appear, and names the leg on every stop. The first is always `main`; a later one gets a random id. Going back to a country uses its leg again. With one country or none known, no legs are stored and the trip is the same as before. People see countries only as currency labels here and as sections in the budget.
+
+**Places without a country.** A name that was typed and not picked belongs to the place before it, or to the first country if it comes first. The form says which currency covers it. Finding it later does not move it.
+
+**Days.** Each place can be given a number of days. Places without one share the rest evenly, and the last place takes what is left. With more places than days, the places at the end get no stop and no leg; only their coordinate is kept.
+
+**No dates yet.** A box in the form saves the trip without dates (D-906). The order of the places is kept.
+
+**Currency.** Each country starts with its own currency, from a table in the code, and can be changed before saving. The trip's `currency` stays that of the first leg, which is what older versions read.
+
+**Names.** Control and direction characters are removed from trip names, and a name is cut to 40 whole characters, so an emoji is never split. A place name that cannot be stored is refused with a reason.
+
+**Travel record.** On trips people make, the country comes from the stop's country code and no longer from the leg's name. A place without a confirmed country records only its city, and a trip in one country now records that country.
+
+**Why.** Money is kept per leg, so the split has to be right in the first write. A number of days moves with its place when the order changes; a date would not. The travel record is never cleaned up, so it only takes a country that belongs to the place itself.
+
+**Limits.** At most 50 places. v7.10.3 shows a trip with several countries as one leg, and loses the legs if it renames the trip. A country's usual currency may not be the one people pay with there.
+
+**Changes if:** two countries must share one budget, or a typed place needs its own country.
 
 ### D-921 · Amends D-379, cites D-302 · Browser checks run in three shards, and screenshots are advisory on pull requests into `dev` (issue #1221, 2026-12-25)
 

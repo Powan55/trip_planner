@@ -26,6 +26,7 @@ import { outboxDirty, type SyncDomain } from '@/core/sync/outbox';
 import { sanitizePhotos } from '@/core/photos/model';
 import type { CityCoord } from '@/lib/city-coords';
 import { SHARED_TRIP_ID, SHARED_TRIP_USERNAMES } from '@/core/trips/shared-trip';
+import { firstChars, UNSAFE_CHARS } from '@/core/text';
 
 /** Config for a custom trip, stored inside its TripMeta entry. `updatedAt` is its LWW stamp. */
 export type TripConfigBlock = {
@@ -187,7 +188,7 @@ function sanitizeLegs(raw: unknown, fallbackCurrency: string): TripConfigBlock['
   return out.length > 0 ? out : undefined;
 }
 
-const STOPS_MAX = 50;
+export const STOPS_MAX = 50;
 const TZ_MAX = 64;
 /** Shape only: XK (Kosovo) is in use but not in ISO 3166. */
 export const COUNTRY_CODE = /^[A-Z]{2}$/;
@@ -426,6 +427,13 @@ export function setTripConfig(id: string, config: TripConfigBlock, touch = true)
   writeStored(stored);
 }
 
+export const TRIP_NAME_MAX = 40;
+
+/** A typed trip name as it is stored, or '' when nothing is left of it. */
+export function tidyTripName(raw: string): string {
+  return firstChars(raw.replace(UNSAFE_CHARS, ' ').replace(/\s+/g, ' ').trim(), TRIP_NAME_MAX).trim();
+}
+
 /** Add a trip if missing; an existing entry keeps its name (rename is explicit, below). */
 export function upsertKnownTrip(id: string, name?: string): void {
   if (!id) return;
@@ -434,21 +442,21 @@ export function upsertKnownTrip(id: string, name?: string): void {
   // The default pack keeps its canonical name regardless of the caller's label (e.g. pasting the
   // default key into Join-by-key passes 'Shared trip') — rename is the ONLY way to rename it.
   const name_ =
-    id === DEFAULT_TRIP_ID ? DEFAULT_NAME : name?.trim() || SHARED_NAME;
+    id === DEFAULT_TRIP_ID ? DEFAULT_NAME : tidyTripName(name ?? '') || SHARED_NAME;
   stored.push({ id, name: name_, joinedAt: Date.now() });
   writeStored(stored);
 }
 
 /** Rename a known trip (upserts if absent, so renaming the synthesized default persists). */
 export function renameKnownTrip(id: string, name: string): void {
-  const trimmed = name.trim();
-  if (!id || !trimmed) return;
+  const tidy = tidyTripName(name);
+  if (!id || !tidy) return;
   const stored = readStored();
   const hit = stored.find((t) => t.id === id);
   if (hit) {
-    hit.name = trimmed;
+    hit.name = tidy;
     hit.updatedAt = Date.now(); // entry-level LWW stamp
-  } else stored.push({ id, name: trimmed, joinedAt: Date.now() });
+  } else stored.push({ id, name: tidy, joinedAt: Date.now() });
   writeStored(stored);
 }
 

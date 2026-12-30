@@ -61,7 +61,7 @@ import {
   type ConciergeProvider,
 } from '@/hooks/use-concierge-chat';
 import { setActiveTripId, STORAGE_KEYS } from '@/core/storage/gateway';
-import { setTripConfig, renameKnownTrip } from '@/core/trips/registry';
+import { applyRemoteTripMeta, setTripConfig, renameKnownTrip } from '@/core/trips/registry';
 
 // A failed stall test must not leave every later test hanging on the token refresh.
 beforeEach(() => {
@@ -721,7 +721,7 @@ describe('the trip descriptor on the POST body', () => {
 
   function useCustomTrip(name: string) {
     setTripConfig('custom-iceland', CUSTOM);
-    renameKnownTrip('custom-iceland', name);
+    applyRemoteTripMeta('custom-iceland', { name });
     setActiveTripId('custom-iceland');
   }
 
@@ -824,7 +824,7 @@ describe('the trip descriptor on the POST body', () => {
   });
 
   it('an unbounded trip name is cut to the Worker`s TRIP_LABEL_MAX (120) BEFORE it leaves the device', async () => {
-    // `renameKnownTrip` (core/trips/registry.ts) imposes no length bound, so this is reachable.
+    // `applyRemoteTripMeta` (core/trips/registry.ts) keeps a peer's name at any length, so this is reachable.
     // The Worker truncates too, but its 16 KB 413 runs on the RAW body first — only a client-side
     // bound keeps the worst-case body computable.
     useCustomTrip('Z'.repeat(500));

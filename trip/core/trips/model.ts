@@ -47,7 +47,7 @@ export interface TripConfig {
   /** #1052 — custom multi-destination trips only: from `date` onward the day's city is `city` and
    * its leg is `legId`, else the first leg. Sorted ascending by date; absent ⇒ every day uses its
    * leg's `fallbackCity`. */
-  stops?: { date: string; city: string; legId?: string; tz?: string }[];
+  stops?: { date: string; city: string; legId?: string; tz?: string; countryCode?: string }[];
 }
 
 /** The last stop with `date <= dateStr`. Lexicographic, same TZ-safety rule as `legForDate`. */
