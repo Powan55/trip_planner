@@ -40,6 +40,7 @@ describe('Vault schema drift guard', () => {
       lng: true,
       endDate: true,
       tzOffsetMin: true,
+      booking: true,
     };
 
     // Runtime check: verify the schema shape contains all keys from allKeys.

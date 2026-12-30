@@ -24,4 +24,13 @@ describe('selectTripBookings', () => {
     expect(got.map((b) => b.item.id)).toEqual(['early', 'late', 'stay']);
     expect(got.map((b) => b.date)).toEqual(['2026-12-01', '2026-12-01', '2026-12-02']);
   });
+
+  it('keeps an item with a booking whatever its category, unless it is deleted', () => {
+    const items = [
+      mk('cruise', 'sightseeing', { booking: { kind: 'ferry' } }),
+      mk('gone', 'food', { booking: { kind: 'other' }, deleted: true }),
+      mk('lunch', 'food'),
+    ];
+    expect(selectTripBookings(() => items, ['2026-12-01']).map((b) => b.item.id)).toEqual(['cruise']);
+  });
 });
