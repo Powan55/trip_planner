@@ -11,6 +11,7 @@ import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import { MAP_MARKERS } from '@/lib/map-data';
+import '@/lib/curated-markers';
 import { favoritesStore } from '@/core/storage/gateway';
 import { FAVORITES_CHANGED_EVENT } from '@/hooks/use-favorites';
 

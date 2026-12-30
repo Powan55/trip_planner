@@ -28,6 +28,7 @@ vi.mock('@/components/itinerary-provider', () => ({
 import TripMap, { ItineraryStopPopupContent } from '@/components/trip-map';
 import MapSection from '@/components/map-section';
 import { MAP_MARKERS } from '@/lib/map-data';
+import '@/lib/curated-markers';
 import { cityCoord } from '@/lib/city-coords';
 import { TRIP_DATES } from '@/core/dates';
 import { buildItineraryPlacements, matchMarker, placementStops, resolvePlacement } from '@/lib/itinerary-map';
@@ -130,9 +131,17 @@ describe('placing items on a custom trip', () => {
     });
   });
 
-  it('an item added from a curated place is still exact', () => {
+  it('an item added from a curated place falls back to its city', () => {
+    saveCities({ Lisbon: LISBON });
+    const plan = item({ sourceId: MAP_MARKERS[0].id });
+    expect(matchMarker(plan)).toBeNull();
+    expect(resolvePlacement(plan, day('Lisbon'))).toMatchObject({ kind: 'approximate', via: 'city' });
+  });
+
+  it('an item added from a curated place is exact on the built-in trip', () => {
+    setActiveTripId(DEFAULT_TRIP_ID);
     const mk = MAP_MARKERS[0];
-    expect(resolvePlacement(item({ sourceId: mk.id }), day('Lisbon'))).toMatchObject({
+    expect(resolvePlacement(item({ sourceId: mk.id }), day('Kathmandu'))).toMatchObject({
       kind: 'exact',
       via: 'source',
       lat: mk.lat,

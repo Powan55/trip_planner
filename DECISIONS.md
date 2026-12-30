@@ -5429,6 +5429,16 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** bookings are imported from email, or need attachments or their own access rules.
 
+### D-923 · Amends D-278, D-279 · Only the built-in trip loads the built-in place list (issue #1228, 2026-12-31)
+
+**Decision.** Plan, Map and Travel fetch the built-in place list only when the built-in trip is open, before the screen first renders. On any other trip an item is no longer matched to a built-in place by its id either.
+
+**Offline.** The offline files still include the list on every trip, so the built-in trip keeps its pins without a connection. The build fails if anything else loads the list, if it is missing from the offline files, or if the check can no longer find it.
+
+**Limits.** An item that was added to another trip from a built-in place now shows at its city on Map and no longer on the day maps in Plan and Travel, which draw exact spots only. A day anchored to such a place shows no distances.
+
+**Changes if:** the built-in trip's content leaves the app.
+
 ### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
 
 **Decision.** The new site uses its own Firebase project with the rules in `firestore.next.rules`. Every request needs an account with an email. A trip is open only to the accounts in its `members` map; a missing trip, or a list that is missing, malformed or has no owner, is closed to everyone. Only owners manage members, a trip always keeps one, and owners are equal: any of them can add an account directly or remove another. Joining otherwise takes a single-use invite that lasts 7 days. An account's own documents are readable by that account only. Each trip holds one of 50 numbered slots, which caps trips per account. A deleted trip keeps a dated marker, so its id cannot be used again. An unverified email is enough to sync.
