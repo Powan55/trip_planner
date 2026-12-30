@@ -4677,6 +4677,9 @@ A creator offline at create loses `createTripDoc`, so whichever device first sna
 ### D-600 · (issue #604, 2026-09-24) · Trip name/config propagate via `trips/{id}/meta/info.updatedAt`, last-write-wins
 
 Every load of a non-default trip re-fetches meta/info once (no listener) and applies it through `applyRemoteTripMeta`: remote wins only when its `updatedAt` is strictly newer (a missing stamp counts as 0), and the remote stamp is adopted so an unchanged doc is a no-op next load. Carve-outs: a local placeholder name/config is always filled (joiner heal), and a remote placeholder name never replaces a real one. `cityCoords` are per-device: kept locally when the remote lacks them, and a geocode write does not bump `updatedAt`. At most one reload per session and only on a real change. Same client-clock stamp as the synced trip list. Accepted: pre-D-600 clients write no stamp, so their renames don't reach updated devices, and a member with a clock far ahead can pin the name until someone writes a later stamp.
+
+**Amended by D-925.** The config is compared by its own `updatedAt`.
+
 ### D-598 · (issue #601, 2026-09-24) · The default pack's share id lives in the account
 
 **Decision.** On each identified page load (`lib/account-share.ts`, run from `app/chrome-islands.tsx`), under a `default-share` Web Lock, the client settles `profile/prefs.defaultShare` through `claimField` alone, whose transaction is the server read (the local prefs mirror is never consulted). A device with no share id mints one, claims it, and adopts whichever id the claim returns; only a device whose own mint won marks the trip created-here. A device that already has an id claims with it: an empty account takes it, and if the account holds a different one the device keeps its own and only logs. Before adopting, every synced domain the pack holds (itinerary days, budget, docs, places, expense legs) is marked dirty so it merges into the trip's first snapshot rather than being replaced. The adopt then reloads in place, at most once per session (`defaultShareReload`, key 51). Other open tabs are not reloaded; they pick the id up on their next load. A failed or offline claim does nothing, and the trip doc is not pre-created. The share id is re-read right before writing, because writing a different one would wipe the pack's synced slots. `setPref` is never used for this field.
@@ -4935,7 +4938,7 @@ Both mirrors dispatch the outbox's change event on every write, so an ack clears
 
 **Why.** `pushTripMeta` is a blind `setDoc` whose failure is swallowed. A rename queued offline on one device can land after a newer rename from another, and the newer device never wrote again, so the two disagreed for good.
 
-**Not done.** A compare-and-set transaction inside `pushTripMeta`: `runTransaction` throws offline and would break offline rename, which the persistent cache queues today. Known limits: only the active trip is healed (a stale rename on another trip waits until that trip is opened), and a device clock set far ahead wins until the others write, the same ceiling as D-600.
+**Not done.** A compare-and-set transaction inside `pushTripMeta`: `runTransaction` throws offline and would break offline rename, which the persistent cache queues today. Known limits: only the active trip is healed (a stale rename on another trip waits until that trip is opened), and a device clock set far ahead wins until the others write, the same ceiling as D-600. A config is now pushed in a transaction (D-925); the retry queue covers offline.
 ### D-695 · (issue #848, 2026-10-04) · A day push keeps remote itinerary rows this build cannot parse
 
 `pushDayMerged` rebuilt the day from the rows `sanitizeItineraryItems` accepts, then `tx.set` wrote that, so an older build erased a newer peer's row it could not read (e.g. `lat` as a string). The write now appends every raw remote row that is an object with a non-blank string `id` not already in the merged items, verbatim and untouched by tombstone GC. Rows with no usable id (null, primitives) are still dropped. The push is not refused: one unreadable row would otherwise block the whole day. The local copy never sees the kept rows.
@@ -5243,7 +5246,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 ### D-880 · Trip renames and the trip list retry until they land (issue #1125, 2026-11-10)
 
-**Decision.** `pushTripMeta` and `pushTripList` queue their target in key 58 (`tripSyncQueue`: `{ meta: tripId[], list?: syncCode }`) before writing and dequeue it on success. `flushPendingTripSync` retries the queue from the current registry entry on the sync badge's existing triggers (mount, `online`, tab return), next to the journal and prefs queues. The badge counts queued renames for every trip, not just the active one, plus the list. A retried rename reads `meta/info` in a transaction and skips the write when the doc's `updatedAt` is the same as or newer than ours (D-600; an equal stamp means the doc already holds this version); an explicit rename writes as before. A refused push stays queued and blocked, with one attempt per page load, until the trip is forgotten. Sign-out flushes the queue under its existing 8s cap, counts it in the unsynced warning, then wipes the key. Doc shapes are unchanged.
+**Decision.** `pushTripMeta` and `pushTripList` queue their target in key 58 (`tripSyncQueue`: `{ meta: tripId[], list?: syncCode }`) before writing and dequeue it on success. `flushPendingTripSync` retries the queue from the current registry entry on the sync badge's existing triggers (mount, `online`, tab return), next to the journal and prefs queues. The badge counts queued renames for every trip, not just the active one, plus the list. A retried rename reads `meta/info` in a transaction and skips the write when the doc's `updatedAt` is the same as or newer than ours (D-600; an equal stamp means the doc already holds this version); an explicit rename writes as before, a push with a config does not (D-925). A refused push stays queued and blocked, with one attempt per page load, until the trip is forgotten. Sign-out flushes the queue under its existing 8s cap, counts it in the unsynced warning, then wipes the key. Doc shapes are unchanged.
 
 **Why.** A failed push only logged a warning, so a rename made offline never reached the other travellers.
 
@@ -5474,6 +5477,22 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Limits.** At most 50 places. v7.10.3 shows a trip with several countries as one leg, and loses the legs if it renames the trip. A country's usual currency may not be the one people pay with there.
 
 **Changes if:** two countries must share one budget, or a typed place needs its own country.
+
+### D-925 · Amends D-600, D-693, D-880; cites D-916, D-924 · A trip's name and its config are compared separately (issue #1225, 2026-12-31)
+
+**Who wins.** A trip's name and its config are compared separately: the name by the entry's `updatedAt`, the config by its own. This holds for the shared trip document, the synced trip list and a retried push. An edit stamps only the config, with a time later than the one it replaces, so a rename on one device and a date change on another both survive. The config is one unit: of two edits the later one wins whole. A tie keeps the local copy, and a missing config is older than any.
+
+**Writing.** A push with a config reads the document in a transaction and writes only the part that is newer. This replaces the plain write of D-880 for configs; a rename still writes only the name. Offline, the retry queue of D-880 covers both. At start-up a device also pushes a config newer than the shared one, not only a newer name.
+
+**Not an edit.** Finding a city's location still changes no stamp and is not pushed (D-916). A new trip's config has stamp 0, so the first edit always counts.
+
+**Older versions.** A version that renames a trip from an old copy can no longer bring back old dates. It does not see a date change until it is updated.
+
+**Why.** One stamp for name and config meant that a rename from an old copy restored old dates for everyone.
+
+**Limits.** Of two config edits made offline at the same time, the later one wins whole. A trip really named "Shared trip" is still skipped by the retry queue, as before.
+
+**Changes if:** two people often edit the same trip at once.
 
 ### D-921 · Amends D-379, cites D-302 · Browser checks run in three shards, and screenshots are advisory on pull requests into `dev` (issue #1221, 2026-12-25)
 

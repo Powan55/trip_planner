@@ -145,7 +145,7 @@ export function draftConfig(draft: TripDraft, vibe: string): TripConfigBlock {
       city: place.city,
       ...(several ? { legId: legs[countries.findIndex((c) => c.code === code)].id } : {}),
     })),
-    updatedAt: 0, // setTripConfig stamps the trip's row, not the config
+    updatedAt: 0, // not edited yet, so the first edit on any device is later
   };
   return places.reduce((c, p) => (p.match ? withPlace(c, p.city, p.match, true) : c), config);
 }

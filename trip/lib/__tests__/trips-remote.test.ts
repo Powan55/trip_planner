@@ -99,10 +99,10 @@ vi.mock('firebase/firestore', () => ({
         const data = fake.docs.get(ref.path);
         return { exists: () => data !== undefined, data: () => data };
       },
-      set: (ref: { path: string }, data: DocData) => {
+      set: (ref: { path: string }, data: DocData, opts?: { mergeFields?: string[] }) => {
         if (fake.failWrites) throw new Error('transport down');
         writeLog.push({ path: ref.path, data });
-        fake.setDocData(ref.path, data);
+        fake.setDocData(ref.path, opts?.mergeFields ? { ...fake.docs.get(ref.path), ...data } : data);
       },
     });
   },
@@ -160,9 +160,10 @@ describe('pushTripMeta — writes trips/{tripId}/meta/info', () => {
     expect('config' in writeLog[0].data).toBe(false);
   });
 
-  it('does NOT merge when config is present, so a deleted nested key does not survive (#543)', async () => {
-    await pushTripMeta(TRIP_ID, { name: 'Creator edit', config: config() });
-    expect(writeLog[0].opts).toEqual({});
+  it('replaces the config as a whole, so a deleted nested key does not survive (#543)', async () => {
+    fake.setDocData(DOC_PATH, { name: 'Kerala 2027', updatedAt: 5, config: config({ currency: 'INR' }) });
+    await pushTripMeta(TRIP_ID, { name: 'Kerala 2027', updatedAt: 5, config: config({ updatedAt: 2 }) });
+    expect(fake.docs.get(DOC_PATH)).toEqual({ name: 'Kerala 2027', updatedAt: 5, config: config({ updatedAt: 2 }) });
   });
 
   it('D-600: carries updatedAt, and fetch reads it back for LWW', async () => {
