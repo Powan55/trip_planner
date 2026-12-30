@@ -27,7 +27,7 @@ import {
   CircleDashed,
   type LucideIcon,
 } from 'lucide-react';
-import { type MapMarker, type MarkerCategory } from '@/lib/map-data';
+import type { MapMarker, MarkerCategory } from '@/lib/map-data';
 import { boundsOf } from '@/lib/map-initial-view';
 import { buildMapStyle, CATEGORY_COLOR, BRAND, OPENFREEMAP_TILEJSON } from '@/lib/map-style';
 import { useOnline } from '@/hooks/use-online';

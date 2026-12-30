@@ -25,13 +25,13 @@ import { act } from 'react-dom/test-utils';
 
 vi.mock('@/components/trip-map', async () => {
   const React = await vi.importActual<typeof import('react')>('react');
-  const { MARKER_CATEGORIES } = await vi.importActual<typeof import('@/lib/map-data')>(
-    '@/lib/map-data',
+  const { CATEGORY_COLOR } = await vi.importActual<typeof import('@/lib/map-style')>(
+    '@/lib/map-style',
   );
   const Stub = React.forwardRef(() => null);
   Stub.displayName = 'TripMapStub';
   const CATEGORY_STYLES = Object.fromEntries(
-    MARKER_CATEGORIES.map((c) => [c, { icon: () => null, badge: '' }]),
+    Object.keys(CATEGORY_COLOR).map((c) => [c, { icon: () => null, badge: '' }]),
   );
   return { __esModule: true, default: Stub, CATEGORY_STYLES };
 });
@@ -42,6 +42,7 @@ vi.mock('@/components/itinerary-provider', () => ({
 
 import MapSection from '@/components/map-section';
 import { MAP_MARKERS } from '@/lib/map-data';
+import '@/lib/curated-markers';
 import { setActiveTripId, DEFAULT_TRIP_ID } from '@/core/storage/gateway';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

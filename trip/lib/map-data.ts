@@ -38,16 +38,6 @@ export interface MapMarker {
   image?: string;
 }
 
-export const MARKER_CATEGORIES: MarkerCategory[] = [
-  'Attraction',
-  'Restaurant',
-  'Hotel',
-  'Photo Spot',
-  'Day Trip',
-  'Shopping',
-  'Cultural',
-];
-
 export const MAP_MARKERS: MapMarker[] = [
   // ── Nepal — Kathmandu Valley ──────────────────────────────────────────────
   {

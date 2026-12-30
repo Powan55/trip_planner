@@ -5347,6 +5347,8 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Decision.** City names are looked up through Open-Meteo's geocoding service, called from the browser, when a trip is made and again when it is opened online with a city still not found. A stop can hold its country code and coordinates next to its time zone, and the coordinate also stays in `cityCoords`, which older versions read. Every new trip with dates gets a first stop, one-city trips included.
 
+**Picking.** The create form searches while the person types, after a 300 ms pause and from two characters, and cancels the older request. Nothing is picked unless the person moves to it, and Enter in this box never creates the trip. A picked place stores its country code, coordinates and time zone on its stop, and the first push carries them. Two different places of one name are stored as `Name` and `Name, Region` (or `Name, Country`), because the city text is the key for coordinates and stops. A name can still be typed, offline too; it is marked as not found and looked up later. Text with a comma is a list and is not searched.
+
 **Automatic matches.** A typed name is matched only if it is spelled like a result (case and accents aside) with at least ten times the population of any other place of that name. If that name exists in more than one country, or the reply hit the service's row limit, only the coordinate is kept, for weather and the map; the country and time zone stay empty.
 
 **Sync.** A lookup is not an edit: it changes no `updatedAt` and is not pushed by itself. A device keeps what it found when a newer copy of the trip arrives without it.
@@ -5357,7 +5359,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Stands.** The map's world search stays on Nominatim and runs only on submit (D-321).
 
-**Limits.** Some well-known names share their spelling with other large places and stay unmatched. Some spellings are not in the data. A version before this one that renames a trip drops the country and time zone from the shared copy. Trips that already have coordinates do not gain a time zone.
+**Limits.** Some well-known names share their spelling with other large places and stay unmatched until picked. Some spellings are not in the data. A version before this one that renames a trip drops the country and time zone from the shared copy. Trips that already have coordinates do not gain a time zone.
 
 **Changes if:** the service stops being free without a key, or the app stops being non-commercial.
 
@@ -5410,7 +5412,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 ### D-908 · Replaces D-034, D-035 · Extends D-882, D-705; cites D-906 · A booking is a field on an itinerary item (issue #1227, 2026-12-27)
 
-**Decision.** An item may hold `booking`: kind, status, company, number, reference, a `from` and `to` point with an IANA zone, arrival day and time, seats, class, and a `group` shared by the parts of one journey. The rest stays on the item: departure or check-in is its day and time, the last night of a stay is `endDate`, the address is `location`. Tonight's stay and the calendar file read it. The built-in trip's page still shows its own fixed data.
+**Decision.** An item may hold `booking`: kind, status, company, number, reference, a `from` and `to` point with an IANA zone, arrival day and time, seats, class, and a `group` shared by the parts of one journey. The rest stays on the item: departure or check-in is its day and time, the last night of a stay is `endDate`, the address is `location`. `/flights` on a custom trip lists and edits these, and tonight's stay, print and the calendar file read them. The built-in trip's page still shows its own fixed data.
 
 **Why.** Custom trips had nowhere to put a flight number or a hotel address. A separate bookings document would need its own sync, backup, export and deletion.
 
@@ -5420,11 +5422,22 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - Bad values are dropped field by field and never cost the item. Unknown fields and kinds are kept.
 - A booked stay without an `endDate` is one night. A plain hotel item still lasts until the next one.
 - Zone names stay limited to the built-in trip (D-906), so an item with its own offset shows none on a custom trip.
-- The reference is left out of the calendar file, and the assistant neither sees nor writes a booking.
+- With an arrival time, the form works out the duration from both zones and refuses an arrival before the departure. With neither zone set it uses the plain clock difference; with only one it stores no duration.
+- The reference is on the bookings page and in print. It is left out of the calendar file, and the assistant neither sees nor writes a booking.
 
 **Limits.** Moving a stay to another day keeps its old last night until it is edited. Changing a departure time in the planner moves the calendar entry's end but not the stored arrival. A build from before this decision keeps a booking but drops its merge stamp when it edits the item, so an older value can then win. When a deletion is merged with edits from two other devices, the order of the merges can still decide the result, as before.
 
 **Changes if:** bookings are imported from email, or need attachments or their own access rules.
+
+### D-923 · Amends D-278, D-279 · Only the built-in trip loads the built-in place list (issue #1228, 2026-12-31)
+
+**Decision.** Plan, Map and Travel fetch the built-in place list only when the built-in trip is open, before the screen first renders. On any other trip an item is no longer matched to a built-in place by its id either.
+
+**Offline.** The offline files still include the list on every trip, so the built-in trip keeps its pins without a connection. The build fails if anything else loads the list, if it is missing from the offline files, or if the check can no longer find it.
+
+**Limits.** An item that was added to another trip from a built-in place now shows at its city on Map and no longer on the day maps in Plan and Travel, which draw exact spots only. A day anchored to such a place shows no distances.
+
+**Changes if:** the built-in trip's content leaves the app.
 
 ### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
 
