@@ -16,12 +16,12 @@ import { sanitizePlaces, type MyPlace } from '@/core/places/model';
 
 /** Load + sanitize the persisted places (empty when absent/SSR/corrupt). Newest-first, capped. */
 export function loadMyPlaces(): MyPlace[] {
-  return sanitizePlaces(myPlacesStore.get<unknown>([]));
+  return sanitizePlaces(myPlacesStore.get<unknown>([]), { keepUnknownKeys: true });
 }
 
 /** Sanitize + persist the whole collection as JSON. No-op / never-throws under SSR or storage failure. */
 export function saveMyPlaces(places: MyPlace[]): boolean {
-  return myPlacesStore.set<MyPlace[]>(sanitizePlaces(places));
+  return myPlacesStore.set<MyPlace[]>(sanitizePlaces(places, { keepUnknownKeys: true }));
 }
 
 /**

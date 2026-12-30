@@ -43,6 +43,7 @@ import { legLabel } from '@/lib/leg-label';
 import { currentLegMarkers } from '@/lib/map-initial-view';
 import { visitedCountryFootprints } from '@/lib/visited-footprint';
 import { useFavorites } from '@/hooks/use-favorites';
+import { usePlacePins } from '@/hooks/use-my-places';
 import { useOnline } from '@/hooks/use-online';
 import { TRIP_DATES, formatDate } from '@/lib/trip-data';
 import { generateItemId } from '@/lib/item-id';
@@ -284,7 +285,8 @@ export default function MapSection() {
 
   // Every plan in time order with its placement: exact, approximate (district or city), or none.
   // `allRows` feeds the day panel; `overlayStops` is the deduped pin set.
-  const allRows = useMemo(() => buildItineraryPlacements(plans), [plans]);
+  const pins = usePlacePins();
+  const allRows = useMemo(() => buildItineraryPlacements(plans, pins), [plans, pins]);
   const overlayStops = useMemo(() => placementStops(allRows), [allRows]);
   // Which pin a row flies to: items sharing one coordinate collapse to ONE pin,
   // so a row must fly to its GROUP's pin, not to a marker that was never drawn.

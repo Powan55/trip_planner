@@ -79,7 +79,8 @@ import { normalizeModel } from '@/core/budget/model';
 import { sanitizeItems as sanitizeDocs } from '@/core/docs/model';
 import { sanitizeItems as sanitizePacking } from '@/core/packing/model';
 import { sanitizeItems as sanitizeShare } from '@/core/share/model';
-import { sanitizePlaces, type MyPlace } from '@/core/places/model';
+import { placePins, placeSourceId, sanitizePlaces, type MyPlace } from '@/core/places/model';
+import { resolvePlacement } from '@/lib/itinerary-map';
 import type { PhotoMeta } from '@/core/photos/model';
 import type { DayPlan } from '@/lib/trip-data';
 
@@ -234,6 +235,23 @@ describe('case 2: custom-trip round-trip lands under trip:{id}:* keys', () => {
     expect(res.ok).toBe(true);
     expect(localStorage.getItem('trip:custom-x:journal')).toBe(before);
     expect(localStorage.getItem(STORAGE_KEYS.journal)).toBeNull(); // NOT the default-pack key
+  });
+});
+
+describe('a saved place linked from the plan', () => {
+  it('comes back with its unknown fields, and the plan item still resolves to it', async () => {
+    const row = { ...SEED_PLACES[0], lat: 28.21, lng: 83.96, futureField: { a: 1 } };
+    const item = { id: 'it1', title: 'Coffee', category: 'food' as const, sourceId: placeSourceId(row.id) };
+    saveMyPlaces([row]);
+    savePlans([{ ...SEED_PLANS[0], items: [item] }]);
+    const file = await exportTripBackup(makeInMemoryBlobStore());
+
+    localStorage.clear();
+    expect((await importTripBackup(file, makeInMemoryBlobStore())).ok).toBe(true);
+
+    expect(loadMyPlaces()).toEqual([row]);
+    const [day] = loadPlans();
+    expect(resolvePlacement(day.items[0], day, placePins(loadMyPlaces()))).toMatchObject({ via: 'place', lat: 28.21, lng: 83.96 });
   });
 });
 

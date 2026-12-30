@@ -10,7 +10,7 @@ import { getActiveTraveler } from '@/lib/token-auth';
 import { getUserName } from '@/lib/identity';
 import { realClock } from '@/lib/trip-now';
 import { firstSyncStamp, nextSyncStamp } from '@/core/sync/stamp';
-import { addPlace, removePlace, type MyPlace } from '@/core/places/model';
+import { addPlace, placePins, removePlace, type MyPlace } from '@/core/places/model';
 
 /**
  * Reactive my-places store. A THIN React adapter over the framework-free places core
@@ -109,16 +109,21 @@ export function useMyPlaces(): MyPlacesStore {
 
   const add = useCallback(
     (input: NewPlaceInput) => {
+      // Undo hands back the whole removed row; `rest` carries the fields this build doesn't know.
+      const { rev: _rev, hlc: _hlc, deleted: _del, sourceUrl, resolvedUrl, lat, lng, note, ...rest } =
+        input as NewPlaceInput & Partial<MyPlace>;
+      void _rev; void _hlc; void _del;
       const place: MyPlace = {
+        ...rest,
         id: input.id ?? newId(),
         name: input.name,
         legId: input.legId,
         addedAt: input.addedAt ?? new Date().toISOString(),
-        ...(input.sourceUrl ? { sourceUrl: input.sourceUrl } : {}),
-        ...(input.resolvedUrl ? { resolvedUrl: input.resolvedUrl } : {}),
-        ...(typeof input.lat === 'number' ? { lat: input.lat } : {}),
-        ...(typeof input.lng === 'number' ? { lng: input.lng } : {}),
-        ...(input.note ? { note: input.note } : {}),
+        ...(sourceUrl ? { sourceUrl } : {}),
+        ...(resolvedUrl ? { resolvedUrl } : {}),
+        ...(typeof lat === 'number' ? { lat } : {}),
+        ...(typeof lng === 'number' ? { lng } : {}),
+        ...(note ? { note } : {}),
       };
       if (!syncEnabled()) {
         return commit((current) => addPlace(current, place));
@@ -195,6 +200,12 @@ export function useMyPlaces(): MyPlacesStore {
   );
 
   return { places, hydrated, addPlace: add, removePlace: remove, restoreMyPlaces };
+}
+
+/** Coordinates for plan items added from a saved place, keyed by the item's `sourceId`. */
+export function usePlacePins() {
+  const { value } = useMyPlacesStore();
+  return useMemo(() => placePins(value), [value]);
 }
 
 // Re-exported so tests/callers can compare byte-transport values directly.

@@ -88,9 +88,9 @@ const myPlaceSchema = z
 /** Read-boundary options. Absent ⇒ STRICT: a caller that does not ask gets the allowlist rebuild. */
 export interface SanitizeOptions {
   /**
-   * Retain keys this build does not declare (#138 / D-374). Set ONLY on the REMOTE read, where the
-   * sanitized row is merged and written straight back to Firestore. Never on a LOCAL path — the
-   * rebuild is what keeps the zero-egress guarantee structural rather than a discipline.
+   * Retain keys this build does not declare (#138 / D-374). Set on the remote read, in local
+   * storage and in the backup: a row that loses a newer build's fields here and is then stamped
+   * again (delete, undo, restore) would erase them for everyone.
    */
   keepUnknownKeys?: boolean;
 }
@@ -114,13 +114,11 @@ function cleanNum(v: unknown): number | undefined {
  * place. TOTAL — never throws.
  *
  * ── UNDECLARED keys: DROPPED by default, kept only for `keepUnknownKeys` (#138 / D-374) ────────
- * The default is the declared-field rebuild this has always been, and `.passthrough()` on the
- * schema buys nothing downstream because of it. That is correct on every LOCAL path
- * (`loadMyPlaces`/`saveMyPlaces`, backup). It is NOT correct at the REMOTE read: `docToPlaceRows`'
- * output is merged and written straight back up by `pushPlacesMerged`, so the strict rebuild let an
- * older client erase a newer one's fields from the server on every sync. Under the flag the row is
- * built by spreading the source and normalizing each DECLARED field on top, so validation is
- * identical either way — only undeclared keys differ.
+ * The default is the declared-field rebuild. Every production path passes the flag: the remote
+ * read, `loadMyPlaces`/`saveMyPlaces` and the backup. Their rows are all written back up sooner or
+ * later, so the strict rebuild let an older client erase a newer one's fields from the server.
+ * Under the flag the row is built by spreading the source and normalizing each DECLARED field on
+ * top, so validation is identical either way — only undeclared keys differ.
  */
 export function sanitizePlace(value: unknown, opts: SanitizeOptions = {}): MyPlace | null {
   const parsed = myPlaceSchema.safeParse(value);
@@ -238,6 +236,24 @@ export function addPlace(list: readonly MyPlace[], place: MyPlace): MyPlace[] {
 export function removePlace(list: readonly MyPlace[], id: string): MyPlace[] {
   const base = Array.isArray(list) ? list : [];
   return base.filter((p) => p.id !== id);
+}
+
+/** The `sourceId` of a plan item added from the place with this id. */
+export function placeSourceId(id: string): string {
+  return `myplace-${id}`;
+}
+
+/**
+ * Coordinates by `placeSourceId`, for placing linked plan items. Pass the RAW rows: a deleted row
+ * still pins its items. Out-of-range values are skipped, since one stops the whole map drawing.
+ */
+export function placePins(rows: readonly MyPlace[]): ReadonlyMap<string, { lat: number; lng: number }> {
+  const pins = new Map<string, { lat: number; lng: number }>();
+  for (const { id, lat, lng } of rows) {
+    if (lat === undefined || lng === undefined) continue;
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) pins.set(placeSourceId(id), { lat, lng });
+  }
+  return pins;
 }
 
 // ── Country/leg assignment ─────────────────────────────────────────

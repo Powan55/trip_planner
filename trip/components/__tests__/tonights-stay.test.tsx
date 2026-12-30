@@ -21,6 +21,7 @@ vi.mock('@/components/itinerary-provider', () => ({
 }));
 
 import TonightsStay from '@/components/tonights-stay';
+import { saveMyPlaces } from '@/core/places/storage';
 
 let root: Root | null = null;
 let container: HTMLElement | null = null;
@@ -39,6 +40,7 @@ afterEach(() => {
   root = null;
   container = null;
   items = [STAY];
+  localStorage.clear();
 });
 
 describe('TonightsStay', () => {
@@ -51,6 +53,15 @@ describe('TonightsStay', () => {
     expect(a.getAttribute('href')).toContain('google.com/maps');
     expect(a.getAttribute('rel')).toContain('noopener');
     expect(el.querySelector('button')!.textContent).toBe('Copy address');
+  });
+
+  it("links to the saved place's coordinate, or the item's own when it has one", () => {
+    saveMyPlaces([{ id: 'p1', name: 'Hotel', legId: 'nepal', addedAt: '2026-07-01', lat: 27.5, lng: 85.5 }]);
+    items = [{ ...STAY, sourceId: 'myplace-p1' }];
+    expect(render('2026-12-11').querySelector('a')!.getAttribute('href')).toContain('query=27.5,85.5');
+    act(() => root!.unmount());
+    items = [{ ...STAY, sourceId: 'myplace-p1', lat: 27.1, lng: 85.1 }];
+    expect(render('2026-12-11').querySelector('a')!.getAttribute('href')).toContain('query=27.1,85.1');
   });
 
   it('renders nothing with no hotel item on or before the date', () => {

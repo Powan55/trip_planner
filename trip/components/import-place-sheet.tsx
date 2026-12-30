@@ -18,7 +18,7 @@ import { dayInText } from '@/core/dates';
 import { getActiveTrip } from '@/core/trips';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import { useMyPlaces } from '@/hooks/use-my-places';
-import { inferLegId, isGooglePlaceUrl } from '@/core/places/model';
+import { inferLegId, isGooglePlaceUrl, placeSourceId } from '@/core/places/model';
 import { resolvePlaceLink } from '@/lib/place-resolve';
 import { isSafeHref } from '@/lib/safe-href';
 
@@ -191,17 +191,9 @@ export default function ImportPlaceSheet({ open, initialUrl, urlEditable = false
         id: generateItemId(),
         title: trimmedName,
         category,
-        sourceId: `myplace-${id}`,
+        sourceId: placeSourceId(id),
         sourceType: 'recommendation',
-        // The actual link->pin bug: coords were resolved into local state (already used
-        // above to pre-select the country leg) but never carried onto the plan item itself, so
-        // even a perfect resolve produced no marker. stopMarkerFor (lib/itinerary-map.ts) already
-        // prefers a manual pin over the name/sourceId join, so passing them through here is the
-        // whole fix — the item plots immediately and the pin is reload-persistent like any other
-        // item's lat/lng. Both undefined
-        // is a no-op, same as never setting the field.
-        lat: coords.lat,
-        lng: coords.lng,
+        // No lat/lng: the map reads the place through sourceId, and a copy here would not follow it.
       })) {
       toast.success(`Saved “${trimmedName}” and added it to ${dayInText(selectedDate)}`);
     } else {

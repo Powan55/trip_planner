@@ -6,7 +6,7 @@
  * is touched only inside `gateway.ts`, and every persisted key literal is declared only in
  * `STORAGE_KEYS`. It lives in this SEPARATE module (not inside `gateway.ts`) purely for bundle reasons,
  * exactly like `core/storage/travel-mode-store.ts`: `gateway.ts` is in the app-wide First Load chunk,
- * whereas only the non-shared, lazy My Places island + import sheet use this accessor, so splitting it
+ * whereas only lazy screens (saved places, the import sheet, the maps, tonight's stay) use this accessor, so splitting it
  * out keeps the shared chunk byte-stable and the route budgets at the 107 kB line.
  *
  * The gateway is byte-transport only: it does NOT know the `MyPlace` shape — the value
