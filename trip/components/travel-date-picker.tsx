@@ -20,6 +20,7 @@ import { TRIP_DATE_LABEL, TRIP_DATES_PENDING, formatDateLong, getCountryForDate 
 import { getNow, getTodayInTrip, type TripToday } from '@/lib/trip-now';
 import { useTravelTick } from '@/lib/travel-tick';
 import { resolveTravelDate } from '@/lib/travel-date';
+import { withCuratedMarkers } from '@/lib/with-curated-markers';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import TravelDayStrip from '@/components/travel-day-strip';
 import TravelHeroCard from '@/components/travel-hero-card';
@@ -58,7 +59,7 @@ const TravelTonightCard = dynamic(() => import('@/components/travel-tonight-card
 // The day's map (a collapsed <details> hosting the existing <PlanDayMap>). Same nested
 // dynamic(ssr:false) island pattern as the three above: its own chunk, and the maplibre
 // runtime inside it stays interaction-lazy because the pane only renders once the row is opened.
-const TravelDayMap = dynamic(() => import('@/components/travel-day-map'), {
+const TravelDayMap = dynamic(() => import('@/components/travel-day-map').then(withCuratedMarkers), {
   ssr: false,
   loading: () => (
     <div className="load mx-auto mt-4 min-h-tap max-w-2xl">
