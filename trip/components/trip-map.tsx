@@ -38,9 +38,10 @@ import { footprintsToGeoJSON, type CountryFootprint } from '@/lib/visited-footpr
 import { MAP_PIN_DND_TYPE } from '@/lib/day-anchor';
 import { prefersReducedMotion } from '@/lib/motion';
 import { withBasePath } from '@/lib/base-path';
-import { getActiveTrip, isDefaultTrip } from '@/core/trips';
+import { getActiveTrip, isDefaultTrip, PLACEHOLDER_DATE } from '@/core/trips';
 import { getActiveTripCityCoord, getKnownTrip } from '@/core/trips/registry';
 import { cityCoord } from '@/lib/city-coords';
+import { visitedCountryLine } from '@/lib/leg-label';
 import OptimizedImage from '@/components/optimized-image';
 import AddToPlanButton from '@/components/add-to-plan-button';
 import { useFavorites } from '@/hooks/use-favorites';
@@ -335,7 +336,7 @@ export function ItineraryStopPopupContent({ stop }: { stop: DayStop }) {
           is, and which stop of that day this pin is. The pin shows the second one, so the
           popup has to confirm it or the number on the canvas is unverifiable. */}
       <h3 className="pr pr--l text-ink-hi">
-        Day <span className="num">{stop.day}</span> · Stop <span className="num">{stop.seq}</span>
+        {stop.date !== PLACEHOLDER_DATE && <>Day <span className="num">{stop.day}</span> · </>}Stop <span className="num">{stop.seq}</span>
         <span className="pr pr--lo ml-1.5">
           {stop.items.length} {stop.items.length === 1 ? 'plan' : 'plans'} here
         </span>
@@ -453,9 +454,9 @@ export interface TripMapProps {
 }
 
 // Client-only component, so reading the active trip at module load is safe.
-const TRIP_MAP_ARIA_LABEL = `Interactive map of trip destinations across ${getActiveTrip()
-  .legs.map((leg) => leg.countryLabel)
-  .join(' and ')}`;
+const TRIP_MAP_ARIA_LABEL = `Interactive map of trip destinations across ${visitedCountryLine(
+  getActiveTrip().legs.map((leg) => leg.countryLabel),
+)}`;
 
 // The MapLibre engine: markers, route, popups and camera. Hosts own the chrome (filters,
 // fullscreen). The dynamic import below is the only way maplibre-gl gets loaded.

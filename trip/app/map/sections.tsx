@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import SectionSkeleton from '@/components/section-skeleton';
 import MapIslandBoundary from '@/components/map-island-boundary';
+import { visitedCountryLine } from '@/lib/leg-label';
 import { withCuratedMarkers } from '@/lib/with-curated-markers';
 
 // The literal default copy (#617's a375c95): SSR always resolves the default pack
@@ -22,7 +23,7 @@ const DEFAULT_MAP_SUBTITLE =
  */
 export function mapSubtitleFor(legs: { countryLabel: string }[], isDefault: boolean): string {
   if (isDefault) return DEFAULT_MAP_SUBTITLE;
-  const places = legs.map((leg) => leg.countryLabel).join(' and ');
+  const places = visitedCountryLine(legs.map((leg) => leg.countryLabel));
   return `Attractions, food, photo spots, and hotels across ${places} — filter by category or overlay your own itinerary.`;
 }
 

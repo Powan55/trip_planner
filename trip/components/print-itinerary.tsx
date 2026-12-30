@@ -3,7 +3,7 @@
 import { useItineraryContext } from '@/components/itinerary-provider';
 import PrintButton from '@/components/print-button';
 import { offsetForDate, TRIP_DATES_PENDING } from '@/core/dates';
-import { getActiveTrip, isDefaultTrip } from '@/core/trips';
+import { getActiveTrip, isDefaultTrip, PLACEHOLDER_DATE } from '@/core/trips';
 import { JOURNEYS, BOOKED_STAYS } from '@/lib/booking-data';
 import { bookingLines, checkOutDay } from '@/lib/booking';
 import { describeItemTime } from '@/lib/item-time-display';
@@ -140,9 +140,8 @@ export default function PrintItinerary() {
 
         {days.map((day, i) => {
           // A leg change starts a fresh sheet (`break-before: page`), so Nepal and Japan
-          // come off the printer as two documents. `country` is the LEG id, which is
-          // 'main' for the whole of a custom trip — one leg, so no break ever fires and a
-          // custom trip prints continuously. That is the right answer, not a fallback.
+          // come off the printer as two documents. `country` is the LEG id. A custom trip
+          // with several countries breaks at each change too; with one it prints continuously.
           const legStart = i > 0 && day.country !== days[i - 1].country;
           // Same args the planner passes (`lib/phase-of-day.ts`): the day's own date plus its
           // place offset, so the chronological sort is instant-accurate on the legs and on the
@@ -170,7 +169,7 @@ export default function PrintItinerary() {
                   WebkitPrintColorAdjust: 'exact',
                 }}
               >
-                <span className="print-day-n">Day {i + 1}</span>
+                {day.date !== PLACEHOLDER_DATE && <span className="print-day-n">Day {i + 1}</span>}
                 <span>{formatDateLong(day.date)}</span>
                 <span className="print-meta">
                   {dayPlaceLabel(day)}
