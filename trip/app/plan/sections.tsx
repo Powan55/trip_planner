@@ -8,8 +8,9 @@
 import dynamic from 'next/dynamic';
 import LazyVisible from '@/components/lazy-visible';
 import SectionSkeleton from '@/components/section-skeleton';
+import { withCuratedMarkers } from '@/lib/with-curated-markers';
 
-export const CalendarPlanner = dynamic(() => import('@/components/calendar-planner'), {
+export const CalendarPlanner = dynamic(() => import('@/components/calendar-planner').then(withCuratedMarkers), {
   ssr: false,
   loading: () => <SectionSkeleton height="44rem" count={4} />,
 });

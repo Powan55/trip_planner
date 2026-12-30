@@ -18,12 +18,7 @@ import {
   Globe,
   Sun,
 } from 'lucide-react';
-import {
-  MAP_MARKERS,
-  MARKER_CATEGORIES,
-  type MapMarker,
-  type MarkerCategory,
-} from '@/lib/map-data';
+import type { MapMarker, MarkerCategory } from '@/lib/map-data';
 import {
   buildItineraryPlacements,
   placementStops,
@@ -124,7 +119,7 @@ const curatedHitsOf = (markers: MapMarker[]): SearchHit[] =>
  * saved count and chips too. Waits for mount because the trip pointer is in localStorage.
  */
 function curatedFor(mounted: boolean): MapMarker[] {
-  return mounted && !isDefaultTrip() ? [] : MAP_MARKERS;
+  return mounted && !isDefaultTrip() ? [] : [...MARKER_BY_ID.values()];
 }
 
 export default function MapSection() {
@@ -597,7 +592,7 @@ export default function MapSection() {
 
   const handleFilter = (value: FilterValue) => setFilter(value);
 
-  const filters: FilterValue[] = ['All', ...MARKER_CATEGORIES];
+  const filters: FilterValue[] = ['All', ...(Object.keys(CATEGORY_STYLES) as MarkerCategory[])];
   // the badge counts EXACTLY-placed plans against all plans. "N of M stops shown"
   // died with — every plan is shown now, so that ratio could never fail again.
   const exactCount = useMemo(

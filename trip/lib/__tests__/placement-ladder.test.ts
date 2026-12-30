@@ -7,6 +7,7 @@ import {
   AREA_INDEX,
   MARKER_BY_ID,
 } from '@/lib/itinerary-map';
+import '@/lib/curated-markers';
 import { SAMPLE_ITINERARY } from '@/lib/sample-itinerary';
 import { CITY_COORDS } from '@/lib/city-coords';
 import type { DayPlan, ItineraryItem } from '@/lib/trip-data';

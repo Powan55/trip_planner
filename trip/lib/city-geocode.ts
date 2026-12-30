@@ -1,6 +1,6 @@
 /**
  * City names to places, through Open-Meteo's geocoder (free, no key). Not Nominatim: its terms
- * forbid automatic lookups. Loaded with a dynamic import to stay off the first-load bundle.
+ * forbid automatic lookups. Outside /trips it is loaded with a dynamic import to stay off the first-load bundle.
  */
 import { foldPlaceName, tidyPlaceName } from '@/core/places/visited';
 import {
@@ -38,6 +38,7 @@ export interface PlaceSearchOptions {
   timeoutMs?: number;
   /** Rows asked for; the service allows 100 at most. */
   count?: number;
+  signal?: AbortSignal;
 }
 
 /** Reply to clean rows. A bad name or coordinate drops the row, a bad optional field only itself. */
@@ -72,7 +73,7 @@ export function parsePlaces(body: unknown): FoundPlace[] {
 /** Never throws. A name the app would not store as a place gets no results and no request. */
 export async function searchPlaces(
   query: string,
-  { fetchImpl = fetch, timeoutMs = PLACE_SEARCH_TIMEOUT_MS, count = 10 }: PlaceSearchOptions = {},
+  { fetchImpl = fetch, timeoutMs = PLACE_SEARCH_TIMEOUT_MS, count = 10, signal }: PlaceSearchOptions = {},
 ): Promise<PlaceSearchOutcome> {
   const name = tidyPlaceName(query);
   if (!name.ok) return { status: 'ok', places: [], full: false };
@@ -81,7 +82,9 @@ export async function searchPlaces(
   const params = new URLSearchParams({ name: name.value, count: String(count), language: 'en', format: 'json' });
   const controller = new AbortController();
   // No reason passed: hooks/use-online.ts takes anything but a plain abort for an outage.
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, timeoutMs);
+  signal?.addEventListener('abort', abort, { once: true });
   try {
     const res = await fetchImpl(`${PLACE_SEARCH_URL}?${params}`, { signal: controller.signal });
     if (!res.ok) return { status: 'failed' };

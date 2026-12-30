@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import SectionSkeleton from '@/components/section-skeleton';
 import MapIslandBoundary from '@/components/map-island-boundary';
+import { withCuratedMarkers } from '@/lib/with-curated-markers';
 
 // The literal default copy (#617's a375c95): SSR always resolves the default pack
 // (core/storage/gateway.ts), so pre-mount / on the default trip this stays the exact
@@ -46,7 +47,7 @@ export function MapHeroSubtitle() {
   return <>{subtitle}</>;
 }
 
-const MapSectionIsland = dynamic(() => import('@/components/map-section'), {
+const MapSectionIsland = dynamic(() => import('@/components/map-section').then(withCuratedMarkers), {
   ssr: false,
   loading: () => <SectionSkeleton height="60vh" count={2} />,
 });
