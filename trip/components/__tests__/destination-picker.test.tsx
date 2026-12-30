@@ -41,6 +41,7 @@ const REPLIES: Record<string, unknown[]> = {
     row('Hong Kong', undefined, 'HK', 'Asia/Hong_Kong', 22.27832, 114.17469, 'PPLC'),
     row('Hong Kong', undefined, 'HK', 'Asia/Hong_Kong', 22.25, 114.16667, 'PCLS'),
     row('Hong Kong', undefined, 'HK', 'Asia/Hong_Kong', 22.26, 114.18, 'ISL'),
+    { name: 'Hong Kong', latitude: 1, longitude: 1, feature_code: 'PPL' },
   ],
 };
 
@@ -162,11 +163,10 @@ describe('picking a destination', () => {
     await press('ArrowUp');
     await press('Enter');
     expect(chosen()[0]).toContain('Not found yet.');
-    expect(chosen()[1]).toBe('Springfield Illinois, United States');
-    expect(document.querySelector('[aria-label="Remove Springfield, Illinois"]')).not.toBeNull();
+    expect(chosen()[1]).toBe('Springfield, Illinois United States');
   });
 
-  it('shows one line for places that read the same', async () => {
+  it('shows one line for places that read the same, and none for one that does not say where it is', async () => {
     await search('Hong Kong');
     expect(options()).toEqual(['Hong Kong Hong Kong']);
   });
@@ -192,12 +192,12 @@ describe('typing without picking', () => {
     expect(config.cityCoords).toBeUndefined();
   });
 
-  it('lets Enter in an empty box submit once a place is chosen', async () => {
+  it('never submits on Enter, not even from an empty box', async () => {
     expect(box().required).toBe(true);
     await type('Lima');
     await press('Enter');
     expect(box().required).toBe(false);
-    expect(await press('Enter')).toBe(true);
+    expect(await press('Enter')).toBe(false);
   });
 
   it('leaves the Enter that ends a composition alone', async () => {
@@ -221,10 +221,13 @@ describe('typing without picking', () => {
 
   it('removes a place and returns to the box', async () => {
     await type('Lima, Arequipa');
+    expect(status()).toBe('Commas separate places. This adds 2.');
     await press('Enter');
+    await search('Cusco');
     await act(async () => document.querySelector<HTMLElement>('[aria-label="Remove Lima"]')!.click());
     expect(chosen()).toHaveLength(1);
     expect(status()).toBe('Removed Lima.');
+    expect(options()).toEqual([]);
     expect(document.activeElement).toBe(box());
   });
 });

@@ -19,6 +19,8 @@ export interface ChosenPlace {
 const countryOf = (p: FoundPlace) => (p.countryCode && countryName(p.countryCode)) || p.country || p.countryCode;
 const detailOf = (p: FoundPlace) => [p.region, countryOf(p)].filter(Boolean).join(', ');
 const labelOf = (p: FoundPlace) => [p.name, detailOf(p)].filter(Boolean).join(', ');
+/** What the city text leaves unsaid; every name `addPicked` gives is the start of the label. */
+const restOf = (city: string, p: FoundPlace) => labelOf(p).slice(city.length).replace(/^, /, '');
 
 /** Adds comma-separated names as typed. Repeating a chosen name means the same place again. */
 export function addTyped(places: ChosenPlace[], text: string): ChosenPlace[] {
@@ -38,11 +40,12 @@ function addPicked(places: ChosenPlace[], match: FoundPlace): ChosenPlace[] {
   return [...places, { city, match }];
 }
 
-/** Towns and islands only, one row per visible text, in the order of the reply. */
+/** Towns and islands that say where they are, one row per visible text, in the order of the reply. */
 function optionsFrom(places: FoundPlace[]): FoundPlace[] {
   const labels = new Set<string>();
   return places
-    .filter((p) => /^(PPL|ISL)/.test(p.featureCode ?? '') && !labels.has(labelOf(p)) && labels.add(labelOf(p)))
+    .filter((p) => /^(PPL|ISL)/.test(p.featureCode ?? '') && detailOf(p))
+    .filter((p) => !labels.has(labelOf(p)) && labels.add(labelOf(p)))
     .slice(0, OPTIONS_MAX);
 }
 
@@ -74,7 +77,7 @@ export default function DestinationPicker({
   text: string;
   onText: (text: string) => void;
 }) {
-  const [search, setSearch] = useState<Search>();
+  const [answer, setAnswer] = useState<{ to: string; search: Search }>();
   const [active, setActive] = useState(-1);
   const [focused, setFocused] = useState(false);
   const [note, setNote] = useState('');
@@ -83,6 +86,8 @@ export default function DestinationPicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const stopSearch = useRef(() => {});
+  // A key can arrive before the effect below has cleared the answer to the previous text.
+  const search = answer?.to === text ? answer.search : undefined;
 
   useEffect(() => {
     const query = text.trim();
@@ -90,15 +95,18 @@ export default function DestinationPicker({
     if (query.length < 2 || query.includes(',')) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      setSearch({ status: 'searching' });
+      setAnswer({ to: text, search: { status: 'searching' } });
       const reply = await searchPlaces(query, { signal: controller.signal });
       if (controller.signal.aborted) return;
-      setSearch(reply.status === 'ok' ? { status: 'ok', options: optionsFrom(reply.places) } : reply);
+      setAnswer({
+        to: text,
+        search: reply.status === 'ok' ? { status: 'ok', options: optionsFrom(reply.places) } : reply,
+      });
     }, SEARCH_DELAY_MS);
     const stop = () => {
       clearTimeout(timer);
       controller.abort();
-      setSearch(undefined);
+      setAnswer(undefined);
       setActive(-1);
     };
     stopSearch.current = stop;
@@ -111,6 +119,7 @@ export default function DestinationPicker({
 
   const options = focused && search?.status === 'ok' ? search.options : [];
   const open = options.length > 0;
+  const listed = text.includes(',') ? addTyped([], text).length : 0;
 
   const add = (next: ChosenPlace[]) => {
     onPlaces(next);
@@ -119,6 +128,7 @@ export default function DestinationPicker({
   };
 
   const remove = (index: number) => {
+    stopSearch.current();
     onPlaces(places.filter((_, i) => i !== index));
     setNote(`Removed ${places[index].city}.`);
     inputRef.current?.focus();
@@ -128,10 +138,10 @@ export default function DestinationPicker({
     // Safari reports the Enter that ends a composition as keyCode 229 with isComposing false.
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter') {
-      const next = open && options[active] ? addPicked(places, options[active]) : addTyped(places, text);
-      if (next.length === places.length) return;
+      // Always, so a second press never creates the trip by accident.
       e.preventDefault();
-      add(next);
+      const next = open && options[active] ? addPicked(places, options[active]) : addTyped(places, text);
+      if (next.length > places.length) add(next);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       stopSearch.current();
@@ -184,6 +194,9 @@ export default function DestinationPicker({
             id={listId}
             role="listbox"
             aria-label="Places found"
+            // Browsers make a scrolling list a tab stop, and this one closes when the input loses focus.
+            tabIndex={-1}
+            onMouseDown={(e) => e.preventDefault()}
             data-testid="destination-options"
             className="absolute z-20 mt-1.5 w-full max-h-72 overflow-y-auto rounded-r1 bg-[rgb(var(--surface-low))] border-hair border-[color:var(--border-ui)]"
           >
@@ -193,8 +206,6 @@ export default function DestinationPicker({
                 id={`${listId}-${i}`}
                 role="option"
                 aria-selected={i === active}
-                // Keeps the focus in the input, so the list is still there for the click.
-                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => add(addPicked(places, place))}
                 className={`min-h-tap cursor-pointer break-words px-3 py-2.5 text-t-body border-b-hair border-[color:hsl(var(--border))] last:border-b-0 ${i === active ? 'bg-[rgb(62_216_255_/_0.10)] text-ink-hi shadow-[inset_3px_0_0_hsl(var(--accent))]' : 'text-ink-hi hover:bg-white/5'}`}
               >
@@ -205,7 +216,7 @@ export default function DestinationPicker({
         )}
       </div>
       <p role="status" data-testid="destination-status" className="text-t-sm text-ink-mid">
-        {search ? searchText(search) : note}
+        {search ? searchText(search) : listed ? `Commas separate places. This adds ${listed}.` : note}
       </p>
       {places.length > 0 && (
         <ol aria-label="Chosen destinations" data-testid="destination-chosen" className="flex flex-col">
@@ -215,10 +226,10 @@ export default function DestinationPicker({
               className="flex min-h-tap items-center gap-2 border-b-hair border-border py-1 last:border-b-0"
             >
               <span className="min-w-0 flex-1 break-words text-t-body text-ink-hi">
-                {match?.name ?? city}{' '}
+                {city}{' '}
                 <span className="text-t-sm text-ink-mid">
                   {match
-                    ? detailOf(match)
+                    ? restOf(city, match)
                     : `Not found yet. No weather, map position or time zone until it is.${online ? '' : ' We look it up when you are online.'}`}
                 </span>
               </span>
