@@ -5429,9 +5429,9 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** bookings are imported from email, or need attachments or their own access rules.
 
-### D-919 · Replaces D-009, D-072, D-291, D-334, and D-235 section 2; ends D-294; amends D-245, D-606, D-676; keeps D-100, D-246, D-515 · Light and dark themes, and a colour for each trip (issue #1238, 2026-12-31)
+### D-919 · Replaces D-009, D-072, D-291, D-334, and D-235 section 2; will end D-294; amends D-245, D-606, D-676; keeps D-100, D-246, D-515 · Light and dark themes, and a colour for each trip (issue #1238, 2026-12-31)
 
-**Decision.** The app has a light and a dark theme. Controls are neutral: a button is the text colour with page-coloured text, and focus is a blue ring with a gap. Colour belongs to trips. Each trip will get one of seven named colours for its line, stations and cover, in place of country colours. There are two text tones instead of three, and one typeface, Archivo.
+**Decision.** The app will have a light and a dark theme; only the dark one is built. Controls are neutral: a button is the text colour with page-coloured text, and focus is a blue ring with a gap. Colour belongs to trips. Each trip will get one of seven named colours for its line, stations and cover, in place of country colours. There are two text tones instead of three, and one typeface, Archivo.
 
 **Which theme people get.** Dark, until every screen is converted. The switch then opens and follows the phone unless the person chooses. Dark is also what a missing or damaged value gives.
 
@@ -5441,7 +5441,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Why.** The dark-only rule was made for one trip and one look. The planner is now for any trip, read outdoors and indoors. Two country colours cannot describe a trip to a third country, and a coloured button competes with the colour that says which trip you are in.
 
-**Contrast.** The floors of D-100 and D-246 hold in both themes. `scripts/contrast-tokens.mjs` holds one palette per theme and checks every pair in it; the light palette and the trip colours join it when they ship. The month-tinted background is removed, so the pixel is the token. Four map greys are lighter than the design's, because its values fell under the map's own minimums on the new page colour.
+**Contrast.** The floors of D-100 and D-246 must hold in each theme that ships. `scripts/contrast-tokens.mjs` holds one palette per theme and checks every pair in it; the light palette and the trip colours join it when they ship. The month-tinted background is removed, so the pixel is the token. Four map greys are lighter than before, because the old ones fell under the map's minimums on the new page colour.
 
 **Limits.**
 - The focus ring and some trip colours are close or equal, so the ring always needs its gap.
@@ -5454,6 +5454,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Shipped so far.** The dark palette, neutral controls and Archivo.
 
 **Changes if:** the last screen is converted, which opens the switch; or a trip needs more than one colour.
+
 ### D-923 · Amends D-278, D-279 · Only the built-in trip loads the built-in place list (issue #1228, 2026-12-31)
 
 **Decision.** Plan, Map and Travel fetch the built-in place list only when the built-in trip is open, before the screen first renders. On any other trip an item is no longer matched to a built-in place by its id either.

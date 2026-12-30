@@ -1984,7 +1984,7 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
     color: var(--text-hi);
     border-color: var(--text-hi);
   }
-  .btn--2:hover { background: rgb(var(--surface-raised)); }
+  .btn--2:hover { background: rgb(var(--surface-overlay)); }
   .btn:disabled,
   .btn[disabled] {
     background: rgb(var(--surface-overlay));

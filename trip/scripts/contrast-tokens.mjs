@@ -98,6 +98,8 @@ function themePairs({ c, lineTint }) {
     ['-- CONTROLS --'],
     ['page colour on ink (button)', c.page, c.ink, 4.5],
     ['page colour on text-mid (button hover)', c.page, c.mid, 4.5],
+    ['outline button label on its hover fill (overlay)', c.ink, c.overlay, 4.5],
+    ['outline button edge vs its hover fill, 1.4.11', c.ink, c.overlay, 3],
     ['text-lo on overlay (disabled button)', c.mid, c.overlay, 4.5],
     ['control edge vs page, 1.4.11', c.borderUI, c.page, 3],
     ['control edge vs panel, 1.4.11', c.borderUI, c.panel, 3],
@@ -128,10 +130,24 @@ function themePairs({ c, lineTint }) {
 // These run in dark only: photographs, the parchment page and the fixed content colours do not
 // follow the theme.
 const D = THEMES.dark.c;
+
+// Every translucent stop of each scrim, in source order. The ratios use these numbers, and the
+// mirror pass at the end checks them against the rule itself in globals.css.
+const SCRIMS = {
+  '.hero-scrim': { ink: '--surface', stops: [0.9, 0.84, 0.84, 0.92] },
+  // The first three stops are the flat scrim under the navbar, the rest the band ramp.
+  '.photo-header__scrim': { ink: '--scrim-ink-rgb', stops: [0.62, 0.62, 0, 0.52, 0.56, 0.86, 0.94] },
+  '.photo-header__body': { ink: '--scrim-ink-rgb', stops: [0, 0.62, 0.78] },
+  '.door-wall-scrim': { ink: '--scrim-ink-rgb', stops: [0.76] },
+  '.plate .ramp': { ink: '--scrim-ink-rgb', stops: [0, 0, 0.72, 0.88, 0.97] },
+  '.plate .chip': { ink: '--surface', stops: [0.86] },
+};
+const stopsOf = selector => SCRIMS[selector].stops;
+
 // Hero text over the photo, at the scrim's floor. Sized against pure white, because the
 // custom-trip gradient and the SVG fallback have no darken cap.
-const heroFloor = over(D.page, '#FFFFFF', 0.84);
-const heroTop = over(D.page, '#FFFFFF', 0.90);
+const heroFloor = over(D.page, '#FFFFFF', Math.min(...stopsOf('.hero-scrim')));
+const heroTop = over(D.page, '#FFFFFF', stopsOf('.hero-scrim')[0]);
 // Must-See stamp on an ungraded guide photo, so worst case is pure white.
 const stampScrim = over(F.scrimInk, '#FFFFFF', 0.9);
 
@@ -142,22 +158,26 @@ const stampScrim = over(F.scrimInk, '#FFFFFF', 0.9);
 // hdrMin is the worst case (.52 under .62). Changing the 92px padding or the 68px stop
 // invalidates it.
 const hdr = (cap, scrimA, floorA) => over(F.scrimInk, grain(over(F.scrimInk, cap, scrimA)), floorA);
-const npHdrMin = hdr(F.duoNpHigh, 0.52, 0.62);
-const jpHdrMin = hdr(F.duoJpHigh, 0.52, 0.62);
-const npHdrRest = hdr(F.duoNpHigh, 0.86, 0.78);
-const jpHdrRest = hdr(F.duoJpHigh, 0.86, 0.78);
+const [, , , bandTop, , bandRest] = stopsOf('.photo-header__scrim');
+const [, textFloor, textRest] = stopsOf('.photo-header__body');
+const npHdrMin = hdr(F.duoNpHigh, bandTop, textFloor);
+const jpHdrMin = hdr(F.duoJpHigh, bandTop, textFloor);
+const npHdrRest = hdr(F.duoNpHigh, bandRest, textRest);
+const jpHdrRest = hdr(F.duoJpHigh, bandRest, textRest);
 
 // .plate: ramp stops are offsets from --plate-split, so the caption row line always lands at
 // 0.72 + (4/12) * 0.16 = 0.773 whatever the split. plate-ramp-frame.test.ts checks the CSS
 // keeps tracking it. No duotone cap on plates, so the worst pixel is white.
-const plateRow = grain(over(F.scrimInk, '#FFFFFF', 0.72 + (4 / 12) * (0.88 - 0.72)));
+const [, , rampLo, rampHi] = stopsOf('.plate .ramp');
+const plateRow = grain(over(F.scrimInk, '#FFFFFF', rampLo + (4 / 12) * (rampHi - rampLo)));
 // .plate .chip gets its own ground, measured on bare white since the chip can sit above the ramp.
-const plateChip = grain(over(D.page, '#FFFFFF', 0.86));
+const plateChip = grain(over(D.page, '#FFFFFF', stopsOf('.plate .chip')[0]));
 
 // The sign-in view: the auth card floats over the Nepal-graded cover under a flat scrim. The
 // panel's edge is checked against both ends of the photo (D-332).
-const doorWall = grain(over(F.scrimInk, F.duoNpHigh, 0.76));
-const doorWallLo = grain(over(F.scrimInk, F.duoNpShadow, 0.76));
+const [doorAlpha] = stopsOf('.door-wall-scrim');
+const doorWall = grain(over(F.scrimInk, F.duoNpHigh, doorAlpha));
+const doorWallLo = grain(over(F.scrimInk, F.duoNpShadow, doorAlpha));
 
 // Screened country tint: color-mix(country 14%, panel).
 const npScreen = grain(over(F.npA, D.panel, 0.14));
@@ -301,7 +321,16 @@ function declarations(css) {
   return bySelector;
 }
 
-const DECLS = declarations(readFileSync(resolve(APP_ROOT, 'app/globals.css'), 'utf8'));
+const CSS = readFileSync(resolve(APP_ROOT, 'app/globals.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const DECLS = declarations(CSS);
+
+/** The `background` of every rule naming exactly this selector, as `ink/alpha` stops. */
+function scrimRules(selector) {
+  return [...CSS.matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+    .filter(m => m[1].split(',').some(s => s.replace(/\s+/g, ' ').trim() === selector))
+    .flatMap(m => [...m[2].matchAll(/(?:^|[;\s])background(?:-color|-image)?\s*:([^;]+)/g)].map(b => b[1]))
+    .map(bg => [...bg.matchAll(/rgb\(\s*var\((--[\w-]+)\)\s*\/\s*([^)]+?)\s*\)/g)].map(s => `${s[1]}/${+s[2]}`).join(' '));
+}
 const TW_SRC = readFileSync(resolve(APP_ROOT, 'tailwind.config.ts'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/^\s*\/\/.*$/gm, '');
@@ -376,8 +405,11 @@ const MIRROR = [
   ...FIXED_MIRROR.map(([name, key, form]) => [':root', name, F[key], form]),
 ];
 
-// The six status accents are measured through the line colour they point at.
+// Measured through the token they point at: the surfaces components paint with, and the six
+// status accents.
 const ALIASES = {
+  '--surface': '--navy-900', '--surface-low': '--navy-850',
+  '--surface-raised': '--navy-800', '--surface-overlay': '--navy-700',
   '--marigold': '--line-ochre', '--coral': '--line-vermilion', '--mint': '--line-green',
   '--volt': '--line-blue', '--violet': '--line-violet', '--pink': '--line-magenta',
 };
@@ -418,6 +450,13 @@ for (const [name, target] of Object.entries(ALIASES)) {
   const declared = DECLS.get(':root')?.get(name);
   if (declared?.length === 1 && declared[0] === `var(${target})`) mirrored++;
   else mirrorProblems.push(`:root { ${name} } should be var(${target}), found ${declared?.join(' / ') ?? 'nothing'}`);
+}
+for (const [selector, { ink, stops }] of Object.entries(SCRIMS)) {
+  const rules = scrimRules(selector);
+  const want = stops.map(a => `${ink}/${a}`).join(' ');
+  if (rules.length === 1 && rules[0] === want) mirrored++;
+  else if (rules.length === 0) mirrorProblems.push(`${selector} has no background rule in app/globals.css, so its scrim is unmeasured`);
+  else mirrorProblems.push(`${selector} background is ${rules.join(' AND ')} but is measured as ${want}`);
 }
 for (const [family, step, key] of TW_MIRROR) {
   const declared = twColor(family, step);

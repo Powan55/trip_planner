@@ -812,7 +812,6 @@ function TripAccessGroup() {
                             <AlertDialogAction
                               data-testid="settings-access-promote-confirm"
                               onClick={() => changeRole(memberUid, 'owner')}
-                              className="btn btn--2"
                             >
                               Make owner
                             </AlertDialogAction>
