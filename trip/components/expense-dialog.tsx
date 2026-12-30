@@ -9,13 +9,13 @@ import { CATEGORY_COLORS, type ItineraryCategory } from '@/lib/trip-data';
 import { CATEGORY_ICON_MAP } from '@/components/category-icon';
 import {
   legCurrency, currencySymbol, formatMoney, parseAmountInput, MAX_AMOUNT,
-  BUDGET_CATEGORIES, LEGS, type Leg,
+  BUDGET_CATEGORIES, LEGS, isLeg, type CurrencyCode, type Leg,
 } from '@/core/budget/model';
 import { legLabel } from '@/lib/leg-label';
 import { useExpenses } from '@/hooks/use-expenses';
 import PhotoAttach from '@/components/photo-attach';
 import { overlayPanelMotion } from '@/lib/motion';
-import type { Expense } from '@/core/budget/expenses';
+import { expenseCurrency, type Expense } from '@/core/budget/expenses';
 import { useActiveTraveler } from '@/hooks/use-active-traveler';
 import { rosterForActiveTrip, rosterAccent } from '@/lib/token-auth';
 import { useModalKeys } from '@/hooks/use-modal-keys';
@@ -79,6 +79,8 @@ export default function ExpenseDialog({
   // sanitizes on write. Leg/category preset from the edit target else the props.
   const [amount, setAmount] = useState<string>('');
   const [leg, setLeg] = useState<Leg>(presetLeg);
+  // Kept apart from the leg: a stored row may be in another currency than its leg.
+  const [cur, setCur] = useState<CurrencyCode>(legCurrency(presetLeg));
   // `string`, not `ItineraryCategory` (#150): editing an expense whose category this build does
   // not recognise must not throw assigning `expense.category` below. The chip grid only ever
   // WRITES one of the 10 known values (`setCategory(cat)`, `cat: ItineraryCategory`), so a
@@ -95,6 +97,7 @@ export default function ExpenseDialog({
   // Re-seed the form whenever the dialog (re)opens, so a reused instance never shows stale values.
   useEffect(() => {
     if (!open) return;
+    setCur(expense ? expenseCurrency(expense) : legCurrency(presetLeg));
     if (expense) {
       setAmount(expense.amount > 0 ? String(expense.amount) : '');
       setLeg(expense.leg);
@@ -133,7 +136,6 @@ export default function ExpenseDialog({
   const panelRef = useRef<HTMLDivElement>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
 
-  const cur = legCurrency(leg);
   const sym = currencySymbol(cur);
   // An untouched prefilled amount is kept verbatim: imports may hold values the input bounds
   // reject (huge, sub-cent, fractional JPY), and a note-only edit must not round or block them.
@@ -147,6 +149,8 @@ export default function ExpenseDialog({
     if (parsedAmount === null) return; // guard (the button is also disabled)
     const value = parsedAmount;
     const trimmedNote = note.trim();
+    // On a leg this device does not know, `cur` is only a guess: keep what the row had.
+    const currency = isLeg(leg) ? cur : expense?.currency;
     // Split fields: ON ⇒ payer + members; OFF ⇒ undefined (add: dropped by sanitize = byte-identical
     // fast path; edit: explicitly CLEARS a previously-split expense back to the fast path).
     const splitOK = splitOn && splitMembers.length > 0;
@@ -159,6 +163,7 @@ export default function ExpenseDialog({
         leg,
         category,
         amount: value,
+        currency,
         date: presetDate,
         note: trimmedNote || undefined,
         ...splitFields,
@@ -169,6 +174,7 @@ export default function ExpenseDialog({
         leg,
         category,
         amount: value,
+        currency,
         date: presetDate,
         note: trimmedNote || undefined,
         ...splitFields,
@@ -276,7 +282,7 @@ export default function ExpenseDialog({
                   placeholder="0"
                   autoComplete="off"
                   aria-describedby={amount !== '' && !amountValid ? `${amountFieldId}-hint` : undefined}
-                  className={`w-full rounded-lg border border-[color:var(--border-ui)] bg-surface/60 py-2.5 pr-3 text-base text-white placeholder:text-ink-lo focus:outline-none focus-visible:border-ring/60 focus-visible:ring-2 focus-visible:ring-ring/60 ${sym === 'Rs' ? 'pl-9' : 'pl-8'}`}
+                  className={`w-full rounded-lg border border-[color:var(--border-ui)] bg-surface/60 py-2.5 pr-3 text-base text-white placeholder:text-ink-lo focus:outline-none focus-visible:border-ring/60 focus-visible:ring-2 focus-visible:ring-ring/60 ${sym.length > 2 ? 'pl-16' : sym.length > 1 ? 'pl-9' : 'pl-8'}`}
                 />
               </div>
               {amount !== '' && !amountValid && (
@@ -308,7 +314,10 @@ export default function ExpenseDialog({
                       key={l}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setLeg(l)}
+                      onClick={() => {
+                        setLeg(l);
+                        setCur(legCurrency(l));
+                      }}
                       data-testid={`expense-leg-${l}`}
                       className={`chip min-h-tap flex-1 justify-center px-4 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none ${
                         active ? 'chip--struck bg-white/5' : 'hover:bg-white/5 hover:text-ink-hi'

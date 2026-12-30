@@ -233,7 +233,7 @@ describe('pushChunkMerged — transactional read→merge→set does NOT clobber 
     fake.setDocData(`trips/${TRIP_ID}/expenses/nepal`, { leg: 'nepal', items: [fromPeer] });
     // Exactly what the local slot holds after saveExpenses()/loadExpenses() — no hand-editing.
     const localRows = sanitizeExpenses([fromPeer]);
-    expect(localRows[0]).not.toHaveProperty('currency'); // the strip really happened
+    expect(localRows[0]).not.toHaveProperty('tags'); // the strip really happened
 
     await pushChunkMerged(fake as unknown as Firestore, fs, 'nepal', localRows);
 

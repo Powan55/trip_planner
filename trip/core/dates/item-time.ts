@@ -85,21 +85,28 @@ export function zoneOffsetMin(tz: string | undefined, ms: number): number | null
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) / 60000 - Math.floor(ms / 60000);
 }
 
-const stopOffsets = new Map<string, number | null>();
+const wallClockOffsets = new Map<string, number | null>();
 
-/** The zone offset of the date's stop at a wall-clock time. The second read corrects the first near a clock change. */
-function stopOffsetMin(date: string, minutes: number): number | null {
-  const tz = stopForDate(activeTrip, date)?.tz;
+/**
+ * An IANA zone's offset at a wall-clock time there, or null for no zone or one this device doesn't
+ * know. The second read corrects the first near a clock change.
+ */
+export function wallClockOffsetMin(tz: string | undefined, date: string, minutes: number): number | null {
   if (!tz) return null;
   const key = `${tz}|${date}|${minutes}`;
-  let offset = stopOffsets.get(key);
+  let offset = wallClockOffsets.get(key);
   if (offset === undefined) {
     const wallMs = placeWallClockToUtcMs(date, minutes, 0);
     const guess = zoneOffsetMin(tz, wallMs);
     offset = guess === null ? null : zoneOffsetMin(tz, wallMs - guess * 60000);
-    stopOffsets.set(key, offset);
+    wallClockOffsets.set(key, offset);
   }
   return offset;
+}
+
+/** The zone offset of the date's stop at a wall-clock time. */
+function stopOffsetMin(date: string, minutes: number): number | null {
+  return wallClockOffsetMin(stopForDate(activeTrip, date)?.tz, date, minutes);
 }
 
 /** False when the date has only the phone's own offset to go by. */

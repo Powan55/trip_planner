@@ -355,8 +355,8 @@ describe('first-snapshot dirty-chunk merge exception (the reload guard)', () => 
       const pushes = () => writeLog.filter((l) => l === `tx-set:${DAY}`);
       const written = () => (fake.docs.get(DAY) as unknown as DayPlan).items[0];
 
-      const firstSnapshot = async (local: ItineraryItem) => {
-        await pushDayChunk([day('2026-12-09', [synced])], '2026-12-09', TRIP_ID);
+      const firstSnapshot = async (local: ItineraryItem, remote = synced) => {
+        await pushDayChunk([day('2026-12-09', [remote])], '2026-12-09', TRIP_ID);
         fake.setDocData(DAY, sortKeys(fake.docs.get(DAY)) as DocData);
         fake.setDocData(`trips/${TRIP_ID}`, { schemaVersion: 1 });
         writeLog.length = 0;
@@ -375,6 +375,15 @@ describe('first-snapshot dirty-chunk merge exception (the reload guard)', () => 
         await firstSnapshot(synced);
         expect(pushes()).toEqual([]);
         expect(outboxDirty('itinerary')).toEqual([]);
+      });
+
+      it('an unchanged row from v7.10.3, with only its five stamps, is not pushed and gains none', async () => {
+        const { title, time, duration, notes, location } = synced.fieldHlc!;
+        const old = { ...synced, fieldHlc: { title, time, duration, notes, location } };
+        await firstSnapshot(old, old);
+        expect(pushes()).toEqual([]);
+        expect(outboxDirty('itinerary')).toEqual([]);
+        expect(loadPlans().find((d) => d.date === '2026-12-09')!.items[0].fieldHlc).toEqual(old.fieldHlc);
       });
 
       it('a newer local body is pushed once', async () => {

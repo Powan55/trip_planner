@@ -21,6 +21,7 @@
  * `docToDayPlan` in `lib/itinerary-remote.ts`.
  */
 import { z } from 'zod';
+import type { Booking } from '@/lib/trip-data';
 
 // Preserve Zod 3's numeric read contract; field sanitizers handle infinities.
 const readNumber = z.number().or(z.literal([Infinity, -Infinity]));
@@ -41,6 +42,60 @@ const ranged = (min: number, max: number) =>
   readNumber
     .optional()
     .transform((v) => (v !== undefined && Number.isFinite(v) && v >= min && v <= max ? v : undefined));
+
+// Control, line-break and direction characters. The zero-width joiner stays: emoji and some scripts need it.
+const UNSAFE_CHARS = /[\p{Cc}\p{Zl}\p{Zp}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+
+// The second trim is for a cut that lands on a space; without it a second read would change the value.
+const cleanText = (v: unknown, max: number): string | undefined =>
+  typeof v === 'string'
+    ? Array.from(v.replace(UNSAFE_CHARS, ' ').trim()).slice(0, max).join('').trim() || undefined
+    : undefined;
+
+// `.optional()` before each `.transform()`: without it zod reports a missing key as an error.
+const text = (max: number) => z.unknown().optional().transform((v) => cleanText(v, max));
+const whole = (min: number, max: number) =>
+  z
+    .unknown()
+    .optional()
+    .transform((v) => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : undefined));
+
+const withoutUndefined = <T extends object>(o: T): T =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+
+const bookingPointSchema = z
+  .object({ name: text(120), code: text(8), terminal: text(40), tz: text(64) })
+  .passthrough()
+  .transform(withoutUndefined);
+
+/**
+ * One booking, cleaned field by field: a bad value costs its field, never the booking. Fails only
+ * without a usable `kind`. The output has a fixed key order, so equal bookings serialize equal.
+ */
+export const bookingSchema = z
+  .object({
+    kind: z.string().min(1).max(20),
+    status: text(20),
+    provider: text(80),
+    number: text(40),
+    ref: text(40),
+    from: bookingPointSchema.optional().catch(undefined),
+    to: bookingPointSchema.optional().catch(undefined),
+    arriveDay: whole(-1, 31),
+    arriveMinutes: whole(0, 1439),
+    seats: z
+      .unknown()
+      .optional()
+      .transform((v) => {
+        if (!Array.isArray(v)) return undefined;
+        const seats = v.map((s) => cleanText(s, 10)).filter((s) => s !== undefined);
+        return seats.length > 0 ? seats.slice(0, 20) : undefined;
+      }),
+    cabin: text(40),
+    group: text(64),
+  })
+  .passthrough()
+  .transform((b) => withoutUndefined(b) as Booking);
 
 // Mirrors lib/trip-data.ts `ItineraryItem`. `category` kept permissive (see note above).
 export const itineraryItemSchema = z
@@ -121,5 +176,7 @@ export const itineraryItemSchema = z
     // `.passthrough()` already tolerated it on read; declaring it makes the surface explicit.
     // Serialized-HLC shape; plain `z.string().optional()` like `hlc` above.
     ord: z.string().optional(),
+    // A booking with no usable kind is dropped and the item kept.
+    booking: bookingSchema.optional().catch(undefined),
   })
   .passthrough(); // tolerate unknown future fields on read

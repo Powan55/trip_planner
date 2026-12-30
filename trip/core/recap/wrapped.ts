@@ -15,7 +15,7 @@
 import type { DayPlan, ItineraryCategory } from '@/lib/trip-data';
 import type { Expense } from '@/core/budget/expenses';
 import { expensesToSpent } from '@/core/budget/expenses';
-import { LEGS, type Leg } from '@/core/budget/model';
+import { LEGS, type Leg, type Rates } from '@/core/budget/model';
 import type { JournalEntry } from '@/core/journal/model';
 import type { PhotoMeta } from '@/core/photos/model';
 import type { PackingItem } from '@/core/packing/model';
@@ -55,6 +55,8 @@ export interface WrappedStats {
 export interface WrappedInputs {
   plans: readonly DayPlan[] | null | undefined;
   expenses: readonly Expense[] | null | undefined;
+  /** For a row in another currency than its leg; left out without a rate. */
+  rates?: Rates;
   journalEntries: readonly JournalEntry[] | null | undefined;
   photos: readonly PhotoMeta[] | null | undefined;
   packingItems: readonly PackingItem[] | null | undefined;
@@ -89,7 +91,7 @@ export function deriveWrapped(inputs: WrappedInputs, nowDateStr: string): Wrappe
     }
   }
 
-  const spentInput = expensesToSpent(inputs.expenses);
+  const spentInput = expensesToSpent(inputs.expenses, inputs.rates);
   const spend: Record<Leg, WrappedLegSpend> = Object.fromEntries(
     LEGS.map((l) => [l, emptyLegSpend()]),
   ) as Record<Leg, WrappedLegSpend>;

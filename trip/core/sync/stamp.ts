@@ -108,8 +108,9 @@ export function stampFieldHlc(prev: ItineraryItem, next: ItineraryItem): Record<
   const n = next as unknown as Record<string, unknown>;
   const out: Record<string, string> = {};
   for (const [group, keys] of Object.entries(FIELD_GROUPS)) {
-    const changed = keys.some((k) => p[k] !== n[k]);
-    out[group] = changed && next.hlc ? next.hlc : fieldKey(prev, group);
+    const changed = keys.some((k) => JSON.stringify(p[k]) !== JSON.stringify(n[k]));
+    const key = changed && next.hlc ? next.hlc : fieldKey(prev, group);
+    if (key) out[group] = key;
   }
   return out;
 }

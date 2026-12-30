@@ -125,13 +125,12 @@ describe('modelToFields / fieldsToModel — stamped round-trip + stamped-null cl
 });
 
 // A leaf a NEWER build minted, arriving from a peer through `budgetDocToFields` (which retains
-// unknown paths). `unflattenBudget` rebuilds a closed path set, so its VALUE is dropped on the way
-// into the model while `fieldsToModel` keeps its `hlc` — the state `modelToFields` used to write
-// back as a stamped-null clear carrying the peer's own stamp. This is the lazily-updating-PWA
-// window (D-374), not a same-build case, so nothing else in either budget suite reaches it.
+// unknown paths). Its VALUE is dropped on the way into the model, so its stamp has to go too: kept,
+// it was written back as a stamped-null clear carrying the peer's own stamp. This is the
+// lazily-updating-PWA window (D-374), not a same-build case.
 describe('a leaf THIS BUILD CANNOT NAME is a peer forward field, never a clear', () => {
   const PEER_HLC = '000000000005000:000000:PEER';
-  const FORWARD = 'rates.CHF';
+  const FORWARD = 'categoryBudgets.nepal.laundry';
   const peerFields = (): BudgetFields => ({
     ...modelToFields(fullModel()),
     [FORWARD]: { v: 400000, hlc: PEER_HLC },
@@ -139,8 +138,8 @@ describe('a leaf THIS BUILD CANNOT NAME is a peer forward field, never a clear',
 
   it('the value is dropped from the model but NO stamped null is emitted for it', () => {
     const local = fieldsToModel(peerFields());
-    expect(local.sync!.fieldHlc[FORWARD]).toBe(PEER_HLC); // the stamp is kept…
-    expect(modelToFields(local)[FORWARD]).toBeUndefined(); // …and must not become {v:null}
+    expect(local.sync!.fieldHlc).not.toHaveProperty([FORWARD]);
+    expect(modelToFields(local)[FORWARD]).toBeUndefined();
   });
 
   it("the peer's value survives the snapshot merge AND this device's next push", () => {

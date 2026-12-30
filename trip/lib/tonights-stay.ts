@@ -9,9 +9,13 @@ export function stayName(item: ItineraryItem): string {
   return item.title.replace(CHECK_IN_PREFIX, '').trim() || item.title;
 }
 
+const booked = (it: ItineraryItem | null) => it?.booking?.kind === 'stay';
+
 /**
  * Where you sleep on `today`: replay every hotel item up to and including today in order;
  * a check-out clears the stay, anything else sets it. An `endDate` stay lapses after that day.
+ * A booked stay counts from its day to its `endDate`, or for one night without one, and gives an
+ * earlier booked stay back once it ends.
  */
 export function selectTonightsStay(
   itemsOn: (date: string) => ItineraryItem[],
@@ -22,9 +26,16 @@ export function selectTonightsStay(
   for (const date of [...dates].sort()) {
     if (date > today) break;
     const hotels = itemsOn(date)
-      .filter((it) => it.category === 'hotel' && it.deleted !== true)
+      .filter((it) => (it.category === 'hotel' || booked(it)) && it.deleted !== true)
       .sort((a, b) => (effectiveStartMinutes(a) ?? 0) - (effectiveStartMinutes(b) ?? 0));
-    for (const it of hotels) stay = CHECK_OUT.test(it.title) ? null : it;
+    for (const it of hotels) {
+      if (booked(it)) {
+        const lastNight = it.endDate && it.endDate > date ? it.endDate : date;
+        if (lastNight >= today) stay = it;
+        else if (!booked(stay)) stay = null;
+      } else if (!CHECK_OUT.test(it.title)) stay = it;
+      else if (!booked(stay)) stay = null;
+    }
   }
-  return stay?.endDate && today > stay.endDate ? null : stay;
+  return stay?.endDate && !booked(stay) && today > stay.endDate ? null : stay;
 }

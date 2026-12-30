@@ -2,10 +2,9 @@
  * Budget ⇄ leaf-field bridge. PURE + framework-free.
  *
  * The budget syncs as a SINGLETON LWW-per-field doc, so this module is the ONE place that:
- * - `flattenBudget` — turns a `BudgetModel` into its CLOSED set of canonical dotted leaf paths
- * (`homeCurrency`, `rates.{NPR,JPY}`, `legBudgets.{nepal,japan}`, and each PRESENT
- * `categoryBudgets.{leg}.{category}`). No dynamic keys — the path set is derived from the fixed
- * scalars + `BUDGET_CATEGORIES` × legs.
+ * - `flattenBudget` — turns a `BudgetModel` into its canonical dotted leaf paths (`homeCurrency`,
+ * each set `rates.{CODE}`, `legBudgets.{nepal,japan}`, and each PRESENT
+ * `categoryBudgets.{leg}.{category}`).
  * - `unflattenBudget` — rebuilds a `BudgetModel` from a leaf-path map (inverse of flatten).
  * - `modelToFields` / `fieldsToModel` — convert between a model (+ its per-field HLC map) and the
  * Firestore field-doc shape (`BudgetFields`, `core/sync/merge-budget.ts`). A CLEARED field
@@ -18,11 +17,9 @@
 
 import {
   BUDGET_CATEGORIES,
-  EXTRA_CURRENCIES,
   LEGS,
   normalizeModel,
   type BudgetModel,
-  type CurrencyCode,
   type Leg,
 } from './model';
 import type { ItineraryCategory } from '@/lib/trip-data';
@@ -34,20 +31,19 @@ import type { BudgetFields } from '@/core/sync/merge-budget';
 /** A leaf value carried in the flattened map. */
 type FieldValue = number | string;
 
+/** Every currency code is a known path, so no later build can meet a rate this one could not name. */
+const RATE_PATH = /^rates\.([A-Z]{3})$/;
+
 /**
- * Flatten a model to its CLOSED set of canonical leaf paths → value. The fixed scalars are always
- * present; a category budget is included ONLY when set (> 0), matching `normalizeModel` (which
- * drops 0-value categories) so flatten/normalize agree on which paths exist.
+ * Flatten a model to its canonical leaf paths → value. A rate or a category budget is included
+ * ONLY when set (> 0), matching `normalizeModel` (which drops the others) so flatten/normalize
+ * agree on which paths exist.
  */
 export function flattenBudget(model: BudgetModel): Record<string, FieldValue> {
-  const flat: Record<string, FieldValue> = {
-    homeCurrency: model.homeCurrency,
-    'rates.NPR': model.rates.NPR,
-    'rates.JPY': model.rates.JPY,
-  };
-  for (const c of EXTRA_CURRENCIES) {
-    const r = model.rates[c];
-    if (typeof r === 'number' && r > 0) flat[`rates.${c}`] = r; // additive: only once set
+  const flat: Record<string, FieldValue> = { homeCurrency: model.homeCurrency };
+  for (const [code, r] of Object.entries(model.rates)) {
+    const path = `rates.${code}`;
+    if (RATE_PATH.test(path) && typeof r === 'number' && r > 0) flat[path] = r;
   }
   // `legBudgets.{leg}` for each ACTIVE-pack leg — `.nepal` + `.japan` for the default pack.
   for (const leg of LEGS) flat[`legBudgets.${leg}`] = model.legBudgets[leg] ?? 0;
@@ -63,18 +59,17 @@ export function flattenBudget(model: BudgetModel): Record<string, FieldValue> {
 }
 
 /**
- * Every leaf path THIS BUILD can name — the closed superset `flattenBudget` draws from, which is
- * wider than any one model's flatten (a category budget is only flattened when set). Anything
- * outside it was written by a newer build, or for a leg this device has not heard of yet.
+ * Tests a leaf path against those THIS BUILD can name — the superset `flattenBudget` draws from,
+ * which is wider than any one model's flatten (a category budget is only flattened when set).
+ * Anything else was written by a newer build, or for a leg this device has not heard of yet.
  */
-function knownPaths(): Set<string> {
-  const paths = new Set<string>(['homeCurrency', 'rates.NPR', 'rates.JPY']);
-  for (const c of EXTRA_CURRENCIES) paths.add(`rates.${c}`);
+function knownPaths(): (path: string) => boolean {
+  const paths = new Set<string>(['homeCurrency']);
   for (const leg of LEGS) {
     paths.add(`legBudgets.${leg}`);
     for (const cat of BUDGET_CATEGORIES) paths.add(`categoryBudgets.${leg}.${cat}`);
   }
-  return paths;
+  return (path) => paths.has(path) || RATE_PATH.test(path);
 }
 
 // Generic leg segment — a leg id is any dot-free slug, known to this device or not.
@@ -91,15 +86,14 @@ export function unflattenBudget(flat: Record<string, FieldValue>): BudgetModel {
   for (const leg of LEGS) legBudgets[leg] = Number(flat[`legBudgets.${leg}`] ?? 0);
   const model: BudgetModel = {
     version: 1,
-    homeCurrency: (flat.homeCurrency as CurrencyCode) ?? 'USD',
-    rates: { NPR: Number(flat['rates.NPR']), JPY: Number(flat['rates.JPY']) },
+    homeCurrency: String(flat.homeCurrency ?? 'USD'),
+    rates: {} as BudgetModel['rates'],
     legBudgets,
     categoryBudgets: {},
   };
-  for (const c of EXTRA_CURRENCIES) {
-    if (`rates.${c}` in flat) model.rates[c] = Number(flat[`rates.${c}`]);
-  }
   for (const [path, v] of Object.entries(flat)) {
+    const rate = RATE_PATH.exec(path);
+    if (rate) model.rates[rate[1]] = Number(v);
     const m = LEG_PATH.exec(path) ?? CATEGORY_PATH.exec(path);
     if (!m || m[1] === '__proto__') continue;
     const [, leg, cat] = m;
@@ -132,11 +126,11 @@ function unknownLegAmount(model: BudgetModel, path: string): number | undefined 
  *
  * A stamped path this build CANNOT name is the opposite case. With a held amount it is sent under its
  * own stamp, so an edit still queued when the leg list changed is not lost. Without one it is
- * omitted: the model may not hold such a leaf's VALUE while `fieldsToModel` keeps its `hlc`, and a
- * clear here wrote `{v:null}` under the PEER'S OWN stamp — and `mergeBudget`'s equal-HLC tie-break
- * ranks `"null"` above every number and quoted string, so it won on the server AND, resolving
- * identically from the other side, on the peer. Omitting it leaves the union to carry the peer's
- * entry through — the forward-key retention D-374/D-403 give the other synced domains.
+ * omitted: a slot saved by an older build may hold a peer's stamp without its value, and a clear
+ * here wrote `{v:null}` under the PEER'S OWN stamp — and `mergeBudget`'s equal-HLC tie-break ranks
+ * `"null"` above every number and quoted string, so it won on the server AND, resolving identically
+ * from the other side, on the peer. Omitting it leaves the union to carry the peer's entry through —
+ * the forward-key retention D-374/D-403 give the other synced domains.
  */
 export function modelToFields(model: BudgetModel): BudgetFields {
   const flat = flattenBudget(model);
@@ -149,13 +143,17 @@ export function modelToFields(model: BudgetModel): BudgetFields {
   for (const [path, hlc] of Object.entries(fieldHlc)) {
     if (path in flat) continue;
     const held = unknownLegAmount(model, path);
-    if (known.has(path)) fields[path] = { v: null, hlc }; // stamped-null = cleared field
+    if (known(path)) fields[path] = { v: null, hlc }; // stamped-null = cleared field
     else if (held !== undefined) fields[path] = { v: held, hlc };
   }
   return fields;
 }
 
-/** Rebuild a normalized `BudgetModel` (with its `sync.fieldHlc`) from a merged field-doc. */
+/**
+ * Rebuild a normalized `BudgetModel` (with its `sync.fieldHlc`) from a merged field-doc. A stamp is
+ * kept only while the model holds the value it came with. Otherwise the next push would send this
+ * build's replacement, or a clear, under the peer's own stamp.
+ */
 export function fieldsToModel(fields: BudgetFields): BudgetModel {
   const flat: Record<string, FieldValue> = {};
   const fieldHlc: Record<string, string> = {};
@@ -166,7 +164,12 @@ export function fieldsToModel(fields: BudgetFields): BudgetModel {
   }
   const model = unflattenBudget(flat);
   model.sync = { fieldHlc };
-  return normalizeModel(model); // normalizeModel PRESERVES sync.fieldHlc
+  const out = normalizeModel(model); // normalizeModel PRESERVES sync.fieldHlc
+  const held = flattenBudget(out);
+  for (const [path, v] of Object.entries(flat)) {
+    if ((path in held ? held[path] : unknownLegAmount(out, path)) !== v) delete out.sync!.fieldHlc[path];
+  }
+  return out;
 }
 
 /**
@@ -190,7 +193,7 @@ export function stampBudgetChanges(
   const known = knownPaths();
   const fieldHlc: Record<string, string> = Object.fromEntries(
     Object.entries(prevHlc).filter(([path]) => {
-      if (known.has(path)) return true;
+      if (known(path)) return true;
       const held = unknownLegAmount(next, path);
       return held !== undefined && held === unknownLegAmount(prev, path);
     }),

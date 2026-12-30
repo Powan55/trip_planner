@@ -80,9 +80,9 @@ The hero countdown's display fields (`months`/`weeks`/`days`/`hours`/`minutes`/`
 
 ### D-033 · LOCKED (process note) · moved to DECISIONS-older.md
 
-### D-034 · LOCKED · moved to DECISIONS-older.md
+### D-034 · Replaced by D-908 · moved to DECISIONS-older.md
 
-### D-035 · LOCKED · moved to DECISIONS-older.md
+### D-035 · Replaced by D-908 · moved to DECISIONS-older.md
 
 ### D-036 · Superseded · moved to DECISIONS-older.md
 
@@ -5009,7 +5009,7 @@ The `ok` gate stays: a refused local write pushes nothing.
 **Why.** The id list comes from the drag render. A peer row that arrives before the commit was dropped by the core reorder, and a drop that had already been pushed is not healed from remote.
 
 **Not changed.** The core drop of unlisted rows and the cross-day branch in `use-calendar-dnd.ts` (unreachable today).
-### D-705 · Extends D-103, D-106 · (issue #847, 2026-10-05) · Concurrent edits to different fields of one item both survive
+### D-705 · Extends D-103, D-106 · extended by D-908 · (issue #847, 2026-10-05) · Concurrent edits to different fields of one item both survive
 
 **Decision.** Itinerary items carry an optional `fieldHlc`, a map from field group to the `hlc` of that group's last change. The groups are `title`, `time` (`time` + `startMinutes`), `duration` (`duration` + `durationMinutes`), `notes` and `location`. `resolvePair` joins each group from the row with the higher stamp, apart from the body winner, the same way it already joins `ord` and the done state (D-569); the merged `fieldHlc` is the per-group max. A tie keeps the body winner, a tombstone on either side is left to the body winner, and a group with no stamp compares by the row's `hlc`. Under sync, `updateItem` stamps a group with the new `hlc` only when its value actually changed (compared against the stored item, since the editors send the whole form on every save) and writes the pre-edit key for the rest; the rename-and-claim pass writes pre-edit keys for all. Everything else on the row (category, pin, source link, ...) still follows the body winner. No migration, no Vault version bump; `freshCopyOf` strips `fieldHlc` like the other stamps.
 
@@ -5259,7 +5259,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** a code without a rate path is added (needs a seed and `rates.<CODE>`).
 
-### D-882 · A custom trip's flights and stays are its Transportation and Hotel items (issue #1118, 2026-11-10)
+### D-882 · Extended by D-908 · A custom trip's flights and stays are its Transportation and Hotel items (issue #1118, 2026-11-10)
 
 **Decision.** `/flights` on a custom trip lists the trip's non-deleted `transportation` and `hotel` itinerary items by date and time (`selectTripBookings`), with a link to the planner to add more. The route is no longer default-only in the nav and palette. The bundled bookings page stays default-pack only.
 
@@ -5410,6 +5410,24 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** an item gets its own zone control, or a trip must cross more than 24 hours of offset.
 
+### D-908 · Replaces D-034, D-035 · Extends D-882, D-705; cites D-906 · A booking is a field on an itinerary item (issue #1227, 2026-12-27)
+
+**Decision.** An item may hold `booking`: kind, status, company, number, reference, a `from` and `to` point with an IANA zone, arrival day and time, seats, class, and a `group` shared by the parts of one journey. The rest stays on the item: departure or check-in is its day and time, the last night of a stay is `endDate`, the address is `location`. Tonight's stay and the calendar file read it. The built-in trip's page still shows its own fixed data.
+
+**Why.** Custom trips had nowhere to put a flight number or a hotel address. A separate bookings document would need its own sync, backup, export and deletion.
+
+**How it holds together.**
+- The arrival is stored as days after departure, so moving or copying an item keeps it right.
+- `booking` and `endDate` merge as their own groups (D-705), and an item's own offset now merges with its time. A booking and a note edited on two devices both survive; two edits of the same booking resolve to the later one. A row that never had a booking cannot remove one.
+- Bad values are dropped field by field and never cost the item. Unknown fields and kinds are kept.
+- A booked stay without an `endDate` is one night. A plain hotel item still lasts until the next one.
+- Zone names stay limited to the built-in trip (D-906), so an item with its own offset shows none on a custom trip.
+- The reference is left out of the calendar file, and the assistant neither sees nor writes a booking.
+
+**Limits.** Moving a stay to another day keeps its old last night until it is edited. Changing a departure time in the planner moves the calendar entry's end but not the stored arrival. A build from before this decision keeps a booking but drops its merge stamp when it edits the item, so an older value can then win. When a deletion is merged with edits from two other devices, the order of the merges can still decide the result, as before.
+
+**Changes if:** bookings are imported from email, or need attachments or their own access rules.
+
 ### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
 
 **Decision.** The new site uses its own Firebase project with the rules in `firestore.next.rules`. Every request needs an account with an email. A trip is open only to the accounts in its `members` map; a missing trip, or a list that is missing, malformed or has no owner, is closed to everyone. Only owners manage members, a trip always keeps one, and owners are equal: any of them can add an account directly or remove another. Joining otherwise takes a single-use invite that lasts 7 days. An account's own documents are readable by that account only. Each trip holds one of 50 numbered slots, which caps trips per account. A deleted trip keeps a dated marker, so its id cannot be used again. An unverified email is enough to sync.
@@ -5431,3 +5449,17 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Consequences.** Screenshot drift can collect on `dev` and has to be cleared before a release into `main`. Branches cut before this must take `dev` before their next push. Merge a hotfix into `main` before opening its pull request into `dev`: checks belong to the commit, and an excused screenshot check would count for both.
 
 **Changes if:** drift on `dev` regularly holds up a release.
+
+### D-922 · Amends D-870, D-798, D-905; cites D-339, D-374 · Each expense keeps its currency, and stored codes are not checked against a list (issues #1226, #1195, 2026-12-27)
+
+**Decision.** The two expense forms store the leg's currency on a new expense, and again when a leg is picked on an old one. An expense without one is in its leg's currency, or in USD on a leg this device does not know; old rows are never rewritten. Sync and storage keep any three-letter code for a rate or the home currency.
+
+**Stamps.** A field's stamp is kept only while the model holds the value it came with. Before, a build that did not know a code kept the stamp, dropped the value, and sent its own replacement back under the other person's stamp (#1195).
+
+**Counting.** A code without a saved rate has no rate, never 1; the nine codes the app already offered still fall back to their built-in one. Money without a rate stays out of the home total, and Budget and Home name its currency. The day and recap figures leave it out without a notice. An amount in another currency than its leg is converted for totals, days and the recap. A debt is never converted: settling up groups by leg and currency.
+
+**Decimals.** A table in the code decides them, not `Intl`, because two browsers must round a debt the same way. NPR, INR and THB stay whole, so no existing debt changes. The converter keeps its own decimals: it looks up a rate, it does not store an amount.
+
+**Limits.** v7.10.3 still replaces a home currency it does not know. A trip whose rate was already lost by an earlier build has to have it typed again.
+
+**Changes if:** an expense gets its own currency picker, or debts are ever settled across currencies.
