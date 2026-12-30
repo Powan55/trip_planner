@@ -349,7 +349,10 @@ Restore is no longer on `/plan`; it moved into the Settings Data group (sections
 | `budget-leg-<leg>-categories-toggle` | each leg's category `<summary>` (inside a `<details>`) | Expands the optional per-category budget rows. |
 | `budget-cat-<leg>-<category>` | each per-category `<input type="number">` | One per leg × the 10 `ItineraryCategory` values, e.g. `budget-cat-nepal-food`. In the leg's local currency; `aria-label`led; empty/0 ⇒ unset (dropped from the stored map). |
 | `budget-grand-total` | the grand-total `<div aria-live="polite">` | Announces the total when it changes (currency toggle / any budget edit). |
-| `budget-grand-total-value` | the grand-total value `<p>` | Nepal + Japan summed and converted to the home currency; grouped, no decimals; never `NaN`. |
+| `budget-grand-total-value` | the grand-total value `<p>` | Nepal + Japan summed and converted to the home currency; grouped, no decimals; never `NaN`. `—` when a rate is missing. |
+| `budget-no-rate` | the missing-rate notice `<p>` in the grand total | Rendered only when some money has no rate to the home currency; names the codes. `budget-grand-total-remaining` is absent then. |
+| `burn-rate-no-rate` | the same notice `<p>` on the Burn tab | Rendered in place of `burn-rate`. |
+| `settle-up-*-<leg>` / `settle-up-*-<leg>-<CODE>` | the leg block, balances and transfers on the Settle tab | Plain `<leg>` for the leg's own currency; `-<CODE>` follows it for any other, e.g. `settle-up-leg-nepal-VND`, `settle-up-balance-nepal-VND-<name>`. |
 
 The wallet / info / refresh icons, the per-input currency-symbol prefixes, and the leg
 subtitles are `aria-hidden` decorative sub-elements and were not tagged. The panel's reveal
@@ -405,7 +408,7 @@ figures in a dev/E2E run drive the clock with `?today=2026-12-12` (any in-window
 
 | testid | element | notes |
 |---|---|---|
-| `burn-rate` | the view root `<div>` | Present once any budget is set (`totalBudgetHome > 0`); absent otherwise. Its visibility is the E2E "burn-rate is up" signal. |
+| `burn-rate` | the view root `<div>` | Present once any budget is set (`totalBudgetHome > 0`); absent otherwise, and absent when a rate is missing (`burn-rate-no-rate` shows instead). Its visibility is the E2E "burn-rate is up" signal. |
 | `burn-rate-pace` | the pace badge `<span>` | `data-pace` reflects `'under'`\|`'on'`\|`'over'` (the machine-readable pace); the visible text + icon carry the same ("Under/On/Over pace"), so it reads without color. Shows "Not started" pre-trip (the clock is before Dec 9). |
 | `burn-rate-not-started` | the pre-trip explanatory `<p>` | Rendered only when `daysElapsed === 0` (the trip hasn't started): a calm "once you're travelling…" state in place of the bar and figures. |
 | `burn-rate-spent` | the spent value `<span>` inside the bar caption | Home-currency spend so far (`formatMoney`). Mid-trip only (absent in the not-started state). |

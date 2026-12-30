@@ -11,6 +11,7 @@ import { useItineraryContext } from '@/components/itinerary-provider';
 import { useJournal } from '@/hooks/use-journal';
 import { type Mood, type JournalEntry } from '@/core/journal/model';
 import { summarizePlan, elapsedTripDates, sumExpensesForDate } from '@/core/recap/model';
+import { useBudget } from '@/hooks/use-budget';
 import { useExpenses } from '@/hooks/use-expenses';
 import { legCurrency, formatMoney } from '@/core/budget/model';
 import { FADE_FLOOR } from '@/lib/motion';
@@ -60,6 +61,7 @@ export default function TripRecap() {
   const { getEntry, hydrated: journalHydrated } = useJournal();
   // the per-day spend line reads the expense store, READ-ONLY (no mutator consumed).
   const { expenses, hydrated: expensesHydrated } = useExpenses();
+  const { rates } = useBudget().model;
   const prefersReducedMotion = useReducedMotion();
 
   // '' until mount (SSR-safe default). Resolved on mount + on a LIGHT 60s interval so a midnight
@@ -159,7 +161,7 @@ export default function TripRecap() {
                 entry={getEntry(date)}
                 // The DAY's leg, which is also what the card formats with — an expense logged
                 // against the other leg is not silently re-priced into this one's currency.
-                spend={sumExpensesForDate(expenses, date, getCountryForDate(date))}
+                spend={sumExpensesForDate(expenses, date, getCountryForDate(date), rates)}
                 variants={reveal}
               />
             );

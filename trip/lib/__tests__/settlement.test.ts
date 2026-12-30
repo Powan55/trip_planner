@@ -317,14 +317,14 @@ describe('SettleUpSummary — a USD balance under half a unit is NOT settled', (
 
   it('prints what each side owes, not "settled", while a transfer is listed', () => {
     const r = render();
-    const debtor = r.container.querySelector('[data-testid="settle-up-balance-nepal-Ana"]');
-    const creditor = r.container.querySelector('[data-testid="settle-up-balance-nepal-Bo"]');
+    const debtor = r.container.querySelector('[data-testid="settle-up-balance-nepal-USD-Ana"]');
+    const creditor = r.container.querySelector('[data-testid="settle-up-balance-nepal-USD-Bo"]');
     expect(debtor?.textContent).toContain('owes $0.30');
     expect(creditor?.textContent).toContain('is owed $0.30');
     expect(r.container.textContent).not.toContain('settled');
     // The transfer is still there — this is the line the chip used to contradict.
     expect(
-      r.container.querySelector('[data-testid="settle-up-transfer-nepal-Ana-Bo"]')?.textContent,
+      r.container.querySelector('[data-testid="settle-up-transfer-nepal-USD-Ana-Bo"]')?.textContent,
     ).toContain('$0.30');
     r.unmount();
   });
@@ -341,7 +341,7 @@ describe('SettleUpSummary — a USD balance under half a unit is NOT settled', (
       ),
     );
     expect(
-      container.querySelector('[data-testid="settle-up-balance-nepal-Ana"]')?.textContent,
+      container.querySelector('[data-testid="settle-up-balance-nepal-USD-Ana"]')?.textContent,
     ).toContain('settled');
     act(() => root.unmount());
     container.remove();

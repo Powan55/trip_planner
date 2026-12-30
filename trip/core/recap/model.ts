@@ -21,12 +21,11 @@ import type { ItineraryItem } from '@/lib/trip-data';
 // core→core runtime import of the one trip-window source. `TRIP_DATES` is a static
 // chronological `YYYY-MM-DD[]`, framework-free.
 import { TRIP_DATES } from '@/core/dates';
-// type-only import — the recap↔budget composition reads the `Expense` shape but never
-// writes it (READ-ONLY over the budget/expense domain, same layering as the two imports above).
-import type { Expense } from '@/core/budget/expenses';
+// READ-ONLY over the budget/expense domain.
+import { amountInLegCurrency, type Expense } from '@/core/budget/expenses';
 // runtime core→core: the same active-pack leg guard `expensesByDate` uses, so both per-day views
 // agree on which rows count.
-import { isLeg } from '@/core/budget/model';
+import { isLeg, type Rates } from '@/core/budget/model';
 
 /**
  * The plan-vs-actual completion summary for a single day: how many activities were PLANNED and
@@ -109,6 +108,8 @@ export function isPostTrip(nowDateStr: string): boolean {
  * A row whose leg the ACTIVE pack does not recognise is skipped on purpose, matching
  * `expensesByDate`: a day is shown in one currency. The trip total still counts it, as unassigned.
  *
+ * A row in another currency than its leg is converted with `rates`, and left out without a rate.
+ *
  * TOTAL: a non-array `expenses`, a corrupt entry (non-object), or a non-matching/undated expense
  * contributes 0; a bad/negative/non-finite `amount` also contributes 0. Never throws.
  */
@@ -116,6 +117,7 @@ export function sumExpensesForDate(
   expenses: readonly Expense[] | null | undefined,
   date: string,
   leg?: string,
+  rates: Rates = {},
 ): number {
   if (!Array.isArray(expenses)) return 0;
   let total = 0;
@@ -124,8 +126,7 @@ export function sumExpensesForDate(
     if (e.date !== date) continue;
     if (!isLeg(e.leg)) continue;
     if (leg !== undefined && e.leg !== leg) continue;
-    const amt = e.amount;
-    if (typeof amt === 'number' && Number.isFinite(amt) && amt > 0) total += amt;
+    if (typeof e.amount === 'number') total += amountInLegCurrency(e, rates) ?? 0;
   }
   return total;
 }

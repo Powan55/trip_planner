@@ -10,7 +10,7 @@ import { getActiveTraveler } from '@/lib/token-auth';
 import { getUserName } from '@/lib/identity';
 import { realClock } from '@/lib/trip-now';
 import { stampBudgetChanges } from '@/core/budget/flatten';
-import { CURRENCIES, SEED_RATES, type BudgetModel, type HomeCurrency } from '@/core/budget/model';
+import { isCurrencyCode, SEED_RATES, type BudgetModel, type HomeCurrency } from '@/core/budget/model';
 import { accountCode, getCachedPrefs, hasAccount } from '@/lib/account-prefs';
 
 /**
@@ -116,7 +116,7 @@ function subscribeHome(cb: () => void): () => void {
 
 function personalHome(): HomeCurrency | null {
   const v = getCachedPrefs().homeCurrency;
-  return CURRENCIES.includes(v as HomeCurrency) ? (v as HomeCurrency) : null;
+  return isCurrencyCode(v) ? v : null;
 }
 
 export function useBudget(): BudgetStore {

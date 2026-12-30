@@ -6,9 +6,8 @@
  * in the caller (the budget panel via `getTodayInTrip()` / `getNow()`), which passes `now` and the
  * already-computed home totals IN. Every function is TOTAL (a bad / NaN / negative / missing input
  * degrades to a safe number, never a throw), so the burn-rate view can never render `NaN` and a
- * corrupt expense slot can never crash the overlay. `import type` from `./expenses` (the `Expense`
- * shape) drags no runtime in; the runtime `import` of `TRIP_DATES`/`TRIP_START`/`TRIP_END`/
- * `getCountryForDate` from `@/core/dates` is a core→core dependency (the SAME date backbone the
+ * corrupt expense slot can never crash the overlay. The `import` of `TRIP_DATES`/`TRIP_START`/
+ * `TRIP_END`/`getCountryForDate` from `@/core/dates` is a core→core dependency (the SAME date backbone the
  * itinerary + clock use), so the trip window AND the date→leg boundary stay configured in ONE place
  * rather than hard-coded here.
  *
@@ -35,9 +34,9 @@
  * convention) so it never slips at a timezone edge. This is unit-tested at every boundary below.
  */
 
-import type { Expense } from '@/core/budget/expenses';
+import { amountInLegCurrency, type Expense } from '@/core/budget/expenses';
 import { TRIP_DATES, TRIP_START, TRIP_END, getCountryForDate } from '@/core/dates';
-import { isLeg, safeAmount } from '@/core/budget/model';
+import { isLeg, safeAmount, type Rates } from '@/core/budget/model';
 
 /** The trip length in inclusive days — derived from the single date backbone, currently 32. */
 const DAYS_TOTAL = TRIP_DATES.length;
@@ -177,8 +176,8 @@ export function burnRate(budgetHome: unknown, spentHome: unknown, now: Date): Bu
  * KNOWN CEILING: a cross-leg row is EXCLUDED from the day, not shown under its own symbol. Upgrade
  * path if a day view ever has to DISPLAY foreign-leg spend: key on the (date, leg) pair.
  *
- * Amounts are already leg-local and a bucket is now one leg by construction, so a day's bucket is a
- * plain sum in that day's currency — no conversion. Undated expenses are EXCLUDED (they have no day
+ * A bucket is one leg by construction, so it is a sum in that leg's currency. A row in another
+ * currency is converted with `rates`, and left out when there is no rate. Undated expenses are EXCLUDED (they have no day
  * to attribute to) and so are cross-leg rows — both still count in the leg/total spend that `rollUp`
  * reports, so the burn-rate total and the sum of the per-day buckets can legitimately differ by the
  * undated amount AND by the cross-leg rows. A row whose leg the active pack does not recognise is
@@ -188,7 +187,10 @@ export function burnRate(budgetHome: unknown, spentHome: unknown, now: Date): Bu
  */
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export function expensesByDate(expenses: readonly Expense[] | null | undefined): Record<string, number> {
+export function expensesByDate(
+  expenses: readonly Expense[] | null | undefined,
+  rates: Rates = {},
+): Record<string, number> {
   const byDate: Record<string, number> = {};
   if (!Array.isArray(expenses) || expenses.length === 0) return byDate;
 
@@ -204,8 +206,8 @@ export function expensesByDate(expenses: readonly Expense[] | null | undefined):
     // out-of-window date to the first/last leg and never parses the string as a Date), so this
     // cannot throw and cannot slip a day at a negative UTC offset.
     if (e.leg !== getCountryForDate(date)) continue;
-    const amount = safeAmount(e.amount);
-    if (amount <= 0) continue; // a 0/negative/bad amount contributes nothing
+    const amount = amountInLegCurrency(e, rates) ?? 0;
+    if (amount <= 0) continue; // a 0/negative/bad amount, or one with no rate, contributes nothing
     byDate[date] = (byDate[date] ?? 0) + amount;
   }
 

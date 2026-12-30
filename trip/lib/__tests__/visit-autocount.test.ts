@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { CityCoord } from '@/lib/city-coords';
 import { SHARED_TRIP_ID } from '@/lib/shared-trip';
 
 /**
@@ -269,21 +270,48 @@ describe('day-arrival counting — the itinerary credits a city once its day has
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
   });
 
-  it('a trip the traveller made is credited without any share id', async () => {
+  async function seedCustomTrip(destinations: string[], cityCoords?: Record<string, CityCoord>) {
     const { setTripConfig } = await import('@/core/trips/registry');
     const { setActiveTripId } = await import('@/core/storage/gateway');
-    setActiveTripId('custom-lisbon');
-    setTripConfig('custom-lisbon', {
+    setActiveTripId('custom-trip');
+    setTripConfig('custom-trip', {
       start: '2026-12-18',
       end: '2026-12-22',
-      destinations: ['Lisbon'],
+      destinations,
       vibe: 'city',
       currency: 'EUR',
+      cityCoords,
+      stops: destinations.map((city, i) => ({ date: `2026-12-${18 + i}`, city })),
       updatedAt: 1000,
     });
+  }
+  const LISBON = { latitude: 38.72509, longitude: -9.1498 };
+
+  it('a trip the traveller made is credited without any share id', async () => {
+    await seedCustomTrip(['Lisbon'], { Lisbon: LISBON });
     const { runVisitAutocount, getVisited } = await load({ today: '2026-12-20', shareId: '' });
     runVisitAutocount();
     expect(getVisited().cities).toEqual(['Lisbon']);
+  });
+
+  it('a city without a known location is not recorded, and is once it has one', async () => {
+    await seedCustomTrip(['Lisbon']);
+    const before = await load({ today: '2026-12-20', shareId: '' });
+    before.runVisitAutocount();
+    expect(window.localStorage.getItem(VISITS_KEY)).toBeNull();
+
+    await seedCustomTrip(['Lisbon'], { Lisbon: LISBON });
+    const after = await load({ today: '2026-12-20', shareId: '' });
+    after.runVisitAutocount();
+    expect(after.getVisited().cities).toEqual(['Lisbon']);
+  });
+
+  it('a mixed trip records only the cities that were found', async () => {
+    await seedCustomTrip(['Lisbon', 'Shangri-La', 'Osaka'], { Lisbon: LISBON });
+    const { runVisitAutocount, getVisited, tripPlacesThrough } = await load({ today: '2026-12-20', shareId: '' });
+    runVisitAutocount();
+    expect(tripPlacesThrough('2026-12-20').map((p) => p.city)).toEqual(['Lisbon', 'Shangri-La', 'Osaka']);
+    expect(getVisited().cities).toEqual(['Lisbon', 'Osaka']);
   });
 });
 

@@ -23,41 +23,41 @@
  * invent: the row contributes nothing, exactly like a fast-path or tombstoned one.
  *
  * ── Per-leg / per-currency isolation ────────────────────────────────────────────────
- * Amounts are leg-local (Nepal→NPR, Japan→JPY), so settlement runs INDEPENDENTLY per leg and the
- * result is one `LegSettlement` per leg that has ≥1 attributable split expense. NPR and JPY are
- * NEVER summed — each leg carries its own `currency` for display. A leg this device does not know
- * settles on its own too, as USD.
+ * Settlement runs INDEPENDENTLY per leg and currency, so the result is one `LegSettlement` per
+ * (leg, currency) that has ≥1 attributable split expense, the leg's own currency first. A debt is
+ * NEVER converted or summed across currencies. A leg this device does not know settles on its own
+ * too, in USD unless its rows say otherwise.
  *
  * Even-split only.
  */
 
-import type { Expense } from './expenses';
-import { hasCents, legCurrency, LEGS, type CurrencyCode, type Leg } from './model';
+import { expenseCurrency, type Expense } from './expenses';
+import { currencyDigits, legCurrency, LEGS, type CurrencyCode, type Leg } from './model';
 
-/** One "from pays to amount" reimbursement (leg-local currency). */
+/** One "from pays to amount" reimbursement, in the settlement's currency. */
 export interface Transfer {
   from: string;
   to: string;
   amount: number;
 }
 
-/** The settlement for a single leg (one currency). */
+/** The settlement for a single leg in one currency. */
 export interface LegSettlement {
   leg: Leg;
   currency: CurrencyCode;
-  /** Net per participant in leg-local currency: >0 owed TO them, <0 they owe. Participants only. */
+  /** Net per participant in `currency`: >0 owed TO them, <0 they owe. Participants only. */
   balances: Record<string, number>;
   /** The minimal set of transfers that clears every balance (≤ participants−1). */
   transfers: Transfer[];
 }
 
 // Sub-unit tolerance: a rounded balance is either exactly 0 or at least one display unit (1 for
-// NPR/JPY, 0.01 for USD), so anything under half a cent is noise (an even division remainder).
+// NPR/JPY, 0.01 for USD, 0.001 for KWD), so anything under half the smallest unit is noise.
 // Balances within EPS of 0 are treated as settled. EXPORTED because the "settled" chip in
 // `components/settle-up-summary.tsx` has to use THIS threshold: it used a hardcoded 0.5, written
 // for the whole-unit legs, which on a USD leg (every custom trip) called a 30-cent debt settled
 // while printing the transfer that clears it.
-export const EPS = 0.005;
+export const EPS = 0.0005;
 
 function uniq(ids: readonly string[]): string[] {
   return Array.from(new Set(ids));
@@ -105,7 +105,7 @@ function roundBalances(balances: Record<string, number>, unit: number): Record<s
  * NOTHING. `travelers` is the roster used ONLY to order the balances for display; no arithmetic
  * reads it, and there is deliberately no "who am I" parameter, so the balances and the transfers
  * are the same on every device even though a custom trip's roster is "me"-first per device.
- * Returns one `LegSettlement` per leg with ≥1 attributable split — an empty array when nothing is
+ * Returns one `LegSettlement` per leg and currency with ≥1 attributable split — an empty array when nothing is
  * split (⇒ the UI hides the "Settle up" summary). PURE + TOTAL.
  */
 export function settle(
@@ -114,14 +114,20 @@ export function settle(
 ): LegSettlement[] {
   const out: LegSettlement[] = [];
 
-  for (const leg of new Set<Leg>([...LEGS, ...expenses.map((e) => e.leg)])) {
+  const legs = [...new Set<Leg>([...LEGS, ...expenses.map((e) => e.leg)])];
+  const groups = legs.flatMap((leg) => {
+    const rows = expenses.filter((e) => e.leg === leg);
+    return [...new Set([legCurrency(leg), ...rows.map(expenseCurrency)])].map((currency) => ({ leg, currency }));
+  });
+
+  for (const { leg, currency } of groups) {
     const balances: Record<string, number> = Object.create(null);
     const ensure = (id: string) => {
       if (!(id in balances)) balances[id] = 0;
     };
 
     for (const e of expenses) {
-      if (e.leg !== leg || e.deleted === true) continue;
+      if (e.leg !== leg || e.deleted === true || expenseCurrency(e) !== currency) continue;
       if (!Array.isArray(e.split) || e.split.length === 0) continue; // fast path / not split
       const members = uniq(e.split.filter((m) => typeof m === 'string' && m.length > 0));
       if (members.length === 0) continue;
@@ -140,9 +146,8 @@ export function settle(
       }
     }
 
-    if (Object.keys(balances).length === 0) continue; // no attributable split on this leg
-    const currency = legCurrency(leg);
-    const rounded = roundBalances(balances, hasCents(currency) ? 0.01 : 1);
+    if (Object.keys(balances).length === 0) continue; // no attributable split in this group
+    const rounded = roundBalances(balances, 10 ** -currencyDigits(currency));
     out.push({
       leg,
       currency,

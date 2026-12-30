@@ -20,7 +20,7 @@ import {
   normalizeCurrency,
   normalizeRates,
   formatMoney,
-  hasCents,
+  currencyDigits,
   currencySymbol,
   DEFAULT_BUDGET,
   SEED_RATES,
@@ -230,9 +230,9 @@ describe('normalizeModel / normalizeCurrency / normalizeRates â€” corrupt slot â
     expect(cleaned.categoryBudgets).not.toHaveProperty('bogus'); // unknown leg ignored
   });
 
-  it('normalizeCurrency only accepts supported codes', () => {
-    for (const c of CURRENCIES) expect(normalizeCurrency(c)).toBe(c);
-    expect(normalizeCurrency('KRW')).toBe('USD');
+  it('normalizeCurrency keeps any three-letter code', () => {
+    for (const c of [...CURRENCIES, 'KRW']) expect(normalizeCurrency(c)).toBe(c);
+    expect(normalizeCurrency('krw')).toBe('USD');
     expect(normalizeCurrency(42)).toBe('USD');
   });
 
@@ -305,7 +305,6 @@ import {
   LOCAL_CURRENCIES,
   SEED_EXTRA_RATES,
   normalizeLegCurrency,
-  type CurrencyCode,
 } from '@/core/budget/model';
 
 describe('extra leg currencies (#1052)', () => {
@@ -320,17 +319,18 @@ describe('extra leg currencies (#1052)', () => {
     }
   });
 
-  it('an unset extra uses its seed; an unknown code does not fall through to JPY', () => {
+  it('an unset extra uses its seed; a code with no rate converts to nothing', () => {
     expect(ratePerUsd({ NPR: 138, JPY: 155 }, 'GBP')).toBe(SEED_EXTRA_RATES.GBP);
-    expect(ratePerUsd(R, 'CHF' as CurrencyCode)).toBe(1);
-    expect(convert(100, 'CHF' as CurrencyCode, 'USD', R)).toBe(100);
+    expect(ratePerUsd(R, 'CHF')).toBeNull();
+    expect(convert(100, 'CHF', 'USD', R)).toBeNull();
+    expect(convert(100, 'CHF', 'CHF', R)).toBe(100);
   });
 
-  it('home accepts every supported code; unknown stored values fall back to USD', () => {
+  it('home accepts every supported code; malformed stored values fall back to USD', () => {
     expect([...CURRENCIES]).toEqual([...LOCAL_CURRENCIES]);
     expect(LOCAL_CURRENCIES).toEqual(['USD', 'NPR', 'JPY', ...EXTRA_CURRENCIES]);
     for (const c of CURRENCIES) expect(normalizeModel({ homeCurrency: c }).homeCurrency).toBe(c);
-    for (const bad of ['KRW', 'toString', '', null, 5]) {
+    for (const bad of ['eur', 'toString', '', null, 5]) {
       expect(normalizeCurrency(bad)).toBe('USD');
       expect(normalizeLegCurrency(bad)).toBe('USD');
       expect(normalizeModel({ homeCurrency: bad }).homeCurrency).toBe('USD');
@@ -349,7 +349,7 @@ describe('extra leg currencies (#1052)', () => {
     ['NPR', 'Rs 1,235', 'Rs 1,235'],
   ] as const)('%s formats with the right symbol and minor units', (cur, frac, whole) => {
     expect(formatMoney(1234.5, cur)).toBe(frac);
-    expect(formatMoney(1234.99, cur)).toBe(cur === 'USD' || hasCents(cur) ? frac.replace('.50', '.99') : whole);
+    expect(formatMoney(1234.99, cur)).toBe(currencyDigits(cur) === 2 ? frac.replace('.50', '.99') : whole);
     expect(formatMoney(1235, cur)).toBe(whole);
   });
 
