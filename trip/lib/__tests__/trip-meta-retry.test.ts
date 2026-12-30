@@ -25,7 +25,10 @@ vi.mock('@/lib/token-auth', async (orig) => ({
   getActiveTraveler: () => ({ name: 'Alex', token: 'tok-alex' }),
 }));
 
-vi.mock('@/lib/city-geocode', () => ({ resolveAndCacheCityCoords: () => Promise.resolve() }));
+vi.mock('@/lib/city-geocode', () => ({
+  resolveAndCacheCityCoords: () => Promise.resolve(),
+  searchPlaces: async () => ({ status: 'offline' }),
+}));
 
 const docs = new Map<string, Record<string, unknown>>();
 type SetOptions = { merge?: boolean };

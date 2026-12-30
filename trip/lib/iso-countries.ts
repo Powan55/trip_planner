@@ -21,10 +21,9 @@
 // stamp or a total renders, so a name nobody would say out loud is a defect in the feature, not a
 // fidelity win. Everything else is ISO's short name verbatim, accents included.
 //
-// NO CODES. Alpha-2/alpha-3 are deliberately not here: nothing in the app identifies a country by
-// code — `core/places/visited.ts` stores and compares the display string, by design ("the CALLER
-// owns the vocabulary"). Add a parallel code array only when a surface genuinely needs one (a flag
-// glyph is the obvious candidate); do not add it speculatively, and never make it the identity.
+// CODES ARE A WAY IN, NOT THE IDENTITY. The place search answers with alpha-2 codes, so a code can
+// be turned into one of these names. `core/places/visited.ts` still stores and compares the display
+// string, by design ("the CALLER owns the vocabulary").
 //
 // THE ORDER IS THE DISPLAY ORDER — authored, not sorted. Do NOT call `.sort()` on this: a
 // code-unit sort exiles every accented name (Åland, Côte d'Ivoire, Curaçao, Réunion, Türkiye) to
@@ -282,3 +281,39 @@ export const ISO_COUNTRIES: readonly string[] = [
   'Zambia',
   'Zimbabwe',
 ];
+
+/** Alpha-2 codes in the order of `ISO_COUNTRIES`, one line per initial letter. */
+export const ISO_COUNTRY_CODES: readonly string[] = `
+  AF AX AL DZ AS AD AO AI AQ AG AR AM AW AU AT AZ
+  BS BH BD BB BY BE BZ BJ BM BT BO BQ BA BW BV BR IO VG BN BG BF BI
+  CV KH CM CA KY CF TD CL CN CX CC CO KM CK CR CI HR CU CW CY CZ
+  CD DK DJ DM DO
+  EC EG SV GQ ER EE SZ ET
+  FK FO FJ FI FR GF PF TF
+  GA GM GE DE GH GI GR GL GD GP GU GT GG GN GW GY
+  HT HM HN HK HU
+  IS IN ID IR IQ IE IM IL IT
+  JM JP JE JO
+  KZ KE KI KW KG
+  LA LV LB LS LR LY LI LT LU
+  MO MG MW MY MV ML MT MH MQ MR MU YT MX FM MD MC MN ME MS MA MZ MM
+  NA NR NP NL NC NZ NI NE NG NU NF KP MK MP NO
+  OM
+  PK PW PS PA PG PY PE PH PN PL PT PR
+  QA
+  CG RE RO RU RW
+  BL SH KN LC MF PM VC WS SM ST SA SN RS SC SL SG SX SK SI SB SO ZA GS KR SS ES LK SD SR SJ SE CH SY
+  TW TJ TZ TH TL TG TK TO TT TN TR TM TC TV
+  UG UA AE GB US UM VI UY UZ
+  VU VA VE VN
+  WF EH
+  YE
+  ZM ZW
+`
+  .trim()
+  .split(/\s+/);
+
+/** Our name for an alpha-2 code, or undefined for one outside ISO 3166 (XK). */
+export function countryName(code: string): string | undefined {
+  return ISO_COUNTRIES[ISO_COUNTRY_CODES.indexOf(code)];
+}

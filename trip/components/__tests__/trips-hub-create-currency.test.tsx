@@ -14,7 +14,10 @@ vi.mock('@/lib/trips-remote', () => ({
   subscribeTripList: () => () => {},
   createTripDoc: async () => {},
 }));
-vi.mock('@/lib/city-geocode', () => ({ resolveAndCacheCityCoords: async () => {} }));
+vi.mock('@/lib/city-geocode', () => ({
+  resolveAndCacheCityCoords: async () => {},
+  searchPlaces: async () => ({ status: 'offline' }),
+}));
 
 import TripsHub from '@/components/trips-hub';
 import { listKnownTrips } from '@/core/trips/registry';
