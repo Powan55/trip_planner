@@ -187,7 +187,13 @@ describe('#973: the docs each remote writer sends match the fixture rules-check 
 
     // Trip content, written by a member of the trip.
     const day = SAMPLE_ITINERARY[0];
-    const [withItem] = addItem([day], day.date, { id: 'item-f973', title: 'Pashupatinath', category: 'sightseeing', time: '09:30' }, (i) =>
+    const booking = {
+      kind: 'flight', status: 'booked', provider: 'Kestrel Air', number: 'KS 204', ref: 'QX7PLM',
+      from: { name: 'Port Alder', code: 'PAX', terminal: '4', tz: 'America/New_York' },
+      to: { name: 'Merrow Bay', code: 'MRB', terminal: 'B', tz: 'Pacific/Chatham' },
+      arriveDay: 1, arriveMinutes: 615, seats: ['14A', '14B'], cabin: 'Economy', group: 'outbound',
+    };
+    const [withItem] = addItem([day], day.date, { id: 'item-f973', title: 'Pashupatinath', category: 'sightseeing', time: '09:30', booking }, (i) =>
       stampSyncCreated(stampCreated(i, () => SHARED_TRIP_USERNAMES[0], iso), now, SHARED_TRIP_USERNAMES[0]),
     );
     await capture(groups, 'days/{date} (pushDayMerged)', 'member', () => pushDayMerged(db, fs, withItem, ID.TRIP));

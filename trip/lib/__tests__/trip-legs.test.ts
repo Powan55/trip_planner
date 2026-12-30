@@ -308,10 +308,10 @@ describe('stored legs are cleaned', () => {
 
   it('gives identical text twice and from another key order, with unknown fields kept', async () => {
     const legs = [{ countryCode: 'PE', ...ANDES.legs[0], big: 'x'.repeat(2_000) }, { currency: 'BOB', id: 'bo' }];
-    const stops = ANDES.stops.map((s) => ({ tz: 'America/Lima', ...s, lat: -12 }));
+    const stops = ANDES.stops.map((s) => ({ tz: 'America/Lima', ...s, nights: 3 }));
     const once = await clean({ legs, stops, homeTz: 'America/New_York' });
     expect(once.legs![0]).toEqual({ ...ANDES.legs[0], countryCode: 'PE' });
-    expect(once.stops![1]).toEqual({ ...ANDES.stops[1], tz: 'America/Lima', lat: -12 });
+    expect(once.stops![1]).toEqual({ ...ANDES.stops[1], tz: 'America/Lima', nights: 3 });
     const text = JSON.stringify(once);
     expect(JSON.stringify(await clean(JSON.parse(text)))).toBe(text);
     const reversed = Object.fromEntries(Object.entries(JSON.parse(text)).reverse());

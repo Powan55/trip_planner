@@ -31,6 +31,32 @@ export {
 import type { ItineraryCategory } from './itinerary-category';
 export type { ItineraryCategory };
 
+export interface BookingPoint {
+  name?: string;
+  code?: string;
+  terminal?: string;
+  tz?: string; // IANA zone name
+}
+
+/**
+ * The flight, other travel or stay an item stands for. Departure or check-in is the item's own day
+ * and time, the last night of a stay its `endDate`, the address its `location`.
+ */
+export interface Booking {
+  kind: string; // 'flight' | 'train' | 'bus' | 'ferry' | 'car' | 'stay' | 'other'; an unknown one is kept
+  status?: string; // 'booked' | 'to-book'
+  provider?: string;
+  number?: string;
+  ref?: string;
+  from?: BookingPoint;
+  to?: BookingPoint;
+  arriveDay?: number; // days after the item's day, -1 to 31; absent = 0
+  arriveMinutes?: number; // 0 to 1439, wall clock at `to`
+  seats?: string[];
+  cabin?: string;
+  group?: string; // same value on every part of one journey; never an item id, which a move or copy replaces
+}
+
 export interface ItineraryItem {
   id: string;
   title: string;
@@ -86,7 +112,7 @@ export interface ItineraryItem {
   doneBy?: string;
   doneAt?: string; // ISO timestamp of the completion
   doneHlc?: string; // HLC of the last done toggle (tick or untick), sync only; merge key for done (D-569)
-  // Per-field-group merge stamps (title/time/duration/notes/location), sync only, keyed by the group
+  // Per-field-group merge stamps, sync only, keyed by the group
   // names in core/sync/merge-items.ts FIELD_GROUPS. Lets concurrent edits to DIFFERENT fields both
   // survive (#847, D-705).
   fieldHlc?: Record<string, string>;
@@ -99,6 +125,7 @@ export interface ItineraryItem {
   // ItemEditor UI, not here — the type itself stays a plain optional number, same as `done`.
   lat?: number;
   lng?: number;
+  booking?: Booking;
   // Multi-day span (additive OPTIONAL, NO Vault migration / version bump, mirrors the
   // `lat`/`lng` precedent above). ISO `YYYY-MM-DD`, the INCLUSIVE last day the item spans.
   // Absent = single-day (today's behavior, unchanged). THE MERGE INVARIANT: a spanning

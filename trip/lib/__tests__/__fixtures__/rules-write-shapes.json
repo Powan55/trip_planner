@@ -47,6 +47,33 @@
               "title": "Pashupatinath",
               "category": "sightseeing",
               "time": "09:30",
+              "booking": {
+                "kind": "flight",
+                "status": "booked",
+                "provider": "Kestrel Air",
+                "number": "KS 204",
+                "ref": "QX7PLM",
+                "from": {
+                  "name": "Port Alder",
+                  "code": "PAX",
+                  "terminal": "4",
+                  "tz": "America/New_York"
+                },
+                "to": {
+                  "name": "Merrow Bay",
+                  "code": "MRB",
+                  "terminal": "B",
+                  "tz": "Pacific/Chatham"
+                },
+                "arriveDay": 1,
+                "arriveMinutes": 615,
+                "seats": [
+                  "14A",
+                  "14B"
+                ],
+                "cabin": "Economy",
+                "group": "outbound"
+              },
               "createdBy": "Powan",
               "updatedBy": "Powan",
               "updatedAt": "2026-12-09T03:00:00.000Z",

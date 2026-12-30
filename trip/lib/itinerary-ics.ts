@@ -8,6 +8,7 @@ import {
   offsetForDate,
   placeWallClockToUtcMs,
 } from '@/core/dates/item-time';
+import { bookingLines } from '@/lib/booking';
 
 /**
  * Itinerary → iCalendar (.ics) export — a pure, framework-free serializer (#259), mirroring
@@ -113,8 +114,12 @@ function eventLines(day: DayPlan, item: ItineraryItem, dtstamp: string): string[
   }
 
   lines.push(`SUMMARY:${icsEscapeText(item.title)}`);
-  if (item.notes) lines.push(`DESCRIPTION:${icsEscapeText(item.notes)}`);
-  if (item.location) lines.push(`LOCATION:${icsEscapeText(item.location)}`);
+  // No booking reference: calendars are often shared.
+  const booking = item.booking ? bookingLines(item.booking, { reference: false }) : [];
+  const description = [...booking, item.notes].filter(Boolean).join('\n');
+  if (description) lines.push(`DESCRIPTION:${icsEscapeText(description)}`);
+  const location = item.location || item.booking?.from?.name;
+  if (location) lines.push(`LOCATION:${icsEscapeText(location)}`);
   if (!(startMin === undefined || spansDays)) {
     lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `TRIGGER:${REMINDER_TRIGGER}`, `DESCRIPTION:${icsEscapeText(item.title)}`, 'END:VALARM');
   }

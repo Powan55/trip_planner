@@ -35,7 +35,7 @@ export type TripConfigBlock = {
   destinations: string[];
   vibe: string;
   currency?: string;
-  /** Geocoded coordinates per destination, filled lazily by lib/city-geocode.ts. Optional. */
+  /** Working coordinate per destination for weather and the map, possibly a guess (lib/city-geocode.ts). */
   cityCoords?: Record<string, CityCoord>;
   /** Currency buckets, usually one per country. No dates: those come from `stops`. Absent = one `main` leg. */
   legs?: { id: string; name: string; currency: string }[];
@@ -43,8 +43,17 @@ export type TripConfigBlock = {
    * Multi-city trips: from `date` on, the city is `city` (one of `destinations`) and the leg is
    * `legId`, else the first leg. `tz` is the city's IANA zone. Optional; older clients ignore it.
    * On a trip without dates no stop has a `date` and the order is the route.
+   * `countryCode` (alpha-2, or XK) and `lat`/`lng` (always both) are set only when the place is certain.
    */
-  stops?: { date?: string; city: string; legId?: string; tz?: string }[];
+  stops?: {
+    date?: string;
+    city: string;
+    legId?: string;
+    tz?: string;
+    countryCode?: string;
+    lat?: number;
+    lng?: number;
+  }[];
   updatedAt: number;
 };
 
@@ -86,7 +95,7 @@ function isoDayMs(iso: string): number {
 
 const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'legs', 'stops', 'updatedAt'];
 const LEG_KEYS = ['id', 'name', 'currency'];
-const STOP_KEYS = ['date', 'city', 'legId', 'tz'];
+const STOP_KEYS = ['date', 'city', 'legId', 'tz', 'countryCode', 'lat', 'lng'];
 const CONFIG_EXTRA_MAX = 32_000;
 const LEG_EXTRA_MAX = 1_000;
 const STOP_EXTRA_MAX = 1_000;
@@ -180,6 +189,16 @@ function sanitizeLegs(raw: unknown, fallbackCurrency: string): TripConfigBlock['
 
 const STOPS_MAX = 50;
 const TZ_MAX = 64;
+/** Shape only: XK (Kosovo) is in use but not in ISO 3166. */
+export const COUNTRY_CODE = /^[A-Z]{2}$/;
+
+/** Both numbers finite and in range, or undefined. */
+export function toCityCoord(latitude: unknown, longitude: unknown): CityCoord | undefined {
+  return typeof latitude === 'number' && latitude >= -90 && latitude <= 90 &&
+    typeof longitude === 'number' && longitude >= -180 && longitude <= 180
+    ? { latitude, longitude }
+    : undefined;
+}
 
 /** Validate raw `stops`: keep only entries with a real ISO day and a city that is verbatim in
  *  `destinations`; drop a `legId` that names no leg; sort by date, one per date (first wins), cap at
@@ -193,10 +212,10 @@ function sanitizeStops(
 ): TripConfigBlock['stops'] {
   if (!Array.isArray(raw)) return undefined;
   const seen = new Set<string>();
-  const out: { date?: string; city: string; legId?: string; tz?: string }[] = [];
+  const out: NonNullable<TripConfigBlock['stops']> = [];
   for (const s of raw) {
     if (s === null || typeof s !== 'object') continue;
-    const { date, city, legId, tz } = s as Record<string, unknown>;
+    const { date, city, legId, tz, countryCode, lat, lng } = s as Record<string, unknown>;
     const day = typeof date === 'string' && ISO_DATE.test(date) && !Number.isNaN(isoDayMs(date)) ? date : '';
     if (dated && (!day || seen.has(day))) continue;
     // `__proto__` guard as in `sanitizeCityCoords`; `includes` already rejects it as a city, kept explicit.
@@ -205,11 +224,14 @@ function sanitizeStops(
     const leg = legs?.find((l) => l.id === legId);
     // Not checked against Intl: dropping a zone this device doesn't know would erase it for everyone.
     const zone = typeof tz === 'string' && tz.trim().length <= TZ_MAX ? tz.trim() : '';
+    const at = toCityCoord(lat, lng);
     out.push({
       ...(dated ? { date: day } : {}),
       city,
       ...(leg ? { legId: leg.id } : {}),
       ...(zone ? { tz: zone } : {}),
+      ...(typeof countryCode === 'string' && COUNTRY_CODE.test(countryCode) ? { countryCode } : {}),
+      ...(at ? { lat: at.latitude, lng: at.longitude } : {}),
       ...unknownKeys(s, STOP_KEYS, STOP_EXTRA_MAX),
     });
   }
@@ -228,12 +250,8 @@ function sanitizeCityCoords(raw: unknown): Record<string, CityCoord> | undefined
     if (city === '__proto__') continue;
     if (!city.trim() || v === null || typeof v !== 'object') continue;
     const { latitude, longitude } = v as Record<string, unknown>;
-    if (
-      typeof latitude === 'number' && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90 &&
-      typeof longitude === 'number' && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
-    ) {
-      out[city] = { latitude, longitude };
-    }
+    const at = toCityCoord(latitude, longitude);
+    if (at) out[city] = at;
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }
@@ -435,6 +453,29 @@ export function renameKnownTrip(id: string, name: string): void {
 }
 
 /**
+ * Finding a city's location does not trigger a push, so a peer's newer config can arrive without it.
+ * Adds what we found where the peer has nothing. Ours first, so an unchanged config keeps its key order.
+ */
+function keepOurPlaces(remote: TripConfigBlock, ours: TripConfigBlock | undefined): TripConfigBlock {
+  if (!ours) return remote;
+  const theirs = remote.cityCoords ?? {};
+  const kept = Object.entries(ours.cityCoords ?? {}).filter(
+    ([city]) => Object.prototype.hasOwnProperty.call(theirs, city) || remote.destinations.includes(city),
+  );
+  return {
+    ...remote,
+    cityCoords: { ...Object.fromEntries(kept), ...theirs },
+    stops: remote.stops?.map((s, i) => {
+      if (s.lat !== undefined) return s;
+      // Same position first: a city visited twice may be filled on one stop only.
+      const own = ours.stops?.[i]?.city === s.city ? ours.stops[i] : ours.stops?.find((o) => o.city === s.city);
+      if (!own) return s;
+      return { ...s, tz: s.tz ?? own.tz, countryCode: s.countryCode ?? own.countryCode, lat: own.lat, lng: own.lng };
+    }),
+  };
+}
+
+/**
  * D-600 — fold a peer's `meta/info` into the local entry, last-write-wins on `updatedAt`. A missing
  * stamp counts as 0 (oldest). The remote's stamp is adopted as-is so an unchanged doc is a no-op on
  * the next boot. Two carve-outs: a local placeholder name/config is always filled (the joiner heal),
@@ -462,12 +503,8 @@ export function applyRemoteTripMeta(
     changed = true;
   }
   if (remote.config && (newer || !hit.config)) {
-    // Coordinates are geocoded per device and not always pushed; keep ours rather than drop them.
     // Sanitised again so the keys are in stored order for the text compare.
-    const config = sanitizeTripConfig({
-      ...remote.config,
-      cityCoords: remote.config.cityCoords ?? hit.config?.cityCoords,
-    });
+    const config = sanitizeTripConfig(keepOurPlaces(remote.config, hit.config));
     if (config && JSON.stringify(config) !== JSON.stringify(hit.config)) {
       hit.config = config;
       changed = true;

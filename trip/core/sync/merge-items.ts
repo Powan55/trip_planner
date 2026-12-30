@@ -123,16 +123,18 @@ function mergeDone<R extends SyncedRow>(win: R, a: R, b: R): R {
 
 /**
  * Content fields that merge per group (#847, D-705), each on its own `fieldHlc` stamp. Groups, not
- * single keys, so the free-text `time` and its numeric `startMinutes` (likewise `duration` and
- * `durationMinutes`) always travel together and can never come from different edits. Everything
+ * single keys, so the free-text `time`, its numeric `startMinutes` and its zone (likewise `duration`
+ * and `durationMinutes`) always travel together and can never come from different edits. Everything
  * else on a row (category, pin, source link, ...) still follows the body winner.
  */
 export const FIELD_GROUPS: Readonly<Record<string, readonly string[]>> = {
   title: ['title'],
-  time: ['time', 'startMinutes'],
+  time: ['time', 'startMinutes', 'tzOffsetMin'],
   duration: ['duration', 'durationMinutes'],
   notes: ['notes'],
   location: ['location'],
+  endDate: ['endDate'],
+  booking: ['booking'],
 };
 
 /**
@@ -142,7 +144,11 @@ export const FIELD_GROUPS: Readonly<Record<string, readonly string[]>> = {
  * edit does not touch, so a notes edit does not claim the time.
  */
 export function fieldKey(row: SyncedRow, group: string): string {
-  return row.fieldHlc?.[group] ?? row.hlc ?? seedHlcFromLegacy(row.updatedAt);
+  const own = row.fieldHlc?.[group];
+  if (own !== undefined) return own;
+  // A row that never had a booking did not remove one.
+  if (group === 'booking' && (row as { booking?: unknown }).booking === undefined) return '';
+  return row.hlc ?? seedHlcFromLegacy(row.updatedAt);
 }
 
 /**
@@ -162,7 +168,11 @@ function mergeFields<R extends SyncedRow>(win: R, a: R, b: R): R {
   for (const [group, keys] of Object.entries(FIELD_GROUPS)) {
     const ka = fieldKey(a, group);
     const kb = fieldKey(b, group);
-    stamps[group] = ka > kb ? ka : kb;
+    const top = ka > kb ? ka : kb;
+    // Only where it says more than the row's hlc, or a first load would rewrite every edited day.
+    if (top && (a.fieldHlc?.[group] !== undefined || b.fieldHlc?.[group] !== undefined || top !== win.hlc)) {
+      stamps[group] = top;
+    }
     if (ka === kb) continue;
     const src = (ka > kb ? a : b) as unknown as Record<string, unknown>;
     for (const k of keys) {

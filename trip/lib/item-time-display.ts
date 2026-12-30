@@ -8,6 +8,7 @@ import {
   zoneAbbrevForOffset,
   type ZoneAbbrev,
 } from '@/core/dates';
+import { isDefaultTrip } from '@/core/trips';
 
 export interface ItemTimeDisplay {
   label: string;
@@ -49,7 +50,8 @@ export interface ItemTimeDisplay {
  * geography — so a custom pack's leg offset never reached the table at all and a Paris trip
  * planned from a US-Eastern phone in December badged every item `EST`. The base offset is now
  * `declaredOffsetForCountry`, which is the pack's own value (0 for a custom leg ⇒ no table entry
- * ⇒ `null`). A per-item `tzOffsetMin` is a real declaration and still badges, on any pack. The
+ * ⇒ `null`). The table names the built-in trip's zones only, so any other trip gets no badge, not
+ * even for an item with its own `tzOffsetMin`: -300 is Chicago as often as New York (D-906). The
  * UTC-instant math is untouched and keeps its device anchor — see that function's comment for
  * why the two questions take different answers.
  */
@@ -57,7 +59,7 @@ export function describeItemTime(item: ItineraryItem, dateStr: string): ItemTime
   const eff = effectiveStartMinutes(item);
   if (eff !== undefined) {
     const dayOffset = declaredOffsetForCountry(getCountryForDate(dateStr));
-    const badge = zoneAbbrevForOffset(effectiveOffsetMin(item, dayOffset));
+    const badge = isDefaultTrip() ? zoneAbbrevForOffset(effectiveOffsetMin(item, dayOffset)) : null;
     return { label: formatTimeAmPm(eff), badge };
   }
   if (item.time) return { label: item.time, badge: null };

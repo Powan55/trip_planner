@@ -80,9 +80,9 @@ The hero countdown's display fields (`months`/`weeks`/`days`/`hours`/`minutes`/`
 
 ### D-033 · LOCKED (process note) · moved to DECISIONS-older.md
 
-### D-034 · LOCKED · moved to DECISIONS-older.md
+### D-034 · Replaced by D-908 · moved to DECISIONS-older.md
 
-### D-035 · LOCKED · moved to DECISIONS-older.md
+### D-035 · Replaced by D-908 · moved to DECISIONS-older.md
 
 ### D-036 · Superseded · moved to DECISIONS-older.md
 
@@ -5009,7 +5009,7 @@ The `ok` gate stays: a refused local write pushes nothing.
 **Why.** The id list comes from the drag render. A peer row that arrives before the commit was dropped by the core reorder, and a drop that had already been pushed is not healed from remote.
 
 **Not changed.** The core drop of unlisted rows and the cross-day branch in `use-calendar-dnd.ts` (unreachable today).
-### D-705 · Extends D-103, D-106 · (issue #847, 2026-10-05) · Concurrent edits to different fields of one item both survive
+### D-705 · Extends D-103, D-106 · extended by D-908 · (issue #847, 2026-10-05) · Concurrent edits to different fields of one item both survive
 
 **Decision.** Itinerary items carry an optional `fieldHlc`, a map from field group to the `hlc` of that group's last change. The groups are `title`, `time` (`time` + `startMinutes`), `duration` (`duration` + `durationMinutes`), `notes` and `location`. `resolvePair` joins each group from the row with the higher stamp, apart from the body winner, the same way it already joins `ord` and the done state (D-569); the merged `fieldHlc` is the per-group max. A tie keeps the body winner, a tombstone on either side is left to the body winner, and a group with no stamp compares by the row's `hlc`. Under sync, `updateItem` stamps a group with the new `hlc` only when its value actually changed (compared against the stored item, since the editors send the whole form on every save) and writes the pre-edit key for the rest; the rename-and-claim pass writes pre-edit keys for all. Everything else on the row (category, pin, source link, ...) still follows the body winner. No migration, no Vault version bump; `freshCopyOf` strips `fieldHlc` like the other stamps.
 
@@ -5259,7 +5259,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** a code without a rate path is added (needs a seed and `rates.<CODE>`).
 
-### D-882 · A custom trip's flights and stays are its Transportation and Hotel items (issue #1118, 2026-11-10)
+### D-882 · Extended by D-908 · A custom trip's flights and stays are its Transportation and Hotel items (issue #1118, 2026-11-10)
 
 **Decision.** `/flights` on a custom trip lists the trip's non-deleted `transportation` and `hotel` itinerary items by date and time (`selectTripBookings`), with a link to the planner to add more. The route is no longer default-only in the nav and palette. The bundled bookings page stays default-pack only.
 
@@ -5343,6 +5343,24 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** the new address goes live, which ends the hotfix line.
 
+### D-916 · Amends D-321, D-600, D-797; cites D-314, D-906 · Trip cities come from Open-Meteo's place search (issue #1223, 2026-12-27)
+
+**Decision.** City names are looked up through Open-Meteo's geocoding service, called from the browser, when a trip is made and again when it is opened online with a city still not found. A stop can hold its country code and coordinates next to its time zone, and the coordinate also stays in `cityCoords`, which older versions read. Every new trip with dates gets a first stop, one-city trips included.
+
+**Automatic matches.** A typed name is matched only if it is spelled like a result (case and accents aside) with at least ten times the population of any other place of that name. If that name exists in more than one country, or the reply hit the service's row limit, only the coordinate is kept, for weather and the map; the country and time zone stay empty.
+
+**Sync.** A lookup is not an edit: it changes no `updatedAt` and is not pushed by itself. A device keeps what it found when a newer copy of the trip arrives without it.
+
+**Travel record.** A city without a known location is not added to the lifetime record. It is added once it is found. Nothing already recorded is removed.
+
+**Why.** The search used before does not allow automatic lookups and gave no time zone. The first result for a name is often the wrong place, and a wrong time zone is worse than none: without one the trip follows the phone.
+
+**Stands.** The map's world search stays on Nominatim and runs only on submit (D-321).
+
+**Limits.** Some well-known names share their spelling with other large places and stay unmatched. Some spellings are not in the data. A version before this one that renames a trip drops the country and time zone from the shared copy. Trips that already have coordinates do not gain a time zone.
+
+**Changes if:** the service stops being free without a key, or the app stops being non-commercial.
+
 ### D-917 · Changes D-790, extends D-227 · One backup format that carries the trip (issue #1222, 2026-12-25)
 
 **Decision.** The backup file gains optional top-level keys: `trip` (name and stored config), `history` (visited cities, countries and confirmations, without the last-check day), `ice`, and `log` (reserved, not written yet, no trip ids). `version` stays 1 and the keys stay outside `domains`, so v7.10.3 restores the file for the same trip and refuses it for another without writing anything. The built-in trip writes `trip` only once it was renamed or configured. No other trip's id goes in the file. The new keys count towards the size budget, ahead of the photos. Restore ignores them for now (#1243).
@@ -5389,6 +5407,24 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Trips without dates (issue #1218; changes D-342).** A trip may have no dates: `start` and `end` are both absent, and its stops keep their order without a `date` (dates left on the stops are dropped). One missing, empty or malformed date is still refused, and destinations stay required. The trip opens on D-342's placeholder day, marked `undated`, and `tripPhase` reads it as an idea. That day is never shown as a date, and a new expense gets none. Plans, map anchors and shared links set to that day stay there until dates are set, and must all be moved then. A trip whose details are still loading uses the same day but is labelled differently. D-342's rule stands: such a trip is never in progress. Versions before this one drop an undated config, v7.10.3 included, so no released build may create one before this ships. The calendar file leaves that day out.
 
 **Changes if:** an item gets its own zone control, or a trip must cross more than 24 hours of offset.
+
+### D-908 · Replaces D-034, D-035 · Extends D-882, D-705; cites D-906 · A booking is a field on an itinerary item (issue #1227, 2026-12-27)
+
+**Decision.** An item may hold `booking`: kind, status, company, number, reference, a `from` and `to` point with an IANA zone, arrival day and time, seats, class, and a `group` shared by the parts of one journey. The rest stays on the item: departure or check-in is its day and time, the last night of a stay is `endDate`, the address is `location`. Tonight's stay and the calendar file read it. The built-in trip's page still shows its own fixed data.
+
+**Why.** Custom trips had nowhere to put a flight number or a hotel address. A separate bookings document would need its own sync, backup, export and deletion.
+
+**How it holds together.**
+- The arrival is stored as days after departure, so moving or copying an item keeps it right.
+- `booking` and `endDate` merge as their own groups (D-705), and an item's own offset now merges with its time. A booking and a note edited on two devices both survive; two edits of the same booking resolve to the later one. A row that never had a booking cannot remove one.
+- Bad values are dropped field by field and never cost the item. Unknown fields and kinds are kept.
+- A booked stay without an `endDate` is one night. A plain hotel item still lasts until the next one.
+- Zone names stay limited to the built-in trip (D-906), so an item with its own offset shows none on a custom trip.
+- The reference is left out of the calendar file, and the assistant neither sees nor writes a booking.
+
+**Limits.** Moving a stay to another day keeps its old last night until it is edited. Changing a departure time in the planner moves the calendar entry's end but not the stored arrival. A build from before this decision keeps a booking but drops its merge stamp when it edits the item, so an older value can then win. When a deletion is merged with edits from two other devices, the order of the merges can still decide the result, as before.
+
+**Changes if:** bookings are imported from email, or need attachments or their own access rules.
 
 ### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
 
