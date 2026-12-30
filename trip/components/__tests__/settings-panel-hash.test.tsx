@@ -40,6 +40,7 @@ async function mount() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
   window.location.hash = '';
   Element.prototype.scrollIntoView = vi.fn();
   container = document.createElement('div');

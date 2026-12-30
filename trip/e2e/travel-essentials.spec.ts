@@ -1,4 +1,4 @@
-import { test, expect, seedTrip } from './fixtures';
+import { test, expect, seedTrip, stubRates } from './fixtures';
 import type { Page, ConsoleMessage } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { HARBOUR_LOOP } from '../lib/__tests__/__fixtures__/harbour-loop';
@@ -18,11 +18,6 @@ import { HARBOUR_LOOP } from '../lib/__tests__/__fixtures__/harbour-loop';
  */
 test.use({ serviceWorkers: 'block' });
 
-const FRANKFURTER_JPY_FIXTURE = { amount: 1, base: 'USD', date: '2026-07-15', rates: { JPY: 155.32 } };
-// Frankfurter's real ECB-sourced symbol list does not carry NPR — stub the honest 200-without-
-// the-symbol shape so the Nepal-leg path is exercised deterministically.
-const FRANKFURTER_NPR_MISSING_FIXTURE = { amount: 1, base: 'USD', date: '2026-07-15', rates: {} };
-
 const OPEN_METEO_FIXTURE = {
   latitude: 27.71,
   longitude: 85.32,
@@ -37,10 +32,6 @@ const OPEN_METEO_FIXTURE = {
     weather_code: [2],
   },
 };
-
-async function stubFrankfurter(page: Page, fixture: unknown = FRANKFURTER_JPY_FIXTURE) {
-  await page.route('**/api.frankfurter.dev/**', (route) => route.fulfill({ json: fixture }));
-}
 
 async function stubOpenMeteo(page: Page, fixture: unknown = OPEN_METEO_FIXTURE) {
   await page.route('**/api.open-meteo.com/**', (route) => route.fulfill({ json: fixture }));
@@ -65,7 +56,7 @@ async function settleWeather(page: Page) {
  * Essentials collapsed to ONE row — a native <details> closed by default. Its panels stay
  * MOUNTED while collapsed (so the fetch effects run and `settle*`/`toContainText`/`toHaveAttribute`
  * reads still work), but `toBeVisible()` needs the disclosure open. Open it here for the tests that
- * assert inner visibility (flight cards, the reference-rate line, the axe scan of rendered panels).
+ * assert inner visibility (flight cards, the axe scan of rendered panels).
  */
 async function openEssentials(page: Page) {
   const details = page.getByTestId('travel-essentials');
@@ -77,7 +68,7 @@ async function openEssentials(page: Page) {
 
 test.describe('currency rate renders + "as of" (stubbed Frankfurter, Japan leg)', () => {
   test('a Japan-leg travel day shows the live JPY rate and its as-of date', async ({ page }) => {
-    await stubFrankfurter(page);
+    await stubRates(page, { JPY: 155.32 });
     await stubOpenMeteo(page);
     await page.goto('/travel/?today=2026-12-10&date=2026-12-19', { waitUntil: 'load' });
     await expect(page.getByTestId('travel-essentials')).toBeVisible();
@@ -90,19 +81,15 @@ test.describe('currency rate renders + "as of" (stubbed Frankfurter, Japan leg)'
   });
 });
 
-test.describe('Nepal leg — Frankfurter without NPR → labeled reference rate, no cache', () => {
-  test('a fresh Nepal-leg day with no cache and a symbol-less 200 shows the labeled reference rate (no crash)', async ({
-    page,
-  }) => {
-    // The labeled reference rate superseded D-189's `unavailable` outcome for NPR: with no cache the card now renders
-    // the hand-set STATIC_REFERENCE_RATES value, labeled "reference rate … not a live quote".
-    await stubFrankfurter(page, FRANKFURTER_NPR_MISSING_FIXTURE);
+test.describe('Nepal leg — a reply without NPR, no cache', () => {
+  test('a fresh Nepal-leg day with no cache says there is no rate (no crash)', async ({ page }) => {
+    await stubRates(page, {});
     await stubOpenMeteo(page);
     await page.goto('/travel/?today=2026-12-10&date=2026-12-11', { waitUntil: 'load' });
     await expect(page.getByTestId('travel-essentials')).toBeVisible();
     await settleCurrency(page);
     await openEssentials(page);
-    await expect(page.getByTestId('travel-essentials-currency-reference')).toBeVisible();
+    await expect(page.getByTestId('travel-essentials-currency-unavailable')).toBeVisible();
   });
 });
 
@@ -110,7 +97,7 @@ test.describe('offline: cached rate survives a failed refetch', () => {
   test('after one successful fetch, aborting the route + reloading still renders the cached rate', async ({
     page,
   }) => {
-    await stubFrankfurter(page);
+    await stubRates(page, { JPY: 155.32 });
     await stubOpenMeteo(page);
     await page.goto('/travel/?today=2026-12-10&date=2026-12-19', { waitUntil: 'load' });
     await settleCurrency(page);
@@ -118,6 +105,12 @@ test.describe('offline: cached rate survives a failed refetch', () => {
 
     await page.unroute('**/api.frankfurter.dev/**');
     await page.route('**/api.frankfurter.dev/**', (route) => route.abort());
+    // Under 12 hours old the cached rate is still current and nothing is refetched.
+    await page.evaluate((key) => {
+      const cache = JSON.parse(window.localStorage.getItem(key)!);
+      cache.JPY.fetchedAt = '2026-07-15T00:00:00.000Z';
+      window.localStorage.setItem(key, JSON.stringify(cache));
+    }, 'nepal_japan_currency_rate_cache');
     await page.goto('/travel/?today=2026-12-10&date=2026-12-19', { waitUntil: 'load' });
     await settleCurrency(page);
 
@@ -129,7 +122,7 @@ test.describe('offline: cached rate survives a failed refetch', () => {
 
 test.describe('leg-correct weather + currency flip across the Dec 18/19 boundary', () => {
   test('Dec 18 shows Kathmandu/NPR-leg content; Dec 19 shows Osaka/JPY-leg content', async ({ page }) => {
-    await stubFrankfurter(page);
+    await stubRates(page, { JPY: 155.32 });
     await stubOpenMeteo(page);
 
     await page.goto('/travel/?today=2026-12-10&date=2026-12-18', { waitUntil: 'load' });
@@ -146,7 +139,7 @@ test.describe('leg-correct weather + currency flip across the Dec 18/19 boundary
 
 test.describe('flight-day-only visibility + byte-exact deep-link hrefs', () => {
   test('a non-travel day shows no flight card', async ({ page }) => {
-    await stubFrankfurter(page);
+    await stubRates(page, { JPY: 155.32 });
     await stubOpenMeteo(page);
     await page.goto('/travel/?today=2026-12-10&date=2026-12-14', { waitUntil: 'load' });
     await expect(page.getByTestId('travel-essentials')).toBeVisible();
@@ -154,7 +147,7 @@ test.describe('flight-day-only visibility + byte-exact deep-link hrefs', () => {
   });
 
   test('Dec 9 (arrival) shows the outbound flight card with correct deep-link hrefs', async ({ page }) => {
-    await stubFrankfurter(page);
+    await stubRates(page, { JPY: 155.32 });
     await stubOpenMeteo(page);
     await page.goto('/travel/?today=2026-12-10&date=2026-12-09', { waitUntil: 'load' });
     await openEssentials(page);
@@ -183,7 +176,7 @@ test.describe('flight-day-only visibility + byte-exact deep-link hrefs', () => {
   });
 
   test('Dec 19 (arrival + domestic hop) shows BOTH journeys', async ({ page }) => {
-    await stubFrankfurter(page);
+    await stubRates(page, { JPY: 155.32 });
     await stubOpenMeteo(page);
     await page.goto('/travel/?today=2026-12-10&date=2026-12-19', { waitUntil: 'load' });
     await openEssentials(page);
@@ -192,7 +185,7 @@ test.describe('flight-day-only visibility + byte-exact deep-link hrefs', () => {
   });
 
   test('Jan 9 (departure) shows the flight-home card', async ({ page }) => {
-    await stubFrankfurter(page);
+    await stubRates(page, { JPY: 155.32 });
     await stubOpenMeteo(page);
     await page.goto('/travel/?today=2026-12-10&date=2027-01-09', { waitUntil: 'load' });
     await openEssentials(page);
@@ -211,7 +204,7 @@ test.describe('Wake Lock — feature-detect no-op where unsupported', () => {
     });
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(String(err)));
-    await stubFrankfurter(page);
+    await stubRates(page, { JPY: 155.32 });
     await stubOpenMeteo(page);
     await page.goto('/travel/?today=2026-12-10&date=2026-12-14', { waitUntil: 'load' });
     await expect(page.getByTestId('travel-essentials')).toBeVisible();
@@ -224,7 +217,7 @@ test.describe('axe — the Essentials block', () => {
   test('zero serious/critical violations with weather + currency + safety + a flight card rendered', async ({
     page,
   }, testInfo) => {
-    await stubFrankfurter(page);
+    await stubRates(page, { JPY: 155.32 });
     await stubOpenMeteo(page);
     await page.goto('/travel/?today=2026-12-10&date=2026-12-09', { waitUntil: 'load' });
     await openEssentials(page);
@@ -248,7 +241,7 @@ test.describe('#99 · currency panel omitted when leg currency equals home curre
     let frankfurterHit = false;
     await page.route('**/api.frankfurter.dev/**', (route) => {
       frankfurterHit = true;
-      return route.fulfill({ json: FRANKFURTER_JPY_FIXTURE });
+      return route.fulfill({ json: [] });
     });
     await stubOpenMeteo(page);
     await seedTrip(page, { ...HARBOUR_LOOP, meta: { ...HARBOUR_LOOP.meta, config: undefined } });
@@ -275,7 +268,7 @@ test.describe('no console errors', () => {
     });
     page.on('pageerror', (err) => errors.push(String(err)));
 
-    await stubFrankfurter(page);
+    await stubRates(page, { JPY: 155.32 });
     await stubOpenMeteo(page);
     await page.goto('/travel/?today=2026-12-10&date=2026-12-19', { waitUntil: 'load' });
     await openEssentials(page);

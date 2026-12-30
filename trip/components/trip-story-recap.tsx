@@ -10,8 +10,10 @@ import { useTravelTick } from '@/lib/travel-tick';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import { useJournal } from '@/hooks/use-journal';
 import { type Mood, type JournalEntry } from '@/core/journal/model';
+import { codesToConvert } from '@/core/budget/expenses';
 import { summarizePlan, elapsedTripDates, sumExpensesForDate, isPostTrip, type PlanSummary } from '@/core/recap/model';
 import { useBudget } from '@/hooks/use-budget';
+import { useRates } from '@/hooks/use-rates';
 import { useExpenses } from '@/hooks/use-expenses';
 import { legCurrency, formatMoney, LEGS, isLeg, type Leg } from '@/core/budget/model';
 import { legLabel } from '@/lib/leg-label';
@@ -62,7 +64,7 @@ export default function TripStoryRecap() {
   const { getDayPlan, hydrated: itineraryHydrated } = useItineraryContext();
   const { getEntry, hydrated: journalHydrated } = useJournal();
   const { expenses, hydrated: expensesHydrated } = useExpenses();
-  const { rates } = useBudget().model;
+  const { rates } = useRates(useBudget().model.rates, codesToConvert(expenses));
   const { photosFor, hydrated: photosHydrated } = usePhotos();
 
   // '' until mount (SSR-safe default). `getTripDayDate()` gates on the device day like the hero,

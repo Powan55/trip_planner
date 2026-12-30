@@ -90,12 +90,13 @@ function isCrossOrigin(input: RequestInfo | URL): boolean {
   }
 }
 
-// The basemap tilejson goes through this wrapped fetch too. Its failure is the map's own
-// banner to show, not evidence the whole app is offline.
-function isBasemapHost(input: RequestInfo | URL): boolean {
+// The basemap tilejson and the exchange rates go through this wrapped fetch too. The map and the
+// budget report those failures themselves; neither is evidence the whole app is offline.
+const SELF_REPORTING_HOSTS = ['tiles.openfreemap.org', 'api.frankfurter.dev'];
+function isSelfReportingHost(input: RequestInfo | URL): boolean {
   try {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    return new URL(url, location.href).hostname === 'tiles.openfreemap.org';
+    return SELF_REPORTING_HOSTS.includes(new URL(url, location.href).hostname);
   } catch {
     return false;
   }
@@ -128,7 +129,7 @@ function installFetchWitness() {
       const name = (err as { name?: unknown } | null)?.name;
       if (
         crossOrigin &&
-        !isBasemapHost(input) &&
+        !isSelfReportingHost(input) &&
         name !== 'AbortError' &&
         name !== 'TimeoutError'
       ) {

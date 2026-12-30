@@ -64,7 +64,10 @@ const ONE_LEG = {
   updatedAt: 1000,
 };
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+});
 
 describe('trips without stored legs', () => {
   it('give the recorded output', async () => {

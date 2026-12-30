@@ -21,12 +21,10 @@ import type { Page } from '@playwright/test';
  * this panel's grand total — is covered in `settings.spec.ts`. This pack now proves only what
  * lives on `/plan`.
  *
- * ── THE RATES ARE PINNED BY THE FIXTURE, NOT READ FROM THE SEED ─────────────────────────────
+ * ── THE RATES ARE PINNED BY THE FIXTURE, NOT FETCHED ─────────────────────────────
  * Every USD figure below is arithmetic against `PINNED_RATES` (138 NPR/$1, 155 JPY/$1), seeded into
- * the budget slot by `seedPinnedRates` before the app boots — NOT against `SEED_RATES`, which is a
- * build-time default that gets re-checked against the real market and moved (it did on 2026-08-15,
- * and took this pack's totals with it). What these specs prove is that the panel converts and rolls
- * up correctly at a KNOWN rate; the seed's actual value is not part of that claim.
+ * the budget slot by `seedPinnedRates` before the app boots. What these specs prove is that the panel
+ * converts and rolls up correctly at a KNOWN rate.
  *
  * ── SETTLE DISCIPLINE (mirrors persistence.spec.ts / today.spec.ts) ─────────────────────────
  * The panel is a lazy `ssr:false` island that hydrates from `loadBudget()` in a mount effect. So

@@ -1,4 +1,4 @@
-import { anonTest as test, expect, stubPlaceSearch } from './fixtures';
+import { anonTest as test, expect, stubPlaceSearch, stubRates } from './fixtures';
 import type { Page } from '@playwright/test';
 
 /**
@@ -102,6 +102,7 @@ test.describe('custom trip hero', () => {
       serviceWorkers: 'block',
     });
     await stubPlaceSearch(context);
+    await stubRates(context);
     const page = await context.newPage();
     await seedCustomTrip(page);
     // Frozen clock: a 4-cell set (e.g. 6 months 0 days) goes 4-up on purpose (`fourUp` in

@@ -16,14 +16,12 @@ import type { Page } from '@playwright/test';
  *   2. EDIT: change an expense's amount → the list + totals update → persists.
  *   3. DELETE: remove an expense → the list + totals revert → persists.
  *
- * ── THE RATES ARE PINNED BY THE FIXTURE, NOT READ FROM THE SEED ─────────────────────────────
+ * ── THE RATES ARE PINNED BY THE FIXTURE, NOT FETCHED ─────────────────────────────
  * Expenses are entered and stored in the leg's LOCAL currency, so the `Rs …` assertions below are
  * rate-free. The grand-total spent/remaining figures are not: they are the same NPR amounts rolled
  * up into USD. Those are checked against `PINNED_RATES` (138 NPR/$1), seeded into the budget slot by
- * `seedPinnedRates` before the app boots — NOT against `SEED_RATES`, a build-time default that moves
- * when the real market has (it did on 2026-08-15, and took every dollar figure here red). What is
- * under test is that a logged/edited/deleted expense reaches the roll-up at all, not what the seed
- * happens to say this month.
+ * `seedPinnedRates` before the app boots. What is under test is that a logged/edited/deleted
+ * expense reaches the roll-up at all.
  *
  * ── SETTLE DISCIPLINE (mirrors budget.spec.ts) ──────────────────────────────────────────────
  * The budget panel is a lazy `ssr:false` island that hydrates from `loadBudget()`/`loadExpenses()`

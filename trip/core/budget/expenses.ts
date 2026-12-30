@@ -24,7 +24,7 @@
 import type { ItineraryCategory } from '@/lib/trip-data';
 import type { CurrencyCode, Leg, Rates, SpentInput } from '@/core/budget/model';
 import {
-  BUDGET_CATEGORIES, codesWithoutRate, convert, isCurrencyCode, isLeg, legCurrency, safeAmount,
+  BUDGET_CATEGORIES, codesWithoutRate, convert, isCurrencyCode, isLeg, legCurrency, LEGS, safeAmount,
 } from '@/core/budget/model';
 import { compareHlc, parse, seedHlcFromLegacy } from '@/core/sync/hlc';
 
@@ -251,6 +251,28 @@ export function expenseCurrency(e: Pick<Expense, 'leg' | 'currency'>): CurrencyC
 /** A row's amount in its leg's currency (USD on a leg not known here); `null` without a rate. */
 export function amountInLegCurrency(e: Expense, rates: Rates): number | null {
   return convert(e.amount, expenseCurrency(e), legCurrency(e.leg), rates);
+}
+
+/**
+ * The codes a screen must convert: each row into its leg's currency and, with `home`, that and each
+ * of `legs` into it. USD is left out, being the anchor.
+ */
+export function codesToConvert(
+  expenses: readonly Expense[],
+  home?: CurrencyCode,
+  legs: readonly Leg[] = LEGS,
+): CurrencyCode[] {
+  const codes = new Set<CurrencyCode>();
+  const pair = (from: CurrencyCode, to = from) => {
+    if (from !== to) codes.add(from).add(to);
+  };
+  for (const leg of legs) pair(legCurrency(leg), home);
+  for (const e of expenses) {
+    pair(expenseCurrency(e), legCurrency(e.leg));
+    pair(legCurrency(e.leg), home);
+  }
+  codes.delete('USD');
+  return [...codes];
 }
 
 // ── The aggregator ─────────────────────────────────
