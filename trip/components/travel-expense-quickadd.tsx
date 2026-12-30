@@ -38,7 +38,9 @@ export default function TravelExpenseQuickAdd({ date }: { date: string }) {
   const [category, setCategory] = useState<string>('food');
   const [note, setNote] = useState('');
 
-  const dayLabel = formatDateLong(date);
+  const undated = date === PLACEHOLDER_DATE;
+  const forDay = undated ? '' : ` for ${formatDateLong(date)}`;
+  const onDay = undated ? '' : ` on ${formatDateLong(date)}`;
   const leg: Leg = getCountryForDate(date);
   const cur = legCurrency(leg);
   const sym = currencySymbol(cur);
@@ -55,7 +57,7 @@ export default function TravelExpenseQuickAdd({ date }: { date: string }) {
     if (parsedAmount === null) return; // guard (the button is also disabled)
     const value = parsedAmount;
     const trimmedNote = note.trim();
-    addExpense({ leg, category, amount: value, currency: cur, date: date === PLACEHOLDER_DATE ? undefined : date, note: trimmedNote || undefined });
+    addExpense({ leg, category, amount: value, currency: cur, date: undated ? undefined : date, note: trimmedNote || undefined });
     toast.success(`Logged ${formatMoney(value, cur)} ${category}`);
     // Clear + stay expanded, same as TravelLogDifferent, so several expenses can be logged in a row.
     setAmount('');
@@ -78,7 +80,7 @@ export default function TravelExpenseQuickAdd({ date }: { date: string }) {
         <div className="border-y-hair border-border px-gut py-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="pr pr--l">
-              Log an expense for {dayLabel}
+              Log an expense{forDay}
             </p>
             <button
               type="button"
@@ -94,7 +96,7 @@ export default function TravelExpenseQuickAdd({ date }: { date: string }) {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative sm:w-32">
               <label htmlFor={amountFieldId} className="sr-only">
-                {`Amount (${cur}) for ${dayLabel}`}
+                {`Amount (${cur})${forDay}`}
               </label>
               <span
                 aria-hidden="true"
@@ -125,7 +127,7 @@ export default function TravelExpenseQuickAdd({ date }: { date: string }) {
 
             <div className="sm:w-40">
               <label htmlFor={categoryLabelId} className="sr-only">
-                {`Category for the expense on ${dayLabel}`}
+                {`Category for the expense${onDay}`}
               </label>
               <select
                 id={categoryLabelId}
@@ -144,7 +146,7 @@ export default function TravelExpenseQuickAdd({ date }: { date: string }) {
 
             <div className="flex-1">
               <label htmlFor={noteFieldId} className="sr-only">
-                {`Optional note for the expense on ${dayLabel}`}
+                {`Optional note for the expense${onDay}`}
               </label>
               <input
                 id={noteFieldId}

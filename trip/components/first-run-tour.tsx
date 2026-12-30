@@ -6,6 +6,7 @@ import { differenceInCalendarDays } from 'date-fns';
 import { X, ArrowRight, ArrowLeft, Home, Calendar, Wallet, BookOpen, Map, Sparkles } from 'lucide-react';
 import { useActiveTraveler } from '@/hooks/use-active-traveler';
 import { tourStore } from '@/core/storage/gateway';
+import { visitedCountryLine } from '@/lib/leg-label';
 import { NAV_ITEMS, type NavItem } from '@/lib/nav-items';
 import { getActiveTrip } from '@/core/trips';
 import { overlayPanelMotion } from '@/lib/motion';
@@ -90,7 +91,7 @@ function hrefFor(label: string): string {
  */
 function tripScope(): string {
   const trip = getActiveTrip();
-  const where = trip.legs.map((l) => l.countryLabel).filter(Boolean).join(' and ');
+  const where = visitedCountryLine(trip.legs.map((l) => l.countryLabel).filter(Boolean));
   const days =
     differenceInCalendarDays(new Date(`${trip.end}T12:00:00`), new Date(`${trip.start}T12:00:00`)) + 1;
   return where && days > 1 ? ` across all ${days} days in ${where}` : '';

@@ -6,6 +6,15 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import { mergeTripLists, sanitizeTripConfig, type TripConfigBlock, type TripMeta } from '@/core/trips/registry';
 import { customTripConfig, tripPhase } from '@/core/trips/custom';
+import type { MapMarker } from '@/lib/map-data';
+import type { AssignDayOption } from '@/components/trip-map';
+import type { DayStop } from '@/lib/itinerary-map';
+
+interface TripMapProps {
+  assignDays?: AssignDayOption[];
+  onAssignDay?: (marker: MapMarker, date: string) => void;
+  routeStops?: DayStop[];
+}
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
@@ -140,6 +149,10 @@ const SCREENS: Record<string, [ready: RegExp, load: () => Promise<{ default: Com
   wrapped: [/Days lived/, () => import('@/components/wrapped-story')],
   travel: [/1 thing planned/, () => import('@/components/travel-date-picker')],
   trips: [/Andes/, () => import('@/components/trips-hub')],
+  'share inbox': [/Salt flats/, async () => {
+    (await import('@/core/share/storage')).saveShareInbox([{ id: 's1', title: 'Salt flats', receivedAt: '2027-02-01T12:00:00Z' }]);
+    return import('@/components/share-inbox');
+  }],
 };
 
 /** The page text with a space between elements. */
@@ -173,6 +186,10 @@ async function show(ui: ReactElement, ready: RegExp) {
 async function wordsOn(screen: string): Promise<string> {
   const [ready, load] = SCREENS[screen];
   await show(createElement((await load()).default), ready);
+  // Travel's two forms start closed.
+  for (const form of ['travel-expense-quickadd', 'travel-log-different']) {
+    await act(async () => document.querySelector<HTMLElement>(`[data-testid="${form}-trigger"]`)?.click());
+  }
   const labels = [...document.body.querySelectorAll('*')].flatMap((el) =>
     ['aria-label', 'title', 'alt', 'placeholder'].map((a) => el.getAttribute(a) ?? ''),
   );
@@ -180,8 +197,8 @@ async function wordsOn(screen: string): Promise<string> {
   return [document.body.textContent, spacedText(), ...labels].join('\n').replace(/\s+/g, ' ').replace(/1 ?Day —/g, 'Day —');
 }
 
-/** A day nobody chose: the placeholder in any form, a one-day trip, or a count towards it. */
-const MADE_UP = /2099|\bDec(ember)? 31\b|\bThu(rsday)?,? (Dec|31)|\b1 ?(trip )?days?\b|\/ ?1\b|T−|\bNaN\b|Invalid Date|undefined|\b(on|to|from|for|over) No date|countdown is on/i;
+/** A day nobody chose: the placeholder in any form, a one-day trip, or a count towards it. The planner's "On this day" heading sits right before "1 item". */
+const MADE_UP = /2099|(?<!this )\bDay 1\b|\bDec(ember)? 31\b|\bThu(rsday)?,? (Dec|31)|\b1 ?(trip )?days?\b|\/ ?1\b|T−|\bNaN\b|Invalid Date|undefined|\b(on|to|from|for|over) No date|countdown is on/i;
 
 describe('screens of a trip without dates', () => {
   beforeEach(() => {
@@ -286,6 +303,84 @@ describe('screens of a trip without dates', () => {
     expect(await log(IDEA)).toEqual([[12, undefined]]);
     expect(await log(DATED)).toEqual([[12, '2027-05-01']]);
   });
+
+  it.each([
+    ['without dates', IDEA, '', ''],
+    ['with dates', DATED, ' for Saturday, May 1, 2027', ' on Saturday, May 1, 2027'],
+  ])('the Travel forms name the day only when there is one: a trip %s', async (_kind, config, forDay, onDay) => {
+    search = `date=${await open(config)}`;
+    await wordsOn('travel');
+    const label = (id: string) => (byId(id) as unknown as HTMLInputElement).labels![0].textContent;
+    expect(byId('travel-expense-quickadd-slot').querySelector('p')!.textContent).toBe(`Log an expense${forDay}`);
+    expect(label('travel-expense-quickadd-amount')).toBe(`Amount (PEN)${forDay}`);
+    expect(label('travel-expense-quickadd-category')).toBe(`Category for the expense${onDay}`);
+    expect(label('travel-expense-quickadd-note')).toBe(`Optional note for the expense${onDay}`);
+    expect(byId('travel-log-different-category').getAttribute('aria-label')).toBe(`Category for what you logged${onDay}`);
+    expect(byId('travel-log-different-input').getAttribute('aria-label')).toBe(
+      `Log something you already did${onDay} — type a title, press Enter`,
+    );
+  }, 30_000);
+
+  it.each([
+    ['without dates', IDEA, {
+      option: 'Your plan',
+      button: 'Your plan 1 plan · 0 exact',
+      label: 'Your plan, 1 plan, 0 exact. ',
+      caveat: '',
+      panel: 'Your plan· plans in time order',
+      position: 'stop 1 of 1',
+      popup: 'Stop 11 plan here',
+      added: 'Added Salt flats to your plan · distances now from here',
+      again: 'Your plan is re-anchored around Salt flats',
+    }],
+    ['with dates', DATED, {
+      option: 'Day 1 · Sat, May 1',
+      button: 'Day 1 May 1 1 plan · 0 exact',
+      label: 'Day 1, May 1, 1 plan, 0 exact. ',
+      caveat: 'Showing Day 1 only — tap that day again for the whole trip. ',
+      panel: 'Day 1· plans in time order',
+      position: 'stop 1 of 1, Day 1',
+      popup: 'Day 1 · Stop 11 plan here',
+      added: 'Added Salt flats to Day 1 · distances now from here',
+      again: 'Day 1 re-anchored around Salt flats',
+    }],
+  ])('the map says your plan instead of a day number: a trip %s', async (_kind, config, words) => {
+    const date = await open({ ...config, cityCoords: { Lima: { latitude: -12, longitude: -77 } } });
+    let props!: TripMapProps;
+    vi.doMock('@/components/trip-map', async (original) => ({
+      ...(await original<object>()),
+      default: (p: TripMapProps) => ((props = p), null),
+    }));
+    try {
+      await wordsOn('map');
+      expect(props.assignDays![0].label).toBe(words.option);
+      const button = byId(`map-day-target-${date}`);
+      expect(button.textContent).toBe(words.button);
+      expect(button.getAttribute('aria-label')).toMatch(new RegExp(`^${words.label}`));
+
+      await act(async () => button.click());
+      expect(byId('map-route-caveat').textContent).toBe(
+        `${words.caveat}Lines are schematic connections between stops — not driving or transit routes.`,
+      );
+      expect(byId('map-day-order').querySelector('p')!.textContent).toBe(words.panel);
+      expect(byId('map-day-order-stop-i1').getAttribute('aria-label')!.split(' — ').pop()).toBe(words.position);
+
+      const said = vi.spyOn((await import('sonner')).toast, 'success');
+      const place = { id: 'salt', name: 'Salt flats', category: 'Attraction', lat: -20, lng: -67 } as MapMarker;
+      const [stop] = props.routeStops!;
+      await act(async () => props.onAssignDay!(place, date));
+      expect(said).toHaveBeenLastCalledWith(words.added);
+      await act(async () => props.onAssignDay!(place, date));
+      expect(said).toHaveBeenLastCalledWith(words.again);
+      act(() => root!.unmount());
+
+      const { ItineraryStopPopupContent } = await import('@/components/trip-map');
+      await show(createElement(ItineraryStopPopupContent, { stop }), /here/);
+      expect(document.querySelector('[data-testid="map-stop-popup"] h3')!.textContent).toBe(words.popup);
+    } finally {
+      vi.doUnmock('@/components/trip-map');
+    }
+  }, 30_000);
 
   it('Travel names its agenda without a day number', async () => {
     search = `date=${await open(IDEA)}`;
