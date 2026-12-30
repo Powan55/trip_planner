@@ -272,6 +272,7 @@ test.describe('full localStorage key classification on a non-default pack', () =
     'nepal_japan_travel_mode',
     'tripPlannerTravelReturn',
     'nepal_japan_device_id',
+    'nepal_japan_currency_rate_cache', // key 38: fetched exchange rates, the same for every trip
     'tripPlannerPriorNames', // key 30 — prior display names (app-scoped, like the identity it belongs to)
     // Keys 32 and 34 are LIFETIME-scoped (D-314, D-320): deliberately outside the trip namespace
     // AND outside wipeAllTripData(), which is what this bucket means — they are not trip data and
