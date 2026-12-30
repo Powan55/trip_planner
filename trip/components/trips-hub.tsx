@@ -33,6 +33,8 @@ import {
 import { useActiveTraveler } from '@/hooks/use-active-traveler';
 import { withBasePath } from '@/lib/utils';
 import { isRemoteConfigured } from '@/lib/firebase-config';
+import { resolveAndCacheCityCoords, withPlace } from '@/lib/city-geocode';
+import DestinationPicker, { addTyped, type ChosenPlace } from '@/components/destination-picker';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -140,6 +142,8 @@ export default function TripsHub() {
   const [createName, setCreateName] = useState('');
   const [createStart, setCreateStart] = useState('');
   const [createEnd, setCreateEnd] = useState('');
+  const [createPlaces, setCreatePlaces] = useState<ChosenPlace[]>([]);
+  /** What is still in the destinations box. */
   const [createDestinations, setCreateDestinations] = useState('');
   const [createVibe, setCreateVibe] = useState('');
   const [createCurrency, setCreateCurrency] = useState<CurrencyCode>('USD');
@@ -212,16 +216,6 @@ export default function TripsHub() {
     import('@/lib/trips-remote')
       .then(({ createTripDoc }) => createTripDoc(id))
       .catch((err) => console.warn('[trips-hub] trip doc create unavailable:', err));
-
-  /**
-   * Look up this trip's destinations so weather, the map and the time zone work on the first load.
-   * Whatever is missed here (offline, over budget) `components/city-lookup.tsx` finds later. Never
-   * rejects, so it composes into the same `settleWithin` budget as the pushes.
-   */
-  const resolveCityCoordsFor = (id: string, destinations: string[]): Promise<void> =>
-    import('@/lib/city-geocode')
-      .then(({ resolveAndCacheCityCoords }) => resolveAndCacheCityCoords(id, destinations))
-      .catch((err) => console.warn('[trips-hub] city coordinate resolve unavailable:', err));
 
   /**
    * Best-effort mirror of the updated known-trips list to the owner's User Token doc (Sync
@@ -316,10 +310,8 @@ export default function TripsHub() {
       setCreateError(`A trip can cover at most ${TRIP_DAYS_MAX} days (about two years).`);
       return;
     }
-    const destinations = createDestinations
-      .split(',')
-      .map((d) => d.trim())
-      .filter((d) => d.length > 0);
+    const places = addTyped(createPlaces, createDestinations);
+    const destinations = places.map((p) => p.city);
     if (destinations.length === 0) {
       setCreateError('Add at least one destination.');
       return;
@@ -331,7 +323,7 @@ export default function TripsHub() {
     const days = spanDays(start, end);
     // More cities than days: only the first `days` get a day, so no two share a date.
     const cities = destinations.slice(0, days);
-    const config: TripConfigBlock = {
+    const typed: TripConfigBlock = {
       start,
       end,
       destinations,
@@ -343,6 +335,7 @@ export default function TripsHub() {
       })),
       updatedAt: 0, // setTripConfig stamps its own updatedAt
     };
+    const config = places.reduce((c, p) => (p.match ? withPlace(c, p.city, p.match, true) : c), typed);
     markTripCreatedHere(id);
     // D-546 — same result check as join()/switchTo(): a minted uuid should always land, but
     // if it doesn't, surface the create error instead of pushing config for a trip nothing switched to.
@@ -368,7 +361,8 @@ export default function TripsHub() {
         createTripDocFor(id).then(() =>
           Promise.allSettled([pushMetaFor(id, name, config), pushSyncList()]),
         ),
-        resolveCityCoordsFor(id, destinations),
+        // Typed names only. What is missed here components/city-lookup.tsx finds later.
+        resolveAndCacheCityCoords(id, destinations),
       ],
       CREATE_PUSH_BUDGET_MS,
     );
@@ -689,29 +683,15 @@ export default function TripsHub() {
               </p>
             )}
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="trips-hub-create-destinations" className="pr pr--lo">
-                Destinations (comma-separated)
-              </label>
-              <input
-                id="trips-hub-create-destinations"
-                data-testid="trips-hub-create-destinations"
-                maxLength={120}
-                value={createDestinations}
-                onChange={(e) => {
-                  setCreateDestinations(e.target.value);
-                  setCreateError(null);
-                }}
-                placeholder="e.g. Kochi, Munnar, Alleppey"
-                required
-                autoComplete="off"
-                aria-describedby="trips-hub-create-destinations-hint"
-                className="min-h-tap min-w-0 rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 text-t-body text-ink-hi placeholder:text-ink-lo focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-              />
-              <p id="trips-hub-create-destinations-hint" className="text-t-sm text-ink-lo">
-                With several destinations, the trip dates are split evenly across them, in order.
-              </p>
-            </div>
+            <DestinationPicker
+              places={createPlaces}
+              onPlaces={setCreatePlaces}
+              text={createDestinations}
+              onText={(text) => {
+                setCreateDestinations(text);
+                setCreateError(null);
+              }}
+            />
 
             <div className="flex flex-col gap-1">
               <label htmlFor="trips-hub-create-currency" className="pr pr--lo">
@@ -758,7 +738,9 @@ export default function TripsHub() {
 
             <button
               type="submit"
-              disabled={!createName.trim() || !createDestinations.trim() || creating}
+              disabled={
+                !createName.trim() || (createPlaces.length === 0 && !createDestinations.trim()) || creating
+              }
               aria-busy={creating}
               data-testid="trips-hub-create"
               className="btn self-start px-4"
