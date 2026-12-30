@@ -5392,7 +5392,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 ### D-908 · Replaces D-034, D-035 · Extends D-882, D-705; cites D-906 · A booking is a field on an itinerary item (issue #1227, 2026-12-27)
 
-**Decision.** An item may hold `booking`: kind, status, company, number, reference, a `from` and `to` point with an IANA zone, arrival day and time, seats, class, and a `group` shared by the parts of one journey. The rest stays on the item: departure or check-in is its day and time, the last night of a stay is `endDate`, the address is `location`. Tonight's stay and the calendar file read it. The built-in trip's page still shows its own fixed data.
+**Decision.** An item may hold `booking`: kind, status, company, number, reference, a `from` and `to` point with an IANA zone, arrival day and time, seats, class, and a `group` shared by the parts of one journey. The rest stays on the item: departure or check-in is its day and time, the last night of a stay is `endDate`, the address is `location`. `/flights` on a custom trip lists and edits these, and tonight's stay, print and the calendar file read them. The built-in trip's page still shows its own fixed data.
 
 **Why.** Custom trips had nowhere to put a flight number or a hotel address. A separate bookings document would need its own sync, backup, export and deletion.
 
@@ -5402,7 +5402,8 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - Bad values are dropped field by field and never cost the item. Unknown fields and kinds are kept.
 - A booked stay without an `endDate` is one night. A plain hotel item still lasts until the next one.
 - Zone names stay limited to the built-in trip (D-906), so an item with its own offset shows none on a custom trip.
-- The reference is left out of the calendar file, and the assistant neither sees nor writes a booking.
+- With an arrival time, the form works out the duration from both zones and refuses an arrival before the departure. With neither zone set it uses the plain clock difference; with only one it stores no duration.
+- The reference is on the bookings page and in print. It is left out of the calendar file, and the assistant neither sees nor writes a booking.
 
 **Limits.** Moving a stay to another day keeps its old last night until it is edited. Changing a departure time in the planner moves the calendar entry's end but not the stored arrival. A build from before this decision keeps a booking but drops its merge stamp when it edits the item, so an older value can then win. When a deletion is merged with edits from two other devices, the order of the merges can still decide the result, as before.
 

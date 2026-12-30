@@ -5,11 +5,13 @@ import PrintButton from '@/components/print-button';
 import { offsetForDate, TRIP_DATES_PENDING } from '@/core/dates';
 import { getActiveTrip, isDefaultTrip } from '@/core/trips';
 import { JOURNEYS, BOOKED_STAYS } from '@/lib/booking-data';
+import { bookingLines, checkOutDay } from '@/lib/booking';
 import { describeItemTime } from '@/lib/item-time-display';
 import { dayPlaceLabel } from '@/lib/leg-label';
 import { dayShade } from '@/lib/city-palette';
 import { groupItemsByPhase } from '@/lib/phase-of-day';
-import { TRIP_DATES, TRIP_DATE_LABEL, formatDateLong } from '@/lib/trip-data';
+import { selectTripBookings } from '@/lib/trip-bookings';
+import { TRIP_DATES, TRIP_DATE_LABEL, formatDate, formatDateLong } from '@/lib/trip-data';
 
 /**
  * PrintItinerary — the whole trip on paper (issue #223), plus the button that gets it
@@ -27,10 +29,9 @@ import { TRIP_DATES, TRIP_DATE_LABEL, formatDateLong } from '@/lib/trip-data';
  *
  * THE BOOKINGS BLOCK is here rather than on a print-styled /flights because a traveller
  * carries ONE piece of paper, not three, and "proof of onward travel" is only proof if it
- * is attached to the itinerary it belongs to. It reads the same static
- * `lib/booking-data.ts` /flights does — no second source — and is gated on
- * `isDefaultTrip()` for the same reason `DefaultTripOnly` gates /flights itself: a custom
- * trip must not print another trip's flight numbers.
+ * is attached to the itinerary it belongs to. It reads what /flights reads: the static
+ * `lib/booking-data.ts` on the built-in trip, the itinerary items with a booking on any
+ * other. The reference is printed, because paper is where it gets shown at a desk.
  *
  * SSR: mounted through `dynamic(ssr:false)` (app/plan/sections.tsx). The store's value is
  * a localStorage read, so a server render would emit the seed pack and hydration would
@@ -39,6 +40,9 @@ import { TRIP_DATES, TRIP_DATE_LABEL, formatDateLong } from '@/lib/trip-data';
 export default function PrintItinerary() {
   const { getDayPlan } = useItineraryContext();
   const days = TRIP_DATES.map((date) => getDayPlan(date));
+  const bookings = isDefaultTrip()
+    ? []
+    : selectTripBookings((date) => getDayPlan(date).items, TRIP_DATES).filter(({ item }) => item.booking);
 
   return (
     <>
@@ -101,6 +105,31 @@ export default function PrintItinerary() {
                         {stay.checkOut ? ` – ${stay.checkOut}` : ''}
                         {stay.note ? ` · ${stay.note}` : ''}
                       </span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {bookings.length > 0 && (
+          <section className="print-block">
+            <h3>Bookings</h3>
+            <ul>
+              {bookings.map(({ date, item }) => (
+                <li key={`${date}:${item.id}`} className="print-item">
+                  <span className="print-time">
+                    {formatDate(date)}
+                    <span className="print-sub">{describeItemTime(item, date)?.label}</span>
+                  </span>
+                  <span className="print-what">
+                    <span>{item.title}</span>
+                    {bookingLines(item.booking!).map((line) => (
+                      <span key={line} className="print-sub">{line}</span>
+                    ))}
+                    {item.booking!.kind === 'stay' && !TRIP_DATES_PENDING && (
+                      <span className="print-sub">Check-out {formatDate(checkOutDay(date, item.endDate))}</span>
                     )}
                   </span>
                 </li>
