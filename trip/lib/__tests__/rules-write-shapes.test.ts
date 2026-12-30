@@ -198,7 +198,7 @@ describe('#973: the docs each remote writer sends match the fixture rules-check 
     );
     await capture(groups, 'days/{date} (pushDayMerged)', 'member', () => pushDayMerged(db, fs, withItem, ID.TRIP));
 
-    const expenses = addExpense([], { leg: 'nepal', category: 'food', amount: 1200, date: day.date, note: 'Dal bhat' }, 'exp-f973', iso,
+    const expenses = addExpense([], { leg: 'nepal', category: 'food', amount: 1200, currency: 'NPR', date: day.date, note: 'Dal bhat' }, 'exp-f973', iso,
       (e) => ({ ...e, createdBy: SHARED_TRIP_USERNAMES[0], updatedBy: SHARED_TRIP_USERNAMES[0], ...firstSyncStamp(now, SHARED_TRIP_USERNAMES[0]) }));
     await capture(groups, 'expenses/{leg} (pushChunkMerged)', 'member', () => pushChunkMerged(db, fs, 'nepal', expenses, [], ID.TRIP));
 

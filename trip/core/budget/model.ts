@@ -11,9 +11,8 @@
  * ── The currency model (a reversible, recorded design choice) ────────────────────────────
  * The trip has two legs by country: Nepal (local currency NPR) and Japan (local
  * currency JPY). Each leg's budget + per-category budgets are entered and STORED in that
- * leg's LOCAL currency, so no per-amount currency tag is ever needed — a Nepal amount is
- * always NPR, a Japan amount is always JPY. A single `homeCurrency` (default USD) is the
- * unified DISPLAY currency for the roll-up totals.
+ * leg's LOCAL currency. An expense carries its own `currency`; without one it is in its leg's.
+ * A single `homeCurrency` (default USD) is the unified DISPLAY currency for the roll-up totals.
  *
  * Rates are stored as **units of local currency per 1 USD** (USD is the fixed internal
  * anchor; `rate(USD) === 1`). This makes switching the display currency PRESENTATION-ONLY
@@ -39,9 +38,10 @@ import type { ItineraryCategory } from '@/lib/trip-data';
 import { getActiveTrip } from '@/core/trips';
 
 // ── Types ───────────────────────────────────────────────────────────────────
-/** Currencies beyond the original USD/NPR/JPY. Usable as a leg currency or a home currency (D-870). */
+/** Currencies beyond the original USD/NPR/JPY that have a seed rate (D-870). */
 export type ExtraCurrency = 'EUR' | 'GBP' | 'INR' | 'AUD' | 'CAD' | 'THB';
-export type CurrencyCode = 'NPR' | 'JPY' | 'USD' | ExtraCurrency;
+/** Any ISO 4217 code. Stored codes are never checked against a list. */
+export type CurrencyCode = string;
 // a leg id is a generic `string` (=== DayPlan.country). The DEFAULT pack's ids are still
 // exactly 'nepal' | 'japan'; a custom single-leg trip's id is 'main'. `LEGS` / `legCurrency` are
 // DERIVED from the active pack's legs (below) rather than hardcoded, so the same math serves any
@@ -80,9 +80,21 @@ export const CURRENCIES: readonly HomeCurrency[] = LOCAL_CURRENCIES;
 /** The extras beyond USD/NPR/JPY, each stored as an additive `rates.<CODE>` path. */
 export const EXTRA_CURRENCIES = LOCAL_CURRENCIES.slice(3) as readonly ExtraCurrency[];
 
-/** Currencies shown/entered with cents (USD-style); the rest are whole units. */
-const CENT_CURRENCIES: readonly CurrencyCode[] = ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
-export const hasCents = (cur: CurrencyCode): boolean => CENT_CURRENCIES.includes(cur);
+export function isCurrencyCode(value: unknown): value is CurrencyCode {
+  return typeof value === 'string' && /^[A-Z]{3}$/.test(value);
+}
+
+// A table, not `Intl`: every device must round a debt the same way, and engines disagree.
+// NPR, INR and THB are whole here although ISO gives them two decimals.
+const WHOLE_CURRENCIES =
+  'NPR INR THB BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF'.split(' ');
+const MILLI_CURRENCIES = 'BHD IQD JOD KWD LYD OMR TND'.split(' ');
+
+/** Decimals a currency is entered, rounded and shown with. */
+export function currencyDigits(cur: CurrencyCode): 0 | 2 | 3 {
+  if (WHOLE_CURRENCIES.includes(cur)) return 0;
+  return MILLI_CURRENCIES.includes(cur) ? 3 : 2;
+}
 
 /** Each leg's fixed LOCAL currency, derived from the active pack. (After the lists it reads.) */
 const LEG_CURRENCY: Record<Leg, CurrencyCode> = Object.fromEntries(
@@ -127,8 +139,8 @@ const _assertNoMissingBudgetCategories: _MissingFromBudgetCategories extends nev
   ? true
   : _MissingFromBudgetCategories = true;
 
-/** NPR/JPY always present; an extra only once set (absent ⇒ its seed). */
-export type Rates = { NPR: number; JPY: number } & Partial<Record<ExtraCurrency, number>>;
+/** Units per 1 USD, keyed by currency code. */
+export type Rates = Partial<Record<string, number>>;
 
 /**
  * The persisted budget model (typed storage gateway key 10). `version` is a cheap internal
@@ -139,8 +151,8 @@ export interface BudgetModel {
   version: 1;
   /** Display/roll-up currency (default USD). Presentation-only — see the header note. */
   homeCurrency: CurrencyCode;
-  /** Units of local currency per 1 USD (the fixed anchor). User-overridable; seeded defaults. */
-  rates: Rates;
+  /** Units of local currency per 1 USD (the fixed anchor). User-overridable; NPR/JPY are seeded. */
+  rates: Rates & { NPR: number; JPY: number };
   /** Total budget per leg, in that leg's LOCAL currency (Nepal→NPR, Japan→JPY). */
   legBudgets: Record<Leg, number>;
   /** Optional per-category budgets per leg, in the leg's LOCAL currency. */
@@ -204,15 +216,16 @@ export function safeAmount(value: unknown): number {
 export const MAX_AMOUNT = 1_000_000_000;
 
 /**
- * Parse a typed expense amount: rounded to what `formatMoney` shows for `cur` (USD cents, NPR/JPY
- * whole) so stored == displayed, and 0 < n <= MAX_AMOUNT. Returns null when unusable (blank,
+ * Parse a typed expense amount: rounded to what `formatMoney` shows for `cur` (`currencyDigits`)
+ * so stored == displayed, and 0 < n <= MAX_AMOUNT. Returns null when unusable (blank,
  * junk, <= 0, too big, or rounds to 0, e.g. 0.001).
  */
 export function parseAmountInput(raw: string, cur: CurrencyCode): number | null {
   if (raw.trim() === '') return null;
   const n = Number(raw);
   if (!Number.isFinite(n)) return null;
-  const r = hasCents(cur) ? Math.round(n * 100) / 100 : Math.round(n);
+  const unit = 10 ** currencyDigits(cur);
+  const r = Math.round(n * unit) / unit;
   return r > 0 && r <= MAX_AMOUNT ? r : null;
 }
 
@@ -226,41 +239,46 @@ export function safeRate(value: unknown, fallback: number): number {
   return n;
 }
 
-/** Units of local currency per 1 USD for a given currency. USD is the anchor (1). Total. */
-export function ratePerUsd(rates: BudgetModel['rates'], cur: CurrencyCode): number {
+/**
+ * Units of local currency per 1 USD: the given rate, else the seed, else `null`. USD is the
+ * anchor (1). A missing rate is never 1 and never another currency's rate.
+ */
+export function ratePerUsd(rates: Rates | undefined, cur: CurrencyCode): number | null {
   if (cur === 'USD') return 1;
-  if (cur === 'NPR') return safeRate(rates?.NPR, SEED_RATES.NPR);
-  if (cur === 'JPY') return safeRate(rates?.JPY, SEED_RATES.JPY);
-  if (EXTRA_CURRENCIES.includes(cur as ExtraCurrency)) {
-    return safeRate(rates?.[cur as ExtraCurrency], SEED_EXTRA_RATES[cur as ExtraCurrency]);
-  }
-  return 1; // unknown code: no conversion (USD anchor). Never another currency's rate.
+  const seeds: Rates = { ...SEED_RATES, ...SEED_EXTRA_RATES };
+  return safeRate(rates?.[cur], seeds[cur] ?? 0) || null;
 }
 
 /**
- * Convert an amount from one currency to another via the USD anchor. Total: a bad amount → 0,
- * a bad source/target rate falls back to seed, so this never returns NaN/Infinity.
+ * Convert an amount from one currency to another via the USD anchor. A bad amount → 0; `null` when
+ * either side has no rate. The same code on both sides needs no rate.
  * convert(amount, from, to) = amount / rate[from] * rate[to]
  */
 export function convert(
   amount: unknown,
   from: CurrencyCode,
   to: CurrencyCode,
-  rates: BudgetModel['rates'],
-): number {
+  rates: Rates | undefined,
+): number | null {
   const a = safeAmount(amount);
   if (from === to) return a;
-  const usd = a / ratePerUsd(rates, from); // → USD
-  return usd * ratePerUsd(rates, to); // → target
+  const fromRate = ratePerUsd(rates, from);
+  const toRate = ratePerUsd(rates, to);
+  return fromRate === null || toRate === null ? null : (a / fromRate) * toRate;
 }
 
-/** Convert a leg-local amount into the home/display currency. Total. */
+/** The codes whose missing rate stops `from` → `to`; empty when it converts. */
+export function codesWithoutRate(from: CurrencyCode, to: CurrencyCode, rates: Rates | undefined): CurrencyCode[] {
+  return from === to ? [] : [from, to].filter((c) => ratePerUsd(rates, c) === null);
+}
+
+/** Convert a leg-local amount into the home/display currency. `null` without a rate. */
 export function legLocalToHome(
   amount: unknown,
   leg: Leg,
   home: CurrencyCode,
-  rates: BudgetModel['rates'],
-): number {
+  rates: Rates | undefined,
+): number | null {
   return convert(amount, legCurrency(leg), home, rates);
 }
 
@@ -300,8 +318,10 @@ export interface BudgetRollup {
   /** Includes `unassignedSpentHome`. */
   totalSpentHome: number;
   totalRemainingHome: number;
-  /** Spend on legs this device does not know, counted as USD. Absent when there is none. */
+  /** Spend on legs this device does not know. Absent when there is none. */
   unassignedSpentHome?: number;
+  /** Codes with no rate: money in them is in no home figure above. Absent when there are none. */
+  missingRates?: CurrencyCode[];
 }
 
 /**
@@ -314,6 +334,8 @@ export interface SpentInput {
   byCategory?: Partial<Record<Leg, Partial<Record<ItineraryCategory, number>>>>;
   /** Spend on legs this device does not know, in USD. Absent when there is none. */
   unassigned?: number;
+  /** Codes of rows left out because they could not be converted. Absent when there are none. */
+  missingRates?: CurrencyCode[];
 }
 
 /**
@@ -321,9 +343,14 @@ export interface SpentInput {
  * grand total in the home currency. PURE + TOTAL — a malformed model degrades every field to
  * a safe 0. `spent` defaults to empty, so in `spent* === 0` and `remaining === budget`.
  */
-export function rollUp(model: BudgetModel, spent: SpentInput = {}): BudgetRollup {
+export function rollUp(
+  model: BudgetModel,
+  spent: SpentInput = {},
+  rates: Rates | undefined = model?.rates,
+): BudgetRollup {
   const home = normalizeCurrency(model?.homeCurrency);
-  const rates = normalizeRates(model?.rates);
+  const missing = new Set<CurrencyCode>(spent.missingRates);
+  const noteMissing = (cur: CurrencyCode) => codesWithoutRate(cur, home, rates).forEach((c) => missing.add(c));
 
   const legs: LegRollup[] = LEGS.map((leg) => {
     const cur = legCurrency(leg);
@@ -348,6 +375,7 @@ export function rollUp(model: BudgetModel, spent: SpentInput = {}): BudgetRollup
         };
       },
     );
+    if (budgetLocal > 0 || spentLocal > 0 || categories.length > 0) noteMissing(cur);
 
     return {
       leg,
@@ -358,7 +386,8 @@ export function rollUp(model: BudgetModel, spent: SpentInput = {}): BudgetRollup
   });
 
   const totalBudgetHome = legs.reduce((s, l) => s + l.budgetHome, 0);
-  const unassignedSpentHome = convert(spent.unassigned ?? 0, 'USD', home, rates);
+  const unassignedSpentHome = convert(spent.unassigned, 'USD', home, rates) ?? 0;
+  if (safeAmount(spent.unassigned) > 0) noteMissing('USD');
   const totalSpentHome = legs.reduce((s, l) => s + l.spentHome, 0) + unassignedSpentHome;
 
   return {
@@ -368,19 +397,20 @@ export function rollUp(model: BudgetModel, spent: SpentInput = {}): BudgetRollup
     totalSpentHome,
     totalRemainingHome: totalBudgetHome - totalSpentHome,
     ...(unassignedSpentHome > 0 ? { unassignedSpentHome } : {}),
+    ...(missing.size > 0 ? { missingRates: [...missing] } : {}),
   };
 }
 
-/** Build one budget/spent/remaining line in both local + home currency. */
+/** Build one budget/spent/remaining line in both local + home currency. Home is 0 without a rate. */
 function line(
   budgetLocal: number,
   spentLocal: number,
   cur: CurrencyCode,
   home: CurrencyCode,
-  rates: BudgetModel['rates'],
+  rates: Rates | undefined,
 ): RollupLine {
-  const budgetHome = convert(budgetLocal, cur, home, rates);
-  const spentHome = convert(spentLocal, cur, home, rates);
+  const budgetHome = convert(budgetLocal, cur, home, rates) ?? 0;
+  const spentHome = convert(spentLocal, cur, home, rates) ?? 0;
   return {
     budgetLocal,
     budgetHome,
@@ -393,28 +423,22 @@ function line(
 
 // ── Model sanitizers (TOTAL — turn any corrupt slot into a valid model) ───────
 
-/** Coerce an unknown into a valid CurrencyCode, defaulting to USD. */
+/** Keep any well-formed code, known here or not; anything else is USD. */
 export function normalizeCurrency(value: unknown): CurrencyCode {
-  return typeof value === 'string' && LOCAL_CURRENCIES.includes(value as CurrencyCode)
-    ? (value as CurrencyCode)
-    : 'USD';
+  return isCurrencyCode(value) ? value : 'USD';
 }
 
-/** A leg's currency: same set and fallback as the home currency. */
+/** A leg's currency: same rule and fallback as the home currency. */
 export function normalizeLegCurrency(value: unknown): CurrencyCode {
   return normalizeCurrency(value);
 }
 
-/** Coerce an unknown into valid rates: NPR/JPY seed-defaulted; an extra kept only if valid. */
-export function normalizeRates(value: unknown): Rates {
-  const v = (value ?? {}) as Record<string, unknown>;
-  const out: Rates = {
-    NPR: safeRate(v.NPR, SEED_RATES.NPR),
-    JPY: safeRate(v.JPY, SEED_RATES.JPY),
-  };
-  for (const c of EXTRA_CURRENCIES) {
-    const r = safeRate(v[c], 0);
-    if (r > 0) out[c] = r;
+/** Coerce an unknown into valid rates: NPR/JPY seed-defaulted; any other code kept only if valid. */
+export function normalizeRates(value: unknown): BudgetModel['rates'] {
+  const out: BudgetModel['rates'] = { ...SEED_RATES };
+  for (const [code, rate] of Object.entries(value ?? {})) {
+    const r = safeRate(rate, 0);
+    if (r > 0 && isCurrencyCode(code)) out[code] = r;
   }
   return out;
 }
@@ -498,29 +522,40 @@ export function normalizeModel(value: unknown): BudgetModel {
 }
 
 // ── Formatting (pure; the panel's single source for currency display) ─────────
-const CURRENCY_SYMBOL: Record<CurrencyCode, string> = {
+const CURRENCY_SYMBOL: Record<string, string> = {
   USD: '$', NPR: 'Rs', JPY: '¥', EUR: '€', GBP: '£', INR: '₹', AUD: 'A$', CAD: 'C$', THB: '฿',
 };
 
-/** Currency symbol/prefix for a code (`$`, `Rs`, `¥`). */
+/** Currency symbol/prefix for a code (`$`, `Rs`, `¥`), or the code itself (`KWD`). */
 export function currencySymbol(cur: CurrencyCode): string {
-  return CURRENCY_SYMBOL[cur] ?? '';
+  if (CURRENCY_SYMBOL[cur]) return CURRENCY_SYMBOL[cur];
+  try {
+    // Not `narrowSymbol`: it prints a plain `$` for NZD.
+    const parts = new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, currencyDisplay: 'symbol' })
+      .formatToParts(0);
+    return parts.find((p) => p.type === 'currency')?.value ?? cur;
+  } catch {
+    return cur;
+  }
+}
+
+/** The notice shown wherever `missingRates` leaves money out of a figure. */
+export function missingRatesText(codes: readonly CurrencyCode[]): string {
+  return `No rate for ${codes.join(' and ')}, so ${codes.length > 1 ? 'they are' : 'it is'} not in the total.`;
 }
 
 /**
- * Format an amount for display: grouped, no decimals for ¥/NPR (never sub-unit at trip scale),
- * up to 2 decimals for USD — a whole USD amount still renders with none (`$100`, not `$100.00`),
- * a genuinely fractional one keeps both cents (`$99.60`, not `$99.6`). TOTAL — a bad amount shows
- * as the symbol + 0, never `NaN`.
+ * Format an amount for display: grouped, with the currency's own decimals (`currencyDigits`) — a
+ * whole amount renders with none (`$100`, not `$100.00`), a fractional one keeps them all
+ * (`$99.60`, not `$99.6`). TOTAL — a bad amount shows as the symbol + 0, never `NaN`.
  */
 export function formatMoney(amount: unknown, cur: CurrencyCode): string {
   const raw = safeAmount(amount);
-  const whole = Math.round(raw * 100) % 100 === 0;
-  const usdDigits = whole ? 0 : 2;
-  const maxDigits = hasCents(cur) ? usdDigits : 0;
-  const n = maxDigits === 0 ? Math.round(raw) : raw;
-  const grouped = n.toLocaleString('en-US', { minimumFractionDigits: maxDigits, maximumFractionDigits: maxDigits });
+  const unit = 10 ** currencyDigits(cur);
+  const digits = Math.round(raw * unit) % unit === 0 ? 0 : currencyDigits(cur);
+  const n = digits === 0 ? Math.round(raw) : raw;
+  const grouped = n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const sym = currencySymbol(cur);
-  // "$1,200" / "Rs165,600" / "¥310,000" — space after the alpha "Rs" prefix for legibility.
-  return sym === 'Rs' ? `${sym} ${grouped}` : `${sym}${grouped}`;
+  // "$1,200" / "Rs 165,600" / "KWD 2": a space after a symbol that ends in a letter.
+  return /[A-Za-z]$/.test(sym) ? `${sym} ${grouped}` : `${sym}${grouped}`;
 }

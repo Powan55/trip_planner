@@ -3,8 +3,8 @@
 import { useMemo } from 'react';
 import { Plus, Pencil, Trash2, ReceiptText, Users } from 'lucide-react';
 import { CATEGORY_COLORS, type ItineraryCategory } from '@/lib/trip-data';
-import { legCurrency, formatMoney, isLeg } from '@/core/budget/model';
-import type { Expense } from '@/core/budget/expenses';
+import { formatMoney, isLeg } from '@/core/budget/model';
+import { expenseCurrency, type Expense } from '@/core/budget/expenses';
 import { isDefaultTrip } from '@/core/trips';
 import { legLabel } from '@/lib/leg-label';
 
@@ -12,7 +12,7 @@ import { legLabel } from '@/lib/leg-label';
  * The expense log (extracted from budget-panel in a light module split — behavior
  * byte-identical): a "Log expense" trigger (emits `expense:open` via the parent's `onLog`) + the
  * list of logged expenses (newest first) with per-row edit + delete. Amounts show in each expense's
- * leg-local currency. Empty state when nothing is logged yet. A split expense shows a small
+ * own currency. Empty state when nothing is logged yet. A split expense shows a small
  * "split" chip so the "Settle up" summary below is discoverable.
  */
 export default function ExpenseLog({
@@ -79,7 +79,7 @@ export default function ExpenseLog({
       ) : (
         <ul className="list list-none" data-testid="expense-list">
           {ordered.map((e) => {
-            const cur = legCurrency(e.leg);
+            const cur = expenseCurrency(e);
             // A forward/unrecognised category (#150) is retained on the row but has no color
             // entry — fall back to 'free's, same fallback `calendar-sortable-item.tsx` already
             // uses for the itinerary side of this exact category widening.

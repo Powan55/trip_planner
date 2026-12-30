@@ -14,6 +14,7 @@ import {
   formatMoney,
   safeAmount,
   convert,
+  missingRatesText,
   BUDGET_CATEGORIES,
   LEGS,
   SEED_RATES,
@@ -27,7 +28,7 @@ import {
 } from '@/core/budget/model';
 import { useExpenses } from '@/hooks/use-expenses';
 import { usePhotos } from '@/hooks/use-photos';
-import { expensesToSpent, type Expense } from '@/core/budget/expenses';
+import { expenseCurrency, expensesToSpent, type Expense } from '@/core/budget/expenses';
 import { settle } from '@/core/budget/settlement';
 import { EXPENSE_OPEN_EVENT } from '@/components/expense-log-host';
 import { getNow } from '@/lib/trip-now';
@@ -123,7 +124,7 @@ export default function BudgetPanel() {
   // the sync-on expense Undo re-adds a FRESH-ID copy, so any receipt photo pointed at the
   // old id must follow. `repointExpense` is a no-op when the id is unchanged (dormant restore).
   const { repointExpense, photosFor, removePhoto } = usePhotos();
-  const spent = useMemo(() => expensesToSpent(expenses), [expenses]);
+  const spent = useMemo(() => expensesToSpent(expenses, model.rates), [expenses, model.rates]);
   const roll = useMemo(() => rollUp(model, spent), [model, spent]);
   const home = model.homeCurrency;
 
@@ -147,7 +148,7 @@ export default function BudgetPanel() {
     const receipts = photosFor({ kind: 'expense', expenseId: expense.id });
     removeExpense(expense.id);
     showUndoToast(
-      `Deleted ${formatMoney(expense.amount, legCurrency(expense.leg))} ${expense.category}`,
+      `Deleted ${formatMoney(expense.amount, expenseCurrency(expense))} ${expense.category}`,
       () => {
         // Restore returns the id the row came back under (fresh under sync, same when dormant); move
         // any receipt meta to it so a synced Undo doesn't strand the photo. No-op if unchanged.
@@ -262,12 +263,19 @@ export default function BudgetPanel() {
           tabIndex={0}
           className="mt-6 focus-visible:outline-none"
         >
-          <BurnRateView
-            budgetHome={roll.totalBudgetHome}
-            spentHome={roll.totalSpentHome}
-            home={home}
-            now={now}
-          />
+          {/* With part of the money missing, any pace shown here would be a false claim. */}
+          {roll.missingRates ? (
+            <p data-testid="burn-rate-no-rate" className="empty border-hair border-[color:hsl(var(--border))] p-gut">
+              {missingRatesText(roll.missingRates)}
+            </p>
+          ) : (
+            <BurnRateView
+              budgetHome={roll.totalBudgetHome}
+              spentHome={roll.totalSpentHome}
+              home={home}
+              now={now}
+            />
+          )}
         </div>
 
         {/* Settle up — who owes whom over the split expenses; empty until ≥1 split. */}
@@ -324,16 +332,18 @@ function Ledger({
   const seeded = model.rates.NPR === SEED_RATES.NPR && model.rates.JPY === SEED_RATES.JPY;
   const rows = BUDGET_CATEGORIES.map((category, i) => {
     const perLeg = LEGS.map((leg) => safeAmount(spent.byCategory?.[leg]?.[category]));
-    const homeTotal = LEGS.reduce(
-      (sum, leg, j) => sum + convert(perLeg[j], legCurrency(leg), home, model.rates),
-      0,
+    const homeParts = LEGS.map((leg, j) =>
+      perLeg[j] > 0 ? convert(perLeg[j], legCurrency(leg), home, model.rates) : 0,
     );
+    // `null` when a part has no rate: a partial sum here would read as the whole.
+    const homeTotal = homeParts.includes(null) ? null : homeParts.reduce<number>((sum, n) => sum + (n ?? 0), 0);
     return { category, no: String(i + 1).padStart(2, '0'), perLeg, homeTotal };
   });
   const legTotals = LEGS.map((_, j) => rows.reduce((sum, r) => sum + r.perLeg[j], 0));
   const unassigned = spent.unassigned ?? 0;
   const unassignedHome = convert(unassigned, 'USD', home, model.rates);
-  const homeGrand = rows.reduce((sum, r) => sum + r.homeTotal, 0) + unassignedHome;
+  const homeGrand = rows.reduce((sum, r) => sum + (r.homeTotal ?? 0), 0) + (unassignedHome ?? 0);
+  const homeComplete = !spent.missingRates && unassignedHome !== null && rows.every((r) => r.homeTotal !== null);
   const unwritten = entries === 0;
   const cell = 'px-2 py-1.5 text-right whitespace-nowrap border-b-hair border-[color:hsl(var(--border))]';
 
@@ -346,15 +356,16 @@ function Ledger({
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {unwritten && <span className="stamp stamp--dry">Unwritten</span>}
-        {LEGS.map((leg) => (
-          <span key={leg} className="chip">
-            {legCurrency(leg)}{' '}
-            {convert(1, home, legCurrency(leg), model.rates).toLocaleString('en-US', {
-              maximumSignificantDigits: 4,
-            })}{' '}
-            / {home}
-          </span>
-        ))}
+        {LEGS.map((leg) => {
+          const rate = convert(1, home, legCurrency(leg), model.rates);
+          return (
+            <span key={leg} className="chip">
+              {legCurrency(leg)}{' '}
+              {rate === null ? 'no rate' : rate.toLocaleString('en-US', { maximumSignificantDigits: 4 })}{' '}
+              / {home}
+            </span>
+          );
+        })}
         <span className="chip">{seeded ? 'seed rates' : 'rates overridden'}</span>
       </div>
 
@@ -403,7 +414,7 @@ function Ledger({
                     </td>
                   ))}
                   <td className={`num hidden min-[560px]:table-cell ${cell} ${blank ? 'text-ink-lo' : 'text-ink-hi'}`}>
-                    {blank ? '—' : formatMoney(row.homeTotal, home)}
+                    {blank || row.homeTotal === null ? '—' : formatMoney(row.homeTotal, home)}
                   </td>
                 </tr>
               );
@@ -414,7 +425,7 @@ function Ledger({
                   {String(rows.length + 1).padStart(2, '0')}
                 </td>
                 <td className="px-2 py-1.5 border-b-hair border-[color:hsl(var(--border))] text-t-body text-ink-hi">
-                  Unassigned, counted as USD
+                  Unassigned, in USD
                   {/* No leg column carries this amount, so it is printed here when the home column is hidden. */}
                   <span className="num block min-[560px]:hidden">{formatMoney(unassigned, 'USD')}</span>
                 </td>
@@ -422,7 +433,7 @@ function Ledger({
                   <td key={leg} className={`num ${cell} text-ink-lo`}>—</td>
                 ))}
                 <td className={`num hidden min-[560px]:table-cell ${cell} text-ink-hi`}>
-                  {formatMoney(unassignedHome, home)}
+                  {unassignedHome === null ? '—' : formatMoney(unassignedHome, home)}
                 </td>
               </tr>
             )}
@@ -436,7 +447,7 @@ function Ledger({
                 </td>
               ))}
               <td className="num hidden px-2 py-2 text-right text-ink-hi min-[560px]:table-cell">
-                {formatMoney(homeGrand, home)}
+                {homeComplete ? formatMoney(homeGrand, home) : '—'}
               </td>
             </tr>
           </tbody>
@@ -596,6 +607,11 @@ function GrandTotal({ roll, home }: { roll: BudgetRollup; home: CurrencyCode }) 
         <p className="mt-1 text-t-sm text-ink-mid">
           {LEGS.map(legLabel).join(' + ')}, converted to {home}
         </p>
+        {roll.missingRates && (
+          <p data-testid="budget-no-rate" className="mt-1 text-t-sm text-ink-hi">
+            {missingRatesText(roll.missingRates)}
+          </p>
+        )}
       </div>
       <div className="sm:text-right">
         <p
@@ -603,7 +619,7 @@ function GrandTotal({ roll, home }: { roll: BudgetRollup; home: CurrencyCode }) 
           aria-live="polite"
           className="num text-n-lg text-ink-hi"
         >
-          {formatMoney(roll.totalBudgetHome, home)}
+          {roll.missingRates ? '—' : formatMoney(roll.totalBudgetHome, home)}
         </p>
         {anySpend && (
           <p className="mt-1 flex flex-wrap items-center gap-x-2 font-machine text-t-sm sm:justify-end">
@@ -616,15 +632,19 @@ function GrandTotal({ roll, home }: { roll: BudgetRollup; home: CurrencyCode }) 
                 className="num text-ink-hi"
               />
             </span>
-            <span aria-hidden="true" className="text-ink-lo">
-              ·
-            </span>
-            <span className={over ? 'text-[color:hsl(var(--destructive))]' : 'text-[color:var(--mint)]'}>
-              {over ? 'Over by ' : 'Left '}
-              <span className="font-semibold" data-testid="budget-grand-total-remaining">
-                {formatMoney(Math.abs(roll.totalRemainingHome), home)}
-              </span>
-            </span>
+            {!roll.missingRates && (
+              <>
+                <span aria-hidden="true" className="text-ink-lo">
+                  ·
+                </span>
+                <span className={over ? 'text-[color:hsl(var(--destructive))]' : 'text-[color:var(--mint)]'}>
+                  {over ? 'Over by ' : 'Left '}
+                  <span className="font-semibold" data-testid="budget-grand-total-remaining">
+                    {formatMoney(Math.abs(roll.totalRemainingHome), home)}
+                  </span>
+                </span>
+              </>
+            )}
           </p>
         )}
       </div>
@@ -695,7 +715,7 @@ function LegBudgetCard({
             placeholder="0"
             {...legDraft}
             className={`num w-full min-h-tap rounded-r1 border-hair border-[color:var(--border-ui)] bg-[rgb(var(--surface))] py-2 pr-3 text-t-body text-ink-hi placeholder:text-ink-lo focus-visible:border-[color:hsl(var(--accent))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 ${
-              sym === 'Rs' ? 'pl-9' : 'pl-7'
+              sym.length > 2 ? 'pl-16' : sym.length > 1 ? 'pl-9' : 'pl-7'
             }`}
           />
         </div>
@@ -703,6 +723,8 @@ function LegBudgetCard({
         <p className="font-machine text-t-sm text-ink-mid" data-testid={`budget-leg-${leg}-home`}>
           {home === cur ? (
             <span>Shown in {cur}</span>
+          ) : convert(1, cur, home, model.rates) === null ? (
+            <span>No rate from {cur} to {home}</span>
           ) : (
             <>
               ≈ <span className="num text-ink-hi">{formatMoney(budgetHome, home)}</span> in {home}
@@ -803,7 +825,7 @@ function CategoryBudgetInput({
             aria-label={`${category} budget for the ${legLabel(leg)} leg, in ${cur}`}
             {...draft}
             className={`num w-full min-h-tap rounded-r1 border-hair border-[color:var(--border-ui)] bg-[rgb(var(--surface))] py-1.5 pr-2.5 text-t-sm text-ink-hi placeholder:text-ink-lo focus-visible:border-[color:hsl(var(--accent))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 ${
-              sym === 'Rs' ? 'pl-8' : 'pl-6'
+              sym.length > 2 ? 'pl-14' : sym.length > 1 ? 'pl-8' : 'pl-6'
             }`}
           />
         </div>

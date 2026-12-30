@@ -1,5 +1,5 @@
-import { isLeg, legCurrency } from '@/core/budget/model';
-import type { Expense } from '@/core/budget/expenses';
+import { isLeg } from '@/core/budget/model';
+import { expenseCurrency, type Expense } from '@/core/budget/expenses';
 import { legLabel } from '@/lib/leg-label';
 
 /**
@@ -12,7 +12,7 @@ import { legLabel } from '@/lib/leg-label';
  * quote, or a line break, and an interior double quote is escaped by doubling it. Quoting is NOT
  * the whole story: RFC-4180 is a transport encoding and says nothing about what a spreadsheet does
  * with the decoded text, so `csvField` ALSO neutralizes a leading formula trigger before quoting
- * (#115). Currency is DERIVED from the leg.
+ * (#115). Currency is the row's own, else its leg's.
  * `paidBy`/`split` are flattened read-only: `Paid By` as-is, `Split With` the
  * member names semicolon-joined; both are absent on the (default) unsplit fast path.
  *
@@ -65,7 +65,7 @@ export function expensesToCsv(expenses: readonly Expense[]): string {
       e.date ?? '',
       isLeg(e.leg) ? legLabel(e.leg) : 'Unassigned',
       e.category,
-      legCurrency(e.leg),
+      expenseCurrency(e),
       String(e.amount),
       e.note ?? '',
       e.paidBy ?? '',

@@ -14,7 +14,7 @@ import { usePacking } from '@/hooks/use-packing';
 import { useDocs } from '@/hooks/use-docs';
 import { useEnterTravelMode } from '@/hooks/use-travel-mode';
 import { useOnline } from '@/hooks/use-online';
-import { rollUp, formatMoney } from '@/core/budget/model';
+import { rollUp, formatMoney, missingRatesText } from '@/core/budget/model';
 import { expensesToSpent } from '@/core/budget/expenses';
 import { getCachedForecastForDate, weatherTagForDay } from '@/lib/weather';
 import { describeItemTime } from '@/lib/item-time-display';
@@ -58,7 +58,8 @@ export default function HomeBento() {
   // the tile and the banner can never disagree about the state.
   const online = useOnline();
 
-  const roll = rollUp(model, expensesToSpent(expenses));
+  const roll = rollUp(model, expensesToSpent(expenses, model.rates));
+  const budgetSet = roll.legs.some((l) => l.budgetLocal > 0);
 
   const todayItems = todayInTrip ? getDayPlan(todayInTrip.date).items : [];
   const upcoming =
@@ -201,20 +202,22 @@ export default function HomeBento() {
         <div className="cells cells--4 mt-6">
           <div
             data-testid="home-bento-budget"
-            className={`cell${roll.totalBudgetHome > 0 ? '' : ' is-hollow'}`}
+            className={`cell${budgetSet ? '' : ' is-hollow'}`}
           >
             <span className="l">Budget</span>
             <div className="v">
-              {roll.totalBudgetHome > 0 ? formatMoney(roll.totalSpentHome, roll.home) : '—'}
+              {budgetSet && !roll.missingRates ? formatMoney(roll.totalSpentHome, roll.home) : '—'}
             </div>
             {/* The unset condition names the action that fills it rather than captioning
                 absence, which is why it reads as a footnote on a hollow cell and not as a
                 grey sentence where the value should be. `e2e/home-bento.spec.ts` pins this
                 exact string. */}
             <span className="f">
-              {roll.totalBudgetHome > 0
-                ? `of ${formatMoney(roll.totalBudgetHome, roll.home)}`
-                : 'Set a budget in Settings'}
+              {!budgetSet
+                ? 'Set a budget in Settings'
+                : roll.missingRates
+                  ? missingRatesText(roll.missingRates)
+                  : `of ${formatMoney(roll.totalBudgetHome, roll.home)}`}
             </span>
           </div>
 
