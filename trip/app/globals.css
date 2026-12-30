@@ -8,46 +8,36 @@
        sits over the page. 0px everywhere else. */
     --safe-top: env(safe-area-inset-top, 0px);
     --nav-h: calc(4rem + var(--safe-top));
-    /* ---- Core surfaces (D-291, D-334) ----
-       Dark aubergine ramp. Surfaces are material, not brand: identity comes from
-       content (Nepal orange-gold, Japan pink-violet). The hue cools as it rises
-       (248 to 243) so depth isn't brightness alone, and a cool field lets warm country
-       tints read. Steps stay close on purpose; spreading them breaks the text tiers.
-
-       Keep in step with scripts/contrast-tokens.mjs, which mirrors these values and
-       checks every pairing (npm run contrast-check). Triplets keep a decimal where needed
-       so they round-trip to the same hex as --navy-*; copy them from contrast-tokens
-       output rather than rounding by hand. */
-    --background: 247.5 50% 6.3%;   /* #0A0818 -- the page field.  was 253 56% 8%  */
-    --foreground: 0 0% 100%;     /* #FFFFFF -- --text-hi.        unchanged        */
-    --card: 244 48% 19%;         /* #1C1948 -- surface-2.        was 254 50% 18%  */
-    --card-foreground: 0 0% 100%;
-    --popover: 244 48% 19%;      /* #1C1948 -- surface-2                          */
-    --popover-foreground: 0 0% 100%;
-    /* Chrome accent is volt #3ED8FF (D-334), so "pressable" and "Nepal" (marigold) are
-       different colours. 11.76:1 on the page, so it's also the focus ring.
-       --primary, --accent, --ring and --accent-scroll are one accent; change them together. */
-    --primary: 192 100% 62%;
-    /* Ink rule: never white text on a saturated fill; use --on-accent. White on volt is
-       1.68:1. contrast-tokens.mjs keeps white-on-fill as guards that must keep failing. */
-    --primary-foreground: 258 36% 9%;   /* #140F20 --on-accent */
-    --secondary: 246.9 52.2% 13.1%; /* #141033 -- surface-1.     was 255 52% 12%  */
-    --secondary-foreground: 0 0% 100%;
-    --muted: 243 45% 25%;        /* #26235C -- surface-3.        was 255 46% 24%  */
-    --muted-foreground: 257.6 29.3% 77.3%;  /* #BEB4D6 --text-lo, the lowest tier */
-    /* shadcn's interactive fill accent: the same single chrome accent. Country gradients
-       stay content colours, never chrome. */
-    --accent: 192 100% 62%;
-    --accent-foreground: 258 36% 9%;    /* #140F20 --on-accent — see the ink rule */
-    /* Destructive isn't one of the six accents, so its hue stays as is. The ink rule still
-       applies: white on it is 3.27:1, --on-accent 5.74:1. */
-    --destructive: 356 82% 65%;
-    --destructive-foreground: 258 36% 9%;   /* #140F20 --on-accent — 5.74:1 */
-    /* --border #4A3880 is decorative only (2.04:1) and never the sole cue for anything.
+    /* ---- Core colours (D-919) ----
+       Controls are neutral: a button is the text colour with page-coloured text, and focus
+       is blue. Keep in step with scripts/contrast-tokens.mjs, which mirrors these values and
+       checks every pairing (npm run contrast-check). Triplets keep one decimal so they
+       round-trip to the hex; copy them from its output rather than rounding by hand. */
+    --background: 196.7 39.1% 9%;       /* #0E1B20, the page */
+    --foreground: 192 31.3% 93.7%;      /* #EAF2F4, --text-hi */
+    --card: 196.8 36.2% 13.5%;          /* #16282F, the panel */
+    --card-foreground: 192 31.3% 93.7%;
+    --popover: 196.8 36.2% 13.5%;
+    --popover-foreground: 192 31.3% 93.7%;
+    /* --primary, --accent and --accent-scroll are one colour; change them together. */
+    --primary: 192 31.3% 93.7%;
+    --primary-foreground: 196.7 39.1% 9%;
+    --secondary: 196.8 36.2% 13.5%;
+    --secondary-foreground: 192 31.3% 93.7%;
+    --muted: 197.8 28.4% 18.6%;         /* #22353D, pressed, tracks, the active tab */
+    --muted-foreground: 195.6 17.2% 69.2%;  /* #A3B7BE, --text-mid */
+    --accent: 192 31.3% 93.7%;
+    --accent-foreground: 196.7 39.1% 9%;
+    --destructive: 355.9 85.6% 70%;     /* #F4717A */
+    --destructive-foreground: 196.7 39.1% 9%;
+    /* --border #2B4049 is decoration only and never the sole cue for anything.
        Interactive controls use --border-ui, below. */
-    --border: 255 39% 36%;
-    --input: 255 39% 36%;
-    --ring: 192 100% 62%;        /* volt — 11.76:1 on bg, 8.44:1 on surface-3 */
+    --border: 198 25.9% 22.7%;
+    --input: 196.4 14.4% 55.1%;         /* #7C949D, --border-ui */
+    /* Close or equal to some --line-* colours, so a ring always needs its offset gap. */
+    --ring: 217 100% 74.9%;             /* #7FB0FF */
+    /* Hover, pressed and selected washes, as channels. */
+    --tint: 234 242 244;
 
     /* ---- Radii ----
        In px, not rem: the root is 17px, and radius is geometry, not type.
@@ -63,36 +53,30 @@
     /* ---- Surface channels ----
        RGB channels so rgb(var(--x) / <alpha>) works. This is where surfaces actually come
        from (bg-surface, .glass-*), so keep it in step with the HSL triplets above:
-         --navy-900 = #0A0818 = --bg        = --background
-         --navy-850 = #141033 = --surface-1 = --secondary
-         --navy-800 = #1C1948 = --surface-2 = --card
-         --navy-700 = #26235C = --surface-3 = --muted
+         --navy-900 = --background, --navy-850 = --secondary,
+         --navy-800 = --card, --navy-700 = --muted
        "navy" is a historical misnomer; renaming would risk dropping a consumer. */
-    --navy-900: 10 8 24;
-    --navy-850: 20 16 51;
-    --navy-800: 28 25 72;
-    --navy-700: 38 35 92;
-    /* Semantic surfaces: page field, recessed, raised, overlay. */
+    --navy-900: 14 27 32;
+    --navy-850: 22 40 47;
+    --navy-800: 22 40 47;
+    --navy-700: 34 53 61;
+    /* Semantic surfaces: page, panel, panel, overlay. */
     --surface: var(--navy-900);
     --surface-low: var(--navy-850);
     --surface-raised: var(--navy-800);
     --surface-overlay: var(--navy-700);
 
-    /* HSL forms of --marigold, --jp-a and --np-a. No consumers; kept in step anyway. */
-    --gold: 42 100% 62%;       /* = --marigold #FFC43D */
-    --sakura: 330 100% 78%;    /* = --jp-a     #FF8FC7 — Japan's first stop */
-    --himalaya: 24 100% 62%;   /* = --np-a     #FF8A3D */
-
     /* Tokens below are hex, used directly as var(--x) colours (D-291). */
 
-    /* ---- Text: three tiers, no fourth ----
-       Solid colours, not alphas on white, so wrapper opacity can't push them below AA
-       (D-100, D-246). Lowest pair is --text-lo on surface-3 at 7.24:1. Entrances still
-       dim them briefly; FADE_FLOOR in lib/motion.ts covers that. */
-    --text-hi: #FFFFFF;
-    --text-mid: #CFC6E0;
-    --text-lo: #BEB4D6;
-    --on-accent: #140F20;      /* the ONLY ink permitted on a saturated fill */
+    /* ---- Text ----
+       Two tones under three role names: mid and lo are one colour, so "done" and "empty"
+       must also be said in words or by the shape of the mark.
+       Solid colours, not alphas, so wrapper opacity can't push them below AA (D-100,
+       D-246). Entrances still dim them briefly; FADE_FLOOR in lib/motion.ts covers that. */
+    --text-hi: #EAF2F4;
+    --text-mid: #A3B7BE;
+    --text-lo: #A3B7BE;
+    --on-accent: #0E1B20;      /* the only text colour allowed on a coloured fill */
 
     /* ---- Picking a tier ----
        Use text-ink-hi / -mid / -lo. Those, the six accents and the on-* inks are the only
@@ -106,37 +90,33 @@
          empty state: explanation -> mid; follow-on hint and decorative glyph -> lo
          note shown outside a control -> mid; journal/recap body -> hi
          separators, chevrons, adornment icons -> lo; a label paired with its value -> lo
-       One exception, for contrast: over photography ink-lo fails AA, so use mid there.
        `text-ink-mid/50` generates nothing; write the bare tier.
        text-tier-sweep.test.ts stops text-white/NN from coming back. */
 
-    /* ---- The six accents (no seventh) ----
-       Each clears 4.5:1 as text on the page and under --on-accent as a fill. */
-    --marigold: #FFC43D;  /* Nepal's gold stop · celebration       */
-    --coral:    #FF7A6B;  /* food · warmth · streaks               */
-    --mint:     #4ADE80;  /* done · offline-ready · sightseeing    */
-    --volt:     #3ED8FF;  /* THE CHROME ACCENT: action · focus ring */
-    --violet:   #C08CFF;  /* passport · collection · nightlife     */
-    --pink:     #FF8FC7;  /* celebration · Japan                   */
-    /* Button lips: a shade, not a boundary. Each clears 3:1 against --bg so a button's
-       bottom edge never dissolves. Never the only cue; Tier-3 controls have none. */
-    --lip-marigold: #C08400;
-    --lip-coral:    #C24A3D;
-    --lip-mint:     #22A15A;
-    --lip-volt:     #1C97CC;
-    --lip-violet:   #8A55CC;
-    --lip-pink:     #C25C90;
-    /* Primary CTA gradient (no consumer yet). Each stop carries --on-accent on its own. */
-    --cta-a: #6E8BFF;
-    --cta-b: #43E4FF;
-    --grad-cta: linear-gradient(118deg, var(--cta-a) 0%, var(--cta-b) 100%);
+    /* ---- The seven line colours ----
+       Each clears 4.5:1 as text on the page and the panel, and under --on-accent as a fill. */
+    --line-vermilion: #FF8A6B;
+    --line-blue: #7FB0FF;
+    --line-green: #5CCB8C;
+    --line-ochre: #E3B341;
+    --line-magenta: #F58CC6;
+    --line-teal: #4CC7D3;
+    --line-violet: #B7A2FF;
 
-    /* Interactive control edge: clears 3:1 on every surface (lowest 4.30 on surface-3). */
-    --border-ui: #9184C9;
+    /* ---- Fixed status and page accents ---- */
+    --marigold: var(--line-ochre);    /* celebration                    */
+    --coral: var(--line-vermilion);   /* food · warmth · streaks        */
+    --mint: var(--line-green);        /* done · offline-ready           */
+    --volt: var(--line-blue);
+    --violet: var(--line-violet);     /* passport · collection          */
+    --pink: var(--line-magenta);      /* celebration                    */
 
-    /* Page-header corner wash. Decorative, not a route identity. A token so header
-       variants can't keep stale hand-pasted copies. */
-    --hero-wash: radial-gradient(120% 140% at 0% 0%, rgb(62 216 255 / 0.10) 0%, transparent 55%);
+    /* Interactive control edge: clears 3:1 on every surface. */
+    --border-ui: #7C949D;
+
+    /* The names stay because components read them. */
+    --hero-wash: none;
+    --map-wash: none;
 
     /* ---- Country identity (content colours, not chrome) ----
        Nepal orange to gold, Japan pink to violet. Every stop passes 4.5:1 alone, so the
@@ -145,14 +125,6 @@
     --np-b: #FFC43D;
     --jp-a: #FF8FC7;
     --jp-b: #C08CFF;
-    --grad-nepal: linear-gradient(118deg, var(--np-a) 0%, var(--np-b) 100%);
-    --grad-japan: linear-gradient(118deg, var(--jp-a) 0%, var(--jp-b) 100%);
-    --grad-journey: linear-gradient(90deg, #4ADE80 0%, #FF8A3D 38%, #FF8FC7 72%, #C08CFF 100%);
-    --grad-celebrate: linear-gradient(135deg, #FF8FC7 0%, #FFC43D 100%);
-    /* Home bento map-tile wash: --np-b and --jp-a as channels, since a gradient can't apply
-       alpha to a hex variable. Keep in step with those stops. */
-    --map-wash: radial-gradient(60% 80% at 0% 0%, rgb(255 196 61 / 0.35) 0%, transparent 60%),
-                radial-gradient(60% 80% at 100% 100%, rgb(255 143 199 / 0.30) 0%, transparent 60%);
 
     /* ---- Photo grading ----
        The duotone's darken layer caps every channel at --duo-*-high, so the brightest
@@ -196,13 +168,12 @@
     /* ---- Type scale ----
        rem at the 17px root (px in the comments is rendered size), so the outdoor root bump
        scales everything. Never use text-[Npx]; a px size opts out of that bump.
-       --t-micro is the minimum size (D-676); don't go below 12.75px. Uppercase mono gets
+       --t-micro is the minimum size (D-676); don't go below 13px. Uppercase labels get
        .08-.14em tracking.
-       --font-plex-mono comes from next/font on <html> (it must be on <html> for :root to
-       see it). Only weight 600 is loaded. */
-    --font-machine: var(--font-plex-mono), ui-monospace, 'Cascadia Mono', Consolas, monospace;
-    --t-micro: 0.75rem;    /* 12.75px — annunciator keys, tick labels, chips. THE FLOOR */
-    --t-label: 0.75rem;    /* 12.75px — section headings, row meta                      */
+       --font-sans comes from next/font on <html> (it must be on <html> for :root to see it). */
+    --font-machine: var(--font-sans), system-ui, sans-serif;
+    --t-micro: 0.765rem;   /* 13.0px — keys, tick labels, chips. THE FLOOR              */
+    --t-label: 0.765rem;   /* 13.0px — section headings, row meta                       */
     --t-sm: 0.8125rem;     /* 13.81px — conditions, table cells                         */
     --t-body: 0.9375rem;   /* 15.94px — row titles, prose                               */
     --t-lead: 1.0625rem;   /* 18.06px — the one paragraph on a surface                  */
@@ -214,46 +185,25 @@
 
     /* ---- Leg colour ----
        --now is the current leg's colour, set from data-leg. Content only, never chrome.
-       Tint screens cap at 14%, measured after film grain (18% fails once grain lightens it).
+       Tint screens cap at 14%.
        Japan uses --jp-a; --jp-b is too close in hue to the field to show. */
     --now: var(--np-a);
     --now-screen: 14%;
     --np-screen: 14%;
     --jp-screen: 14%;
 
-    /* List separator, as channels + alpha. Decorative (~1.3:1). Raised surfaces use --border. */
-    --hairline: 207 198 224 / 0.14;
+    /* Same colour as --primary and --accent. */
+    --accent-scroll: 192 31.3% 93.7%;
 
-    /* --accent-scroll is the chrome accent most of the UI actually paints with (focus
-       outline, eyebrows, tab-bar tint, glows). Changing the accent means --primary,
-       --accent, --ring and both of these; --accent-scroll-rgb is the one people forget
-       (it's "r, g, b", not HSL). */
-    --accent-scroll: 192 100% 62%;
-    --accent-scroll-rgb: 62, 216, 255;
-
-    /* Month-keyed corner tint, tweened once on load by season-accent-engine.tsx. Not a
-       looping background; the page fill stays bg-background. Seeded to a neutral for the
-       pre-hydration paint. */
-    --bg-season: 44 40% 35%;
-
-    /* ---- Elevation ----
-       --shadow-sm resting, --shadow-lg floating (sheets, dialogs, nav); md/xl/2xl alias
-       them. Black blur on a near-black field barely shows, so a surface must never rely on
-       shadow alone; borders draw the edges (D-291, F-8). */
-    --shadow-sm: 0 8px 20px -12px rgba(0, 0, 0, 0.7);
-    --shadow-lg: 0 18px 40px -14px rgba(0, 0, 0, 0.75);
-    --shadow-paper: 0 26px 60px -18px rgba(0, 0, 0, 0.85);
+    /* No shadows; borders draw the edges. An empty shadow, not `none`: Tailwind lists these
+       beside the ring shadows, where `none` would drop the whole declaration and the ring. */
+    --shadow-sm: 0 0 #0000;
+    --shadow-lg: 0 0 #0000;
+    --shadow-paper: 0 0 #0000;
     --shadow-md: var(--shadow-sm);
     --shadow-xl: var(--shadow-lg);
     --shadow-2xl: var(--shadow-lg);
-    /* --glow-live marks the one live thing on screen (countdown seconds); a second
-       consumer defeats it. --shadow-glow follows the chrome accent because its consumers
-       pair it with an accent-scroll border. */
-    --glow-volt: 0 16px 34px -12px rgba(62, 216, 255, 0.55);
-    --glow-nepal: 0 16px 34px -12px rgba(255, 196, 61, 0.55);
-    --glow-japan: 0 16px 34px -12px rgba(192, 140, 255, 0.50);
-    --glow-live: 0 0 0 1px rgba(255, 143, 199, 0.34), 0 0 46px -14px rgba(192, 140, 255, 0.75);
-    --shadow-glow: var(--glow-volt);
+    --shadow-glow: var(--shadow-sm);
 
     /* Durations. Tailwind's duration-200/300/500 are remapped onto these in
        tailwind.config.ts. --duration-draw is the longest single animation allowed (D-293
@@ -308,25 +258,22 @@
      targets. scripts/contrast-tokens.mjs mirrors this block and requires every pair to beat
      normal mode and clear 12:1. */
   html[data-tm-legibility='high'] {
-    /* Each surface is the base ramp shifted one step darker. These are hardcoded copies:
-       when the base ramp changes, move them in the same commit.
-       Keep the four steps distinct, or recessed and raised surfaces become identical. The
-       contrast check doesn't catch two steps collapsed onto one value.
-       If the field deepens, adjust the deepest step here, never the text tiers. */
-    --surface: 7 5 16;          /* #070510, below --bg */
-    --surface-low: 10 8 24;     /* = --bg        #0A0818 */
-    --surface-raised: 20 16 51; /* = --surface-1 #141033 */
-    --surface-overlay: 28 25 72;/* = --surface-2 #1C1948 */
+    /* Darker than the base surfaces, and hardcoded: when the base ramp changes, move these
+       in the same commit. Keep the four steps distinct; the contrast check doesn't catch
+       two steps collapsed onto one value. */
+    --surface: 5 11 13;
+    --surface-low: 10 20 24;
+    --surface-raised: 14 27 32;
+    --surface-overlay: 22 40 47;
     --foreground: 0 0% 100%;
-    --border: 251 39% 65%;
-    --muted-foreground: 260 25% 88%;
+    --border: 196.4 14.4% 55.1%;
+    --muted-foreground: 195 27.3% 91.4%;
     /* Bigger targets and heavier hairlines for gloved hands in glare. */
     --tap: 52px;
     --hair: 1.5px;
-    /* Three distinct tiers, never flattened onto one white. Mirrored in contrast-tokens.mjs;
-       on a TM card: hi 18.23, mid 16.05, lo 14.66. */
-    --text-mid: #F2EFF9;
-    --text-lo: #E9E4F5;
+    --text-hi: #FFFFFF;
+    --text-mid: #E3ECEF;
+    --text-lo: #E3ECEF;
     /* rem is root-relative, so the type bump has to be on <html>. Safe: the attribute only
        exists on /travel. */
     font-size: 112.5%;
@@ -342,17 +289,10 @@
     /* Containing block for unanchored absolute descendants; removing it changes layout. */
     position: relative;
   }
-  /* Month-tinted corner wash behind everything. Alpha stays low so it can't move text
-     contrast; that's why contrast-tokens.mjs doesn't model it. */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background:
-      radial-gradient(ellipse 60% 45% at 15% -5%, hsl(var(--bg-season) / 0.10), transparent 60%),
-      radial-gradient(ellipse 55% 40% at 100% 105%, hsl(var(--bg-season) / 0.06), transparent 65%);
+  h1,
+  h2,
+  h3 {
+    font-stretch: 112%;
   }
 }
 
@@ -392,8 +332,7 @@ html:has(:focus-visible) {
   }
 }
 
-/* Only Plex Mono 600 is loaded, so pin the weight for the fallback fonts too. Unlayered so it
-   wins on source order. */
+/* Labels are always 600. Unlayered so it wins on source order. */
 .font-machine {
   font-weight: 600;
 }
@@ -504,7 +443,8 @@ html:has(:focus-visible) {
 }
 
 /* Ramp 2, the local floor. padding-top (92px) is past the 68px stop, so text always sits
-   at >= .62. Changing either number changes what contrast-tokens.mjs measures. */
+   at >= .62. Changing either number changes what contrast-tokens.mjs measures. The last
+   stops sit in the bottom padding, below the text, so the band ends on the page colour. */
 .photo-header__body {
   position: relative;
   padding-top: calc(92px + var(--safe-top));
@@ -513,7 +453,8 @@ html:has(:focus-visible) {
     180deg,
     rgb(var(--scrim-ink-rgb) / 0) 0,
     rgb(var(--scrim-ink-rgb) / 0.62) calc(68px + var(--safe-top)),
-    rgb(var(--scrim-ink-rgb) / 0.78) 100%
+    rgb(var(--scrim-ink-rgb) / 0.78) calc(100% - 34px),
+    hsl(var(--background)) 100%
   );
 }
 
@@ -566,9 +507,9 @@ html:has(:focus-visible) {
   overflow: hidden;
 }
 
-/* Flat .72, not a ramp: the card floats mid-screen. Measured in contrast-tokens.mjs. */
+/* Flat .76, not a ramp: the card floats mid-screen. Measured in contrast-tokens.mjs. */
 .door-wall-scrim {
-  background: rgb(var(--scrim-ink-rgb) / 0.72);
+  background: rgb(var(--scrim-ink-rgb) / 0.76);
 }
 
 /* On the photo, --border vanishes (1.04:1), so the sign-in panel uses --border-ui (D-332).
@@ -628,7 +569,7 @@ html:has(:focus-visible) {
   }
 }
 
-/* Volt is invisible on parchment (~1.1:1), so focus rings use ink here. */
+/* The blue ring is 1.40:1 on parchment, so focus rings use ink here. */
 .passport-page :focus-visible {
   outline: 2px solid var(--ink-nepal);
   outline-offset: 2px;
@@ -758,17 +699,17 @@ html:has(:focus-visible) {
 }
 
 /* ---- Home hero scrim ----
-   The only layer over the photo. Never below 0.76 where text can land: the hero content
+   The only layer over the photo. Never below 0.84 where text can land: the hero content
    is centred and its height changes with the countdown, so it can't rely on bottom
    alignment. Measured against pure white (custom-trip gradients and the SVG fallback have
-   no cap): text-hi 9.68:1, text-mid 5.91:1. ink-lo stays off the photo (D-676). Re-run
-   npm run contrast-check before changing it. Ends on the page colour, no seam. */
+   no cap). Re-run npm run contrast-check before changing it. Ends on the page colour, no
+   seam. */
 .hero-scrim {
   background: linear-gradient(
     180deg,
     rgb(var(--surface) / 0.9) 0%,
-    rgb(var(--surface) / 0.76) 20%,
-    rgb(var(--surface) / 0.76) 76%,
+    rgb(var(--surface) / 0.84) 20%,
+    rgb(var(--surface) / 0.84) 76%,
     rgb(var(--surface) / 0.92) 92%,
     rgb(var(--surface)) 100%
   );
@@ -807,18 +748,15 @@ html:has(:focus-visible) {
   border-radius: 20px;
 }
 
-/* The one live cell (seconds), and --glow-live's only consumer. Static, no loop; the
-   label already says SECONDS. */
+/* The one live cell (seconds). Static, no loop; the label already says SECONDS. */
 .countdown-cell--live {
   border-color: var(--jp-a);
-  box-shadow: var(--shadow-sm), var(--glow-live);
 }
 
-/* ---- --accent-scroll consumers ---- */
-/* Default focus ring in the accent; components with their own ring still win. */
+/* Default focus ring; components with their own ring still win. */
 :focus-visible {
-  outline: 2px solid hsl(var(--accent-scroll));
-  outline-offset: 2px;
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 3px;
 }
 
 /* Loops must be at least 6s (D-293 rule 2), except state indicators like the shimmer and
@@ -1002,7 +940,7 @@ html[data-vt-active] .animate-route-fade {
   .drag-overlay {
     animation: none !important;
   }
-  /* Anything motion says must still be shown statically. Press: the lip still collapses,
+  /* Anything motion says must still be shown statically. Press: the button still moves,
      instantly. Tab raise: the active tab is still lighter and raised. The countdown keeps
      ticking because the number is the information. */
   .btn,
@@ -1051,20 +989,25 @@ body:has(form:focus-within) .door-kb {
   opacity: 0.3;
 }
 
-/* MapLibre's attribution is near-black (1.1:1 here), so give it a solid dark pill with
-   light text, whatever the tiles behind it. */
+/* MapLibre sets Helvetica at 12px on the map; popups and the credit inherit it. */
+body .maplibregl-map {
+  font-family: inherit;
+  font-size: var(--t-micro);
+}
+/* MapLibre's attribution is near-black, so give it a page-coloured pill, whatever the tiles
+   behind it. */
 .maplibregl-ctrl-attrib.maplibregl-compact,
 .maplibregl-ctrl-attrib-inner {
-  background: rgb(var(--navy-900) / 0.92) !important; /* navy-900 @ 92% */
+  background: rgb(var(--surface) / 0.92) !important;
   border-radius: 6px;
 }
 .maplibregl-ctrl-attrib-inner {
-  color: rgba(255, 255, 255, 0.82) !important; /* ~9:1 on the pill */
+  color: var(--text-mid) !important;
   padding: 0 6px;
 }
 .maplibregl-ctrl-attrib-inner a,
 .maplibregl-ctrl-attrib a {
-  color: #7dd3fc !important; /* sky-300 — ≥7.5:1 on the pill, keeps link affordance */
+  color: var(--text-hi) !important;
   text-decoration: underline;
 }
 /* 24px toggle: stretch the hit area to the 44px tap size without moving the glyph. */
@@ -1073,9 +1016,9 @@ body:has(form:focus-within) .door-kb {
   position: absolute;
   inset: -10px;
 }
-/* The compact "ⓘ" toggle button: keep its glyph legible on the dark pill. */
+/* The compact "ⓘ" toggle button: its glyph is black, so it needs a light ground. */
 .maplibregl-ctrl-attrib-button {
-  background-color: rgba(255, 255, 255, 0.82) !important;
+  background-color: var(--text-mid) !important;
 }
 
 /* ── Sonner toaster — lift above the mobile bottom tab bar ────
@@ -1110,8 +1053,8 @@ body:has(form:focus-within) .door-kb {
   position: sticky;
   top: var(--nav-h);
   z-index: 20;
-  border-bottom: 1px solid rgb(255 255 255 / 0.06);
-  background: rgb(var(--navy-900) / 0.9); /* navy-900 @ 90% */
+  border-bottom: 1px solid rgb(var(--tint) / 0.06);
+  background: rgb(var(--navy-900) / 0.9);
 }
 /* `.home-nav-inner` and `.home-nav-link` are DELETED: the strip's inner rail is now the
    `.head` running-head recipe (components/home-section-nav.tsx), so both had zero
@@ -1248,8 +1191,8 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
    most of this product is "not yet", so the mark that draws NOT YET is the mark that
    draws the app.
 
-   Shared defaults: focus is `2px solid hsl(var(--accent))` inset by 2px, except on a saturated
-   fill where it goes OUTWARD onto the field. Row hover is `rgb(255 255 255 / .05)` and
+   Shared defaults: focus is `3px solid hsl(var(--ring))`, inset on full-bleed rows and
+   OUTWARD everywhere else. Row hover is `rgb(var(--tint) / .05)` and
    nothing else moves. DISABLED DROPS THE TEXT TIER AND HOLLOWS THE MARK BUT KEEPS OPACITY
    1 — dimming a row is how you hide a fact. A mark is never the sole cue: every state is
    also stated in words.
@@ -1439,9 +1382,9 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
   .head .f--live .v { box-shadow: inset 0 -4px 0 hsl(var(--accent)); }
   .head .f--now .v { color: var(--now); }
   .head a.f:hover,
-  .head button.f:hover { background: rgb(255 255 255 / 0.05); }
+  .head button.f:hover { background: rgb(var(--tint) / 0.05); }
   .head a.f:active,
-  .head button.f:active { background: rgb(62 216 255 / 0.10); }
+  .head button.f:active { background: rgb(var(--tint) / 0.10); }
   /* A half-cut field reads as a bug, so the marked fields are DROPPED, not clipped. Three
      fields survive on a 390px phone. */
   @media (max-width: 439px) {
@@ -1495,16 +1438,13 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
      legibility guarantee: the ramp has to reach its floor wherever the caption row actually
      starts. Authored as literals they were correct for the 56% default and for nothing else
      — `--plate-split: 42%` on `.plate--band` and on `.plate--wide` at >=700px dropped the
-     row top from the 0.753 point of this ramp to 0.307, and the two modifiers silently
+     row top far up this ramp, and the two modifiers silently
      opted out of the rule the default is built on. Written as split±n the bracketing stops
-     are 0.69 at split-4% and 0.88 at split+8%, so BOTH splits put the row top at
-     0.69 + (4/12) x 0.19 = 0.753. Default resolves to the shipped 34/52/64/80; the band to
+     are 0.72 at split-4% and 0.88 at split+8%, so BOTH splits put the row top at
+     0.72 + (4/12) x 0.16 = 0.773. Default resolves to 34/52/64/80; the band to
      20/38/50/66. scripts/contrast-tokens.mjs models the row line, which is a CEILING and not
      a rendered position: `.lay` is flex-end, so glyphs start at (row bottom - content
-     height). Measured worst rendered alpha over 300-1000px was bare .plate 0.892,
-     `.plate--band` 0.642, `.plate--wide` 0.693 — the 0.307 line was only ever reached by
-     caption content taller than its row, fixed at the consumer (#376), and it is now off
-     the ramp entirely. What the ramp alone does NOT clear is 4.5:1 against the brightest
+     height). What the ramp alone does NOT clear is 4.5:1 against the brightest
      pixel of the real photographs, which is white: 44% of boudhanath.jpg is near-white
      behind the caption. That is why the chip carries its own ground below, and why the tiers
      above it are hi/mid only. Stops read the scrim-ink channel, never a literal, so they
@@ -1518,21 +1458,17 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
       to bottom,
       rgb(var(--scrim-ink-rgb) / 0) 0%,
       rgb(var(--scrim-ink-rgb) / 0) calc(var(--plate-split, 56%) - 22%),
-      rgb(var(--scrim-ink-rgb) / 0.69) calc(var(--plate-split, 56%) - 4%),
+      rgb(var(--scrim-ink-rgb) / 0.72) calc(var(--plate-split, 56%) - 4%),
       rgb(var(--scrim-ink-rgb) / 0.88) calc(var(--plate-split, 56%) + 8%),
       rgb(var(--scrim-ink-rgb) / 0.97) calc(var(--plate-split, 56%) + 24%),
       rgb(var(--surface)) 100%
     );
   }
-  /* `.chip` sets no fill, so on a plate the country stop lands straight on the ramp: np-a
-     3.81 and jp-a 4.26 at the DEFAULT split, i.e. under the floor before any modifier is
-     involved. It takes the same rgb(--surface / .82) backing a chip over photography
-     already uses in components/added-badge.tsx. Measured against a bare white photo pixel
-     rather than the ramp — the chip is `self-start` at the top of a flex-end column, so it
-     is the one caption element that can be pushed off the ramp entirely — that is np-a 4.95
-     and jp-a 5.53 through the grain. */
+  /* `.chip` sets no fill, so on a plate it gets its own ground. Measured against a bare white
+     photo pixel rather than the ramp: the chip is `self-start` at the top of a flex-end
+     column, so it is the one caption element that can be pushed off the ramp entirely. */
   .plate .chip {
-    background: rgb(var(--surface) / 0.82);
+    background: rgb(var(--surface) / 0.86);
   }
   .plate .lay {
     grid-area: 2 / 1;
@@ -1587,8 +1523,8 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
     background: rgb(var(--surface-low));
     border-bottom: var(--hair) solid hsl(var(--border));
   }
-  .sys .r:hover { background: rgb(255 255 255 / 0.05); }
-  .sys .r:active { background: rgb(255 255 255 / 0.09); }
+  .sys .r:hover { background: rgb(var(--tint) / 0.05); }
+  .sys .r:active { background: rgb(var(--tint) / 0.09); }
   .sys .nm {
     font-weight: 600;
     font-size: var(--t-label);
@@ -1916,11 +1852,11 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
     padding: 0.6rem var(--gut);
     border-bottom: var(--hair) solid hsl(var(--border));
   }
-  .list .r:hover { background: rgb(255 255 255 / 0.05); }
-  .list .r:active { background: rgb(255 255 255 / 0.09); }
+  .list .r:hover { background: rgb(var(--tint) / 0.05); }
+  .list .r:active { background: rgb(var(--tint) / 0.09); }
   .list .r[aria-current='true'],
   .list .r[aria-selected='true'] {
-    background: rgb(62 216 255 / 0.10);
+    background: rgb(var(--tint) / 0.10);
     box-shadow: inset 3px 0 0 hsl(var(--accent));
   }
   .list .tm {
@@ -1935,6 +1871,7 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
   .list h3 {
     font-size: var(--t-body);
     font-weight: 600;
+    font-stretch: 100%;
     line-height: 1.28;
     color: var(--text-hi);
   }
@@ -1997,7 +1934,7 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
   }
   /* Tap feedback (#778): only chips that are actually controls. */
   a.chip:active,
-  button.chip:active { background: rgb(255 255 255 / 0.09); }
+  button.chip:active { background: rgb(var(--tint) / 0.09); }
   .chip--struck {
     border-color: var(--text-hi);
     color: var(--text-hi);
@@ -2017,80 +1954,55 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
   }
 
   /* ---- 9.7 · .btn ----
-     No scale() anywhere in this direction: a press collapses the 3px lip and translates
-     down by the same 3px, so the control moves rather than swelling. */
+     No scale() anywhere in this direction: a press moves the control 2px down. The
+     transparent border is what draws a filled button's edge in forced colours, where
+     backgrounds are dropped. */
   .btn {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    min-height: var(--tap);
-    background: linear-gradient(100deg, var(--cta-a), var(--cta-b));
-    color: var(--on-accent);
-    border-bottom: 3px solid var(--lip-volt);
-    border-radius: var(--r-1);
-    font-weight: 600;
+    min-height: max(var(--tap), 48px);
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border: 2px solid transparent;
+    border-radius: 24px;
+    font-weight: 700;
     font-size: var(--t-body);
     letter-spacing: 0.01em;
     transition: translate 120ms ease-out;
   }
-  .btn:hover { filter: brightness(1.08); }
+  /* Must stay before the disabled and danger rules, which have the same weight. */
+  .btn:hover { background: var(--text-mid); }
   .btn:active {
-    translate: 0 3px;
-    border-bottom-color: transparent;
-    background-clip: padding-box;
+    translate: 0 2px;
     transition-duration: var(--duration-press);
     transition-timing-function: linear;
-  }
-  .btn:disabled,
-  .btn[disabled] {
-    background: rgb(var(--surface-overlay));
-    color: var(--text-lo);
-    border-bottom-color: hsl(var(--border));
-    cursor: not-allowed;
-    filter: none;
   }
   .btn--2 {
     background: transparent;
     color: var(--text-hi);
-    border: 1px solid var(--border-ui);
-    border-bottom: 3px solid var(--border-ui);
+    border-color: var(--text-hi);
+  }
+  .btn--2:hover { background: rgb(var(--surface-raised)); }
+  .btn:disabled,
+  .btn[disabled] {
+    background: rgb(var(--surface-overlay));
+    color: var(--text-lo);
+    border-color: hsl(var(--border));
+    cursor: not-allowed;
   }
   .btn--2:disabled,
   .btn--2[disabled] { background: transparent; }
 
-  /* ---- The danger variant. SPEC 9.7 defines none, and that is why it is here ----
-     Three bundles independently invented three different destructive buttons, and every
-     one of them shipped `bg-rose-500 text-white`: an off-palette fill at 3.27:1, on the
-     delete-confirm label, which is the last control in the app to be casual about.
-     `--destructive` + `--destructive-foreground` is 5.74:1 and is the ink rule this file
-     already argues by name at the --destructive declaration.
-
-     WORSE THAN 3.27 IN PRACTICE, and this is the part the class name hid. All four
-     `bg-rose-500` sites were `AlertDialogAction`, whose base is buttonVariants() —
-     `bg-gradient-to-r` sets background-IMAGE, `bg-rose-500` sets background-COLOR, so the
-     rose never painted at all. Those buttons rendered the volt CTA gradient with white
-     ink: 1.52:1 on the far stop. A colour that is inert is not a near miss.
-
-     ONE MODIFIER, TWO SHAPES: `btn btn--danger` is the filled confirm, `btn btn--2
-     btn--danger` is the outline affordance. COMPOUND SELECTORS ARE LOAD-BEARING — these
-     are 0,2,0 / 0,3,0 so they beat a Tailwind utility, which is what lets a call site drop
-     `bg-*`/`text-*`/`hover:` strings entirely instead of fighting the base variant.
-
-     THE OUTLINE'S HOVER TINT IS 8% AND THAT IS MEASURED, not rounded down for taste. The
-     workarounds used 15%: destructive ink on its own 15% wash reads 5.18 on --bg and 4.66
-     on --surface-1, but 4.17 on --surface-2 — under the floor on a surface these buttons
-     do sit on. At 8% it is 5.66 / 5.13 / 4.60 and holds on all three. `filter: none` is
-     part of the measurement rather than a tidy-up: .btn's hover brightness would move the
-     rendered pixel away from the number above.
-
-     CEILING: --destructive as TEXT on --surface-3 is 4.35, i.e. the outline shape is legal
-     on bg / surface-1 / surface-2 and not below. scripts/contrast-tokens.mjs carries that
-     as a guard so it fails loudly rather than being remembered. */
+  /* ---- The danger variant ----
+     `btn btn--danger` is the filled confirm, `btn btn--2 btn--danger` is the outline one.
+     The compound selectors are load-bearing: they beat a Tailwind utility and .btn:hover.
+     The outline's hover wash is 8% because the measured pairs in
+     scripts/contrast-tokens.mjs stop holding on a panel well before 15%. */
   .btn.btn--danger {
     background: hsl(var(--destructive));
     color: hsl(var(--destructive-foreground));
-    border-bottom-color: hsl(var(--destructive) / 0.55);
   }
   .btn.btn--2.btn--danger {
     background: transparent;
@@ -2099,7 +2011,6 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
   }
   .btn.btn--2.btn--danger:hover:not(:disabled) {
     background: hsl(var(--destructive) / 0.08);
-    filter: none;
   }
   /* Disabled recedes by TIER and keeps opacity 1, like every other control here. Spelled
      out at 0,3,0 because .btn:disabled ties with .btn.btn--danger and loses on order. */
@@ -2108,7 +2019,6 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
     background: rgb(var(--surface-overlay));
     color: var(--text-lo);
     border-color: hsl(var(--border));
-    filter: none;
   }
 
   /* A full-bleed CTA on a desktop column reads as a banner. */
@@ -2200,24 +2110,20 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
    survive a 21st button pasting that utility in. e2e/focus-visible.spec.ts asserts the
    computed value so this cannot rot back quietly — axe cannot see a missing focus ring.
 
-   .btn's ring goes OUTWARD, and `outline-offset` is load-bearing there rather than
-   cosmetic: an accent ring drawn INSIDE an accent fill measures 1.00:1 and a white one
-   1.68:1, i.e. no ring at all. Offset outward it lands on the field at 19.80:1.
-   The tabpanels go the other way — they are full-bleed containers, so an outward ring
-   would be drawn past the gutter; inset keeps it on the panel. */
+   .btn's ring goes OUTWARD with a gap, and the gap is load-bearing: the ring is close to
+   some of the colours a control can sit beside, so it has to land on the page.
+   The rows and tabpanels go the other way — they are full-bleed containers, so an outward
+   ring would be drawn past the gutter; inset keeps it on the panel. */
 .head .f:focus-visible,
 .sys .r:focus-visible,
-.list .r:focus-visible {
-  outline: 2px solid hsl(var(--accent));
-  outline-offset: -2px;
-}
+.list .r:focus-visible,
 .nav a:focus-visible {
-  outline: 2px solid hsl(var(--accent));
+  outline: 3px solid hsl(var(--ring));
   outline-offset: -3px;
 }
 .btn.btn:focus-visible {
-  outline: 2px solid var(--text-hi);
-  outline-offset: 2px;
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 3px;
 }
 .chk {
   appearance: none;
@@ -2240,15 +2146,15 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
   .chk { transition: none; }
 }
 .chk:focus-visible {
-  outline: 2px solid hsl(var(--accent));
-  outline-offset: 2px;
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 3px;
 }
 /* (0,3,0) — two attribute selectors plus the pseudo-class, counted the same way as .btn.btn
    above, so it wins the same tie-break. These panels are `tabIndex={0}` so they take
    focus when you tab off the tablist, and they carry the same inert outline-none utility. */
 [role='tabpanel'][tabindex]:focus-visible {
-  outline: 2px solid hsl(var(--accent-scroll));
-  outline-offset: -2px;
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: -3px;
 }
 
 /* ── Print — the paper fallback (issue #223) ──────────────────────────────────

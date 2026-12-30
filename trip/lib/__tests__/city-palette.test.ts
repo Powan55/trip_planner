@@ -173,8 +173,8 @@ describe('other packs', () => {
 });
 
 describe('measured on the rendered ground', () => {
-  const ground = ch('#141033');
-  const bg = ch('#0A0818');
+  const ground = ch('#16282F');
+  const bg = ch('#0E1B20');
 
   it('every shade clears AA on the grain-lightened cell tint and on the page ground', () => {
     for (let hue = 0; hue < HUES.length; hue++) {
@@ -206,7 +206,7 @@ describe('measured on the rendered ground', () => {
   });
 
   it('hue 0 (calendar Nepal blue) reads well against a dark ground and stays apart from hue 1', () => {
-    const bgDark = [10, 8, 24]; // --background
+    const bgDark = [14, 27, 32]; // --background
     for (const c of HUES[0]) expect(ratio(ch(c), bgDark)).toBeGreaterThanOrEqual(4.5);
     expect(Math.abs(hueDeg(HUES[0][0]) - hueDeg(HUES[1][0]))).toBeGreaterThan(60);
   });

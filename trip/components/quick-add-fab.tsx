@@ -139,10 +139,7 @@ export default function QuickAddFab() {
       // the open dialog is aria-modal with its own Tab trap. `opacity-0`, not `invisible`
       // (visibility:hidden) — visibility:hidden makes an element unfocusable in Chromium,
       // which would reproduce the exact bug this fixes.
-      // NO scale(), either direction. A press collapses the 3px lip and translates down by
-      // the same 3px, so the control moves rather than swelling — and the focus ring goes
-      // OUTWARD, because a ring drawn inside this accent fill measures 1.00:1, i.e. no ring.
-      className={`md:hidden fixed right-4 z-40 inline-flex h-14 w-14 items-center justify-center rounded-r1 bg-[color:hsl(var(--accent))] text-[color:var(--on-accent)] border-b-[3px] border-b-[color:var(--lip-volt)] outline-none transition-all [transition-duration:var(--duration-press)] hover:brightness-110 active:translate-y-[3px] active:border-b-0 active:mb-[3px] focus-visible:ring-2 focus-visible:ring-[color:var(--text-hi)] focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none${dialogOpen ? ' opacity-0 pointer-events-none' : ''}`}
+      className={`md:hidden fixed right-4 z-40 inline-flex h-14 w-14 items-center justify-center rounded-[24px] border-2 border-transparent bg-primary text-primary-foreground transition-all [transition-duration:var(--duration-press)] hover:bg-[color:var(--text-mid)] active:translate-y-[2px]${dialogOpen ? ' opacity-0 pointer-events-none' : ''}`}
       // Float one gap above the tab bar; both offsets scale with the device safe-area.
       style={{ bottom: 'calc(var(--tab-bar-h, 64px) + env(safe-area-inset-bottom) + 1rem)' }}
     >

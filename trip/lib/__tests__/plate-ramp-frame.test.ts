@@ -95,11 +95,11 @@ describe('.plate ramp — the scrim only has a height inside a .frame', () => {
   /**
    * The other half of the same defect. The ramp spans both grid rows, so the alpha under the
    * caption is decided by where row 2 starts — literal stops were correct for the 56% default
-   * and dropped the 42% modifiers to 0.307. Written as offsets from `--plate-split` both splits
-   * land on 0.753.
+   * and dropped the 42% modifiers far below it. Written as offsets from `--plate-split` both
+   * splits land on 0.773.
    *
-   * `contrast-check` cannot see a regression here any more: scripts/contrast-tokens.mjs derives
-   * both plate rows from one `PLATE_ROW_TOP`, so re-hardcoded stops print identically and stay
+   * `contrast-check` cannot see a regression here any more: scripts/contrast-tokens.mjs models
+   * one row line for both splits, so re-hardcoded stops print identically and stay
    * green. This is the only check left that reads the stops themselves.
    */
   it('the ramp stops are offsets from --plate-split, not literal percentages (#382)', () => {
@@ -131,7 +131,7 @@ describe('.plate ramp — the scrim only has a height inside a .frame', () => {
 
     // Fails CLOSED: a moved selector or a reworded colour would empty the sweep below.
     expect(stops.map((s) => s.alpha), 'the scan no longer finds the ramp stops').toEqual([
-      0, 0, 0.69, 0.88, 0.97,
+      0, 0, 0.72, 0.88, 0.97,
     ]);
 
     // Structural, not an exact string — only `0%`, the top anchor, may be a literal.
@@ -146,9 +146,9 @@ describe('.plate ramp — the scrim only has a height inside a .frame', () => {
     ).toEqual([]);
 
     // The bracketing pair specifically: contrast-tokens.mjs weights the row line 4/12 of the way
-    // from 0.69 to 0.88, which is only true while these two offsets are -4% and +8%.
+    // from 0.72 to 0.88, which is only true while these two offsets are -4% and +8%.
     const posOf = (alpha: number) => stops.find((s) => s.alpha === alpha)?.pos;
-    expect(posOf(0.69), 'the 0.69 stop moved off split-4%').toMatch(
+    expect(posOf(0.72), 'the 0.72 stop moved off split-4%').toMatch(
       /^calc\(\s*var\(--plate-split[^)]*\)\s*-\s*4%\s*\)$/,
     );
     expect(posOf(0.88), 'the 0.88 stop moved off split+8%').toMatch(

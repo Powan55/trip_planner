@@ -40,8 +40,7 @@ import { cn } from '@/lib/utils';
  *
  * Marigold is genuinely free, and that is the whole argument. It had exactly two roles:
  * primary action, which is now `--volt`'s, and Nepal. Nepal's identity is carried by
- * `--np-a` / `--np-b` / `--grad-nepal`, which are their OWN tokens — `--np-b` merely
- * SHARES marigold's hex, it is not this token. So this does not re-double-book the accent
+ * `--np-a` / `--np-b`, which are their OWN tokens. So this does not re-double-book the accent
  * the way D-334 just un-double-booked it.
  *
  * What the /map palette slice still owes (D-292, which asserted /map into a tier without

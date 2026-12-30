@@ -25,7 +25,7 @@ _Each has a one-line stub here at its original spot, so a grep for the D-number 
 
 ### D-008 · Superseded · moved to DECISIONS-older.md
 
-### D-009 · LOCKED · moved to DECISIONS-older.md
+### D-009 · Superseded by D-919 · moved to DECISIONS-older.md
 
 ### D-010 · LOCKED · moved to DECISIONS-older.md
 
@@ -180,7 +180,7 @@ The hero countdown's display fields (`months`/`weeks`/`days`/`hours`/`minutes`/`
 
 ### D-071 · LOCKED · moved to DECISIONS-older.md
 
-### D-072 · LOCKED · moved to DECISIONS-older.md
+### D-072 · Superseded by D-919 · moved to DECISIONS-older.md
 
 ### D-073 · LOCKED · moved to DECISIONS-older.md
 
@@ -522,7 +522,7 @@ The hero countdown's display fields (`months`/`weeks`/`days`/`hours`/`minutes`/`
 
 ### D-234 · moved to DECISIONS-older.md
 
-### D-235 · (S323 / Lane A "A5 token pass", proposed 2026-07-26 in the planning notes; **LOCKED 2026-07-26 via the A5 checkpoint**) · One gold chrome accent + country tints demoted to content-wayfinding; 17px body with a full overflow re-check; amends/retires D-058, D-072, D-178. **Section 1's hue is superseded by D-269: the chrome accent is cyan (S353), not gold. The one-accent rule and sections 2–3 stand.**
+### D-235 · Section 2 superseded by D-919 · (S323 / Lane A "A5 token pass", proposed 2026-07-26 in the planning notes; **LOCKED 2026-07-26 via the A5 checkpoint**) · One gold chrome accent + country tints demoted to content-wayfinding; 17px body with a full overflow re-check; amends/retires D-058, D-072, D-178. **Section 1's hue is superseded by D-269: the chrome accent is cyan (S353), not gold. The one-accent rule and sections 2–3 stand.**
 **Context.** The 2026-07-25 "iOS-like simplicity" directive drives A5, the token-layer visual pass and the last Lane-A slice. The plan's "one accent" target collided with three LOCKED accent decisions: D-058 (sakura interactive-fill), D-072 (route-driven accent) and D-178/FU-40 (palette). Shown the blueprint at the A5 checkpoint, we chose the middle path and the full 17px change. This entry records that sign-off so S323 executes without re-litigating the locked entries it changes.
 **Decision — LOCKED (sign-off 2026-07-26):**
 **1) One gold *chrome* accent.** All interactive chrome (buttons, focus rings, links, active states, the command-palette/cmdk composite) uses a single gold accent, everywhere, route-independent. This retires the accent-behavior clauses of **D-058** (sakura as interactive-fill), **D-072** (accent switches by route: himalaya on Nepal, sakura on Japan) and **D-178/FU-40** (the two-accent palette composite). Those three entries are amended: their accent *rules* no longer govern chrome. **[Superseded in part — S353, 2026-07-30. Authority: locked wave scope call #3, "Full visual overhaul, chosen over the researched 'evolve, your tokens are already good' recommendation." The word *gold* in this clause is dead: the single chrome accent is now cyan `189 90% 60%` (`--primary`/`--accent`/`--ring`/`--accent-scroll`), and gold is a warning colour only (`globals.css:98`). Everything else in this clause is unchanged and still binding: one accent, all interactive chrome, everywhere, route-independent, and the retirement of D-058/D-072/D-178's accent rules. See D-269. Don't "restore" gold chrome on the strength of this entry's LOCKED status.]**
@@ -1736,7 +1736,7 @@ With the search leg deleted (D-262 amendment), the `SheetDescription` claim *"th
 
 ---
 
-### D-291 · (S422, 2026-08-09, owner-ruled) · The chrome accent is route-aware; the single-cyan rule is superseded and the unconfirmed cyan dies unconfirmed
+### D-291 · Superseded by D-919 · (S422, 2026-08-09, owner-ruled) · The chrome accent is route-aware; the single-cyan rule is superseded and the unconfirmed cyan dies unconfirmed
 
 **Owner brief, 2026-08-09:** *"current prod version is boring and does not look good. its bland and boring. its a travel planner website it should be fun as traveling not boring… make it so they can change front end design to look fun that pops out and looks like wowww not boring. this is high priority since first look is all that takes for user to decide if they want to use our platform or not."*
 
@@ -2541,7 +2541,7 @@ Day count, item count, `duration`-string count and every id are unchanged (32 da
 **Changes if:** a future seed day genuinely needs a nested plan that cannot be told as two touching rows — then the honest fix is a container exemption argued as an amendment to D-316 (whose own `Changes if` already names that path), not a re-pinned "expected overlaps" list in a test. Or the clash rule stops being half-open, which would make every one of these touching pairs collide.
 ---
 
-### D-334 · Supersedes D-291's chrome-accent clause ONLY · (issue #91, part of #88, 2026-08-16) · The chrome accent moves marigold -> volt `#3ED8FF` and the surface ramp gets more chromatic; the two country gradients are byte-identical
+### D-334 · Superseded by D-919 · Supersedes D-291's chrome-accent clause ONLY · (issue #91, part of #88, 2026-08-16) · The chrome accent moves marigold -> volt `#3ED8FF` and the surface ramp gets more chromatic; the two country gradients are byte-identical
 
 **Decision.** Two token-layer moves, in one commit, in `trip/app/globals.css` and its pinned mirror `trip/scripts/contrast-tokens.mjs`:
 
@@ -5425,6 +5425,32 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Limits.** Moving a stay to another day keeps its old last night until it is edited. Changing a departure time in the planner moves the calendar entry's end but not the stored arrival. A build from before this decision keeps a booking but drops its merge stamp when it edits the item, so an older value can then win. When a deletion is merged with edits from two other devices, the order of the merges can still decide the result, as before.
 
 **Changes if:** bookings are imported from email, or need attachments or their own access rules.
+
+### D-919 · Replaces D-009, D-072, D-291, D-334, and D-235 section 2; ends D-294; amends D-245, D-606, D-676; keeps D-100, D-246, D-515 · Light and dark themes, and a colour for each trip (issue #1238, 2026-12-31)
+
+**Decision.** The app has a light and a dark theme. Controls are neutral: a button is the text colour with page-coloured text, and focus is a blue ring with a gap. Colour belongs to trips. Each trip will get one of seven named colours for its line, stations and cover, in place of country colours. There are two text tones instead of three, and one typeface, Archivo.
+
+**Which theme people get.** Dark, until every screen is converted. The switch then opens and follows the phone unless the person chooses. Dark is also what a missing or damaged value gives.
+
+**Trip colour (not built yet).** The name is stored on the trip as `colour`, never the colour value. A trip without one, or with a name this version does not know, shows a colour worked out from its id: the same on every device, and never written back. An unknown name is kept as it is. The order of the seven names and that calculation do not change, because old trips depend on them. Colour is never the only label.
+
+**First paint.** The theme is set by the inline script `next-themes` already adds, before the page is drawn. The content policy does not change.
+
+**Why.** The dark-only rule was made for one trip and one look. The planner is now for any trip, read outdoors and indoors. Two country colours cannot describe a trip to a third country, and a coloured button competes with the colour that says which trip you are in.
+
+**Contrast.** The floors of D-100 and D-246 hold in both themes. `scripts/contrast-tokens.mjs` holds one palette per theme and checks every pair in it; the light palette and the trip colours join it when they ship. The month-tinted background is removed, so the pixel is the token. Four map greys are lighter than the design's, because its values fell under the map's own minimums on the new page colour.
+
+**Limits.**
+- The focus ring and some trip colours are close or equal, so the ring always needs its gap.
+- In light, text in a trip colour is not allowed on a strong tint of itself.
+- With more than seven trips, colours repeat.
+- The install screen, the app icon and the last-resort error page stay dark.
+- v7.10.3 drops the colour when it renames a trip; the trip then shows the calculated one.
+- The passport page keeps its paper look until it is restyled.
+
+**Shipped so far.** The dark palette, neutral controls and Archivo.
+
+**Changes if:** the last screen is converted, which opens the switch; or a trip needs more than one colour.
 
 ### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
 
