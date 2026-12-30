@@ -63,10 +63,16 @@ export async function pinClock(context: BrowserContext, instant = '2026-11-26T15
   }, Date.parse(instant) - Date.now());
 }
 
+/** A custom trip looks its cities up on load; answer "nothing found" instead of the live service. */
+export async function stubPlaceSearch(context: BrowserContext): Promise<void> {
+  await context.route('https://geocoding-api.open-meteo.com/**', (route) => route.fulfill({ json: {} }));
+}
+
 /** Signed out, nothing seeded, clock pinned. */
 export const anonTest = base.extend({
   context: async ({ context }, use) => {
     await pinClock(context);
+    await stubPlaceSearch(context);
     await use(context);
   },
 });

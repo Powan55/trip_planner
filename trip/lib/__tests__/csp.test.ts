@@ -41,6 +41,7 @@ describe('CSP policy', () => {
     ['https://tiles.openfreemap.org', 'OpenFreeMap vector tiles'],
     ['https://api.open-meteo.com', 'weather'],
     ['https://air-quality-api.open-meteo.com', 'air quality'],
+    ['https://geocoding-api.open-meteo.com', 'trip city lookup'],
     ['https://api.frankfurter.dev', 'FX rates'],
     ['https://nominatim.openstreetmap.org', 'place search'],
     ['https://firestore.googleapis.com', 'Firestore sync'],

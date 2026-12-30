@@ -55,7 +55,7 @@ export default function PrivacyPage() {
 
         <LegalSection title="Other services the app calls">
           <ul>
-            <li>Open-Meteo: weather and air quality for trip cities (the city&apos;s coordinates, not yours).</li>
+            <li>Open-Meteo: weather and air quality for trip cities (the city&apos;s coordinates, not yours). It also gets the city names you type when you create a trip and, when you open a trip, the names of its cities that have no location yet.</li>
             <li>Frankfurter: currency exchange rates.</li>
             <li>OpenFreeMap: map tiles for the part of the map you are viewing.</li>
             <li>Nominatim (OpenStreetMap): the place search text you type.</li>

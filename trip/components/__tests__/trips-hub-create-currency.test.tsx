@@ -153,8 +153,8 @@ describe('trips hub create: per-day city stops (#1052)', () => {
     ]);
   });
 
-  it('writes no stops for a single destination', async () => {
-    await createTrip();
-    expect(created()?.config).not.toHaveProperty('stops');
+  it('gives a single destination one stop on the start date', async () => {
+    await createTrip(undefined, 'Kochi', ['2027-02-01', '2027-02-09']);
+    expect(created()?.config?.stops).toEqual([{ date: '2027-02-01', city: 'Kochi' }]);
   });
 });
