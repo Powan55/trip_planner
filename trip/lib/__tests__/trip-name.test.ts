@@ -35,6 +35,8 @@ describe('a trip name', () => {
     ['an emoji in the last place stays whole', 'x'.repeat(39) + FAMILY + 'y', 'x'.repeat(39) + FAMILY],
     ['joiners stay', `${FAMILY} \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645`, `${FAMILY} \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645`],
     ['a cut that lands on a space leaves none', `${'x'.repeat(39)} y`, 'x'.repeat(39)],
+    ['many long emoji are cut to three code units a character', FAMILY.repeat(40), FAMILY.repeat(10)],
+    ['one endless character is dropped', `Lima e${'\u0301'.repeat(5000)}`, 'Lima'],
     ['nothing is left of blanks', ' \u200E\t', ''],
   ])('%s', (_label, raw, tidy) => {
     expect(tidyTripName(raw)).toBe(tidy);

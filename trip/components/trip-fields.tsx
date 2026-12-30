@@ -33,10 +33,8 @@ export default function TripFields({
     if (problem) ref.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [problem]);
 
-  // The list below shows what is chosen; a half-typed name must not move its days around.
-  const chosen = { ...draft, text: '' };
   const { start, end } = draftDates(draft);
-  const days = draftDays(chosen);
+  const days = draftDays(draft);
   let from = 0;
   const rows = draft.places.map((_, i) => {
     if (!days) return { when: '' };
@@ -47,7 +45,7 @@ export default function TripFields({
     return { days: days[i], when: days[i] === 1 ? first : `${first} – ${last}` };
   });
 
-  const countries = draftCountries(chosen);
+  const countries = draftCountries(draft);
   const currencySelect = (i: number) => {
     const { code, currency, unknown } = countries[i];
     const id = i === 0 ? 'trips-hub-create-currency' : `trips-hub-create-currency-${code}`;
@@ -135,7 +133,9 @@ export default function TripFields({
         hint={
           draft.undated
             ? 'Places are kept in this order.'
-            : 'With several destinations, the trip dates are split evenly across them, in order.'
+            : draft.places.some((p) => p.days)
+              ? 'Places without a number share the days that are left.'
+              : 'With several destinations, the trip dates are split evenly across them, in order.'
         }
         schedule={draft.undated || draft.places.length < 2 ? undefined : { total: spanDays(start, end), rows }}
         problem={problem}

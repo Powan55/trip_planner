@@ -242,6 +242,22 @@ describe('no dates yet', () => {
 });
 
 describe('the list of places', () => {
+  it('shows the days that will be stored, with a name still in the box', async () => {
+    await pick('Lima', 'Cusco');
+    await fill(box(), 'Puno');
+    expect(when()).toEqual(['Sat, May 1 – Mon, May 3', 'Tue, May 4 – Thu, May 6']);
+    const { stored } = await save();
+    expect(stored.config!.stops!.map((s) => s.date)).toEqual(['2027-05-01', '2027-05-04', '2027-05-07']);
+  });
+
+  it('says the days are shared evenly only until one is typed', async () => {
+    await pick('Lima', 'Cusco');
+    expect(document.body.textContent).toContain('the trip dates are split evenly');
+    await fill(daysIn('Lima'), '5');
+    expect(document.body.textContent).not.toContain('split evenly');
+    expect(document.body.textContent).toContain('Places without a number share the days that are left.');
+  });
+
   it('keeps focus on the place that moved, and stays put on the first row', async () => {
     await type('Lima, Lima, Cusco');
     await act(async () => labelled('Move Cusco up').focus());

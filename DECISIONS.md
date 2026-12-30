@@ -5459,7 +5459,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Places without a country.** A name that was typed and not picked belongs to the place before it, or to the first country if it comes first. The form says which currency covers it. Finding it later does not move it.
 
-**Days.** Each place can be given a number of days. Places without one share the rest evenly, and the last place takes what is left. With more places than days, the places at the end get no stop and no leg; only their coordinate is kept.
+**Days.** Each place can be given a number of days. Places without one share the rest evenly, and the last place takes what is left. A place with no days left gets no stop and no leg; only its coordinate is kept.
 
 **No dates yet.** A box in the form saves the trip without dates (D-906). The order of the places is kept.
 

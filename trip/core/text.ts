@@ -7,5 +7,8 @@ export function firstChars(text: string, max: number): string {
   const chars = Intl.Segmenter
     ? Array.from(new Intl.Segmenter().segment(text), (s) => s.segment)
     : Array.from(text);
-  return chars.slice(0, max).join('');
+  const kept = chars.slice(0, max);
+  // One character can hold any number of code units, and a synced field has a size limit.
+  while (kept.join('').length > max * 3) kept.pop();
+  return kept.join('');
 }
