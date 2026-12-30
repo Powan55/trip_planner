@@ -129,12 +129,13 @@ describe('normalizeModel — PRESERVES unknown leg keys instead of deleting the 
 
   it('the retention is INERT: rollUp iterates LEGS, so a preserved key adds no line and no total', () => {
     const cleaned = normalizeModel({
+      rates: { NPR: 138 },
       legBudgets: { nepal: 13800, main: 5000 },
       categoryBudgets: { main: { food: 2760 } },
     } as unknown as BudgetModel);
     const roll = rollUp(cleaned);
     expect(roll.legs.map((l) => l.leg)).toEqual(['nepal', 'japan']); // no 'main' line
     // 13800 NPR only — the preserved 5000 contributes nothing to the grand total.
-    expect(roll.totalBudgetHome).toBeCloseTo(13800 / cleaned.rates.NPR, 6);
+    expect(roll.totalBudgetHome).toBeCloseTo(100, 6);
   });
 });

@@ -315,7 +315,7 @@ describe('activate: the cache sweep is scoped to this app', () => {
 describe('fx rate: the worker leaves api.frankfurter.dev to the page (#980)', () => {
   // A cached 200 reads as a fresh fetch to fetchCurrencyRate; passing through lets a
   // dead network reject so the client's localStorage fallback marks the rate stale.
-  const fx = () => makeRequest('https://api.frankfurter.dev/v1/latest?base=USD&symbols=JPY');
+  const fx = () => makeRequest('https://api.frankfurter.dev/v2/rates?base=USD');
 
   it('passes the request through even with a cached copy present', async () => {
     const { caches, put } = makeCaches({ [PRECACHE]: {}, [FRANKFURTER_CACHE]: { [fx().url]: 'OLD_RATE' } });

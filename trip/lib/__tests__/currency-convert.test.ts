@@ -9,17 +9,14 @@ import { parseConversionQuery, convertCurrency } from '@/lib/currency-convert';
  *
  * What this proves:
  *   - `parseConversionQuery` (pure) recognizes "<amount> <FROM> to|in <TO>", is
- *     case-insensitive, and rejects anything outside the trip's 3 currencies or a
+ *     case-insensitive, and rejects an unknown code or a
  *     malformed shape.
  *   - `convertCurrency` combines two fetchCurrencyRate results into a converted amount;
  *     USD is never fetched (rate 1, implicit).
- *   - D-189: NPR is derived from INR by fetchCurrencyRate; when that fails and nothing
- *     is cached it resolves via the labeled static reference rate (`source:'reference'`,
- *     never `unavailable`).
- *   - offline/cache-miss on the non-NPR side also degrades to `unavailable`, never throws.
+ *   - offline/cache-miss on either side degrades to `unavailable`, never throws.
  */
 
-const FRANKFURTER_JPY_FIXTURE = { amount: 1, base: 'USD', date: '2026-07-15', rates: { JPY: 155.32 } };
+const FRANKFURTER_JPY_FIXTURE = [{ date: '2026-07-15', base: 'USD', quote: 'JPY', rate: 155.32 }];
 
 const offline = async (): Promise<Response> => {
   throw new Error('offline');
@@ -39,9 +36,10 @@ describe('parseConversionQuery (pure)', () => {
     expect(parseConversionQuery('  20 jpy   TO   npr  ')).toEqual({ amount: 20, from: 'JPY', to: 'NPR' });
   });
 
-  it('rejects a currency outside the trip set', () => {
-    expect(parseConversionQuery('100 eur to jpy')).toBeNull();
-    expect(parseConversionQuery('100 usd to eur')).toBeNull();
+  it('takes any currency the rate service has, and rejects other codes', () => {
+    expect(parseConversionQuery('100 vnd to nzd')).toEqual({ amount: 100, from: 'VND', to: 'NZD' });
+    expect(parseConversionQuery('100 btc to jpy')).toBeNull();
+    expect(parseConversionQuery('100 usd to xau')).toBeNull();
   });
 
   it('rejects malformed shapes', () => {
@@ -52,7 +50,7 @@ describe('parseConversionQuery (pure)', () => {
   });
 });
 
-describe('convertCurrency (total; reuses fetchCurrencyRate, D-189-aware)', () => {
+describe('convertCurrency (total; reuses fetchCurrencyRate)', () => {
   beforeEach(() => {
     localStorage.clear();
   });
@@ -68,7 +66,6 @@ describe('convertCurrency (total; reuses fetchCurrencyRate, D-189-aware)', () =>
     if (result.status === 'ok') {
       expect(result.converted).toBeCloseTo(15532, 5);
       expect(result.stale).toBe(false);
-      expect(result.source).toBe('live');
     }
     expect(calls).toBe(1); // only JPY was ever fetched
   });
@@ -80,18 +77,14 @@ describe('convertCurrency (total; reuses fetchCurrencyRate, D-189-aware)', () =>
     if (result.status === 'ok') expect(result.converted).toBeCloseTo(100, 5);
   });
 
-  it('D-189: NPR with no cache and no INR in the response resolves via the labeled static reference rate', async () => {
+  it('NPR with no cache and no NPR in the response → unavailable', async () => {
     const result = await convertCurrency({ amount: 100, from: 'USD', to: 'NPR' }, async () =>
       jsonResponse(FRANKFURTER_JPY_FIXTURE),
     );
-    expect(result.status).toBe('ok');
-    if (result.status === 'ok') {
-      expect(result.source).toBe('reference');
-      expect(result.converted).toBeGreaterThan(0);
-    }
+    expect(result).toEqual({ status: 'unavailable', currency: 'NPR' });
   });
 
-  it('NPR with a prior cached rate converts using the cached value, tagged stale + source live (older cache shape)', async () => {
+  it('NPR with a prior cached rate converts using the cached value, tagged stale', async () => {
     localStorage.setItem(
       'nepal_japan_currency_rate_cache',
       JSON.stringify({ NPR: { currency: 'NPR', rate: 138.1, asOf: '2026-07-01', stale: false, fetchedAt: 'x' } }),
@@ -101,7 +94,6 @@ describe('convertCurrency (total; reuses fetchCurrencyRate, D-189-aware)', () =>
     if (result.status === 'ok') {
       expect(result.converted).toBeCloseTo(1381, 5);
       expect(result.stale).toBe(true);
-      expect(result.source).toBe('live');
       // #588: asOf is the older of the two sides, not always today's USD anchor date.
       expect(result.asOf).toBe('2026-07-01');
     }

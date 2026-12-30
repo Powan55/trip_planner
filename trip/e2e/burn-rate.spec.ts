@@ -18,12 +18,10 @@ import type { Page } from '@playwright/test';
  *   3. Reload persists — the burn-rate figures + the calendar spend readout reflect the persisted
  *      expenses (the D-018-class hard guarantee, and the proof the read-only overlay survives).
  *
- * ── THE RATES ARE PINNED BY THE FIXTURE, NOT READ FROM THE SEED ─────────────────────────────
+ * ── THE RATES ARE PINNED BY THE FIXTURE, NOT FETCHED ─────────────────────────────
  * The pace figures below (spent, daily average, projected total) are rendered in the home currency,
  * so each is arithmetic over an NPR amount and a rate. That rate is `PINNED_RATES` (138 NPR/$1),
- * seeded into the budget slot by `seedPinnedRates` before the app boots — NOT `SEED_RATES`, a
- * build-time default that moves whenever the real market has (it did on 2026-08-15, and took the
- * dollar figures here with it). Pinning keeps the subject of these tests the PACE MATH: elapsed
+ * seeded into the budget slot by `seedPinnedRates` before the app boots. Pinning keeps the subject of these tests the PACE MATH: elapsed
  * days, projection, the under/on/over band.
  *
  * ── SETTLE DISCIPLINE (mirrors expenses.spec.ts / today.spec.ts) ────────────────────────────

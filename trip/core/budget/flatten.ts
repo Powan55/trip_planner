@@ -87,7 +87,7 @@ export function unflattenBudget(flat: Record<string, FieldValue>): BudgetModel {
   const model: BudgetModel = {
     version: 1,
     homeCurrency: String(flat.homeCurrency ?? 'USD'),
-    rates: {} as BudgetModel['rates'],
+    rates: {},
     legBudgets,
     categoryBudgets: {},
   };

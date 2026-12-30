@@ -49,7 +49,9 @@ import { useAuthorFilter } from '@/hooks/use-author-filter';
 import AuthorFilterControl from '@/components/author-filter';
 import { buildMapsPlaceUrl } from '@/lib/maps-link';
 import { useBudget } from '@/hooks/use-budget';
+import { useRates } from '@/hooks/use-rates';
 import { useExpenses } from '@/hooks/use-expenses';
+import { codesToConvert } from '@/core/budget/expenses';
 import { expensesByDate } from '@/core/budget/burn-rate';
 import { legCurrency, formatMoney } from '@/core/budget/model';
 import { PLACEHOLDER_DATE } from '@/core/trips';
@@ -777,7 +779,7 @@ export default function CalendarPlanner() {
   // Read-only spend per day. Rows from another leg are excluded because the day formats in its
   // own currency; they still count in the leg and trip totals.
   const { expenses } = useExpenses();
-  const { rates } = useBudget().model;
+  const { rates } = useRates(useBudget().model.rates, codesToConvert(expenses));
   const spendByDate = useMemo(() => expensesByDate(expenses, rates), [expenses, rates]);
 
   // The element focused when the editor opened (the "Add Activity" / edit

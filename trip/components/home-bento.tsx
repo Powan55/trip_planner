@@ -9,15 +9,17 @@ import { nextUp } from '@/lib/whats-next';
 import { earliestTimedItem } from '@/lib/phase-of-day';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import { useBudget } from '@/hooks/use-budget';
+import { useRates } from '@/hooks/use-rates';
 import { useExpenses } from '@/hooks/use-expenses';
 import { usePacking } from '@/hooks/use-packing';
 import { useDocs } from '@/hooks/use-docs';
 import { useEnterTravelMode } from '@/hooks/use-travel-mode';
 import { useOnline } from '@/hooks/use-online';
-import { rollUp, formatMoney, missingRatesText } from '@/core/budget/model';
-import { expensesToSpent } from '@/core/budget/expenses';
+import { LEGS, rollUp, formatMoney } from '@/core/budget/model';
+import { codesToConvert, expensesToSpent } from '@/core/budget/expenses';
 import { getCachedForecastForDate, weatherTagForDay } from '@/lib/weather';
 import { describeItemTime } from '@/lib/item-time-display';
+import MissingRatesNotice from '@/components/missing-rates-notice';
 
 /**
  * The Home "at a glance" bento grid. A read-only composition of data already computed
@@ -58,8 +60,10 @@ export default function HomeBento() {
   // the tile and the banner can never disagree about the state.
   const online = useOnline();
 
-  const roll = rollUp(model, expensesToSpent(expenses, model.rates));
-  const budgetSet = roll.legs.some((l) => l.budgetLocal > 0);
+  const budgetSet = LEGS.some((leg) => model.legBudgets[leg] > 0);
+  const legsInUse = LEGS.filter((leg) => model.legBudgets[leg] > 0 || model.categoryBudgets[leg]);
+  const { rates, loading } = useRates(model.rates, budgetSet ? codesToConvert(expenses, model.homeCurrency, legsInUse) : []);
+  const roll = rollUp(model, expensesToSpent(expenses, rates), rates);
 
   const todayItems = todayInTrip ? getDayPlan(todayInTrip.date).items : [];
   const upcoming =
@@ -216,7 +220,7 @@ export default function HomeBento() {
               {!budgetSet
                 ? 'Set a budget in Settings'
                 : roll.missingRates
-                  ? missingRatesText(roll.missingRates)
+                  ? <MissingRatesNotice codes={roll.missingRates} loading={loading} />
                   : `of ${formatMoney(roll.totalBudgetHome, roll.home)}`}
             </span>
           </div>

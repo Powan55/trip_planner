@@ -23,7 +23,6 @@ import {
   currencyDigits,
   currencySymbol,
   DEFAULT_BUDGET,
-  SEED_RATES,
   CURRENCIES,
   type BudgetModel,
 } from '@/core/budget/model';
@@ -88,8 +87,8 @@ describe('ratePerUsd — USD is the anchor (1)', () => {
     expect(ratePerUsd(RATES, 'USD')).toBe(1);
     expect(ratePerUsd(RATES, 'NPR')).toBe(138);
     expect(ratePerUsd(RATES, 'JPY')).toBe(155);
-    expect(ratePerUsd({ NPR: 0, JPY: -1 }, 'NPR')).toBe(SEED_RATES.NPR);
-    expect(ratePerUsd({ NPR: 0, JPY: -1 }, 'JPY')).toBe(SEED_RATES.JPY);
+    expect(ratePerUsd({ NPR: 0, JPY: -1 }, 'NPR')).toBeNull();
+    expect(ratePerUsd({ NPR: 0, JPY: -1 }, 'JPY')).toBeNull();
   });
 });
 
@@ -216,15 +215,15 @@ describe('normalizeModel / normalizeCurrency / normalizeRates — corrupt slot �
     expect(normalizeModel(undefined)).toEqual(DEFAULT_BUDGET);
   });
 
-  it('keeps good fields, seed-defaults the rest, and drops non-positive category budgets', () => {
+  it('keeps good fields, defaults the rest, and drops non-positive category budgets', () => {
     const cleaned = normalizeModel({
       homeCurrency: 'JPY',
-      rates: { NPR: 140 }, // JPY missing → seed
+      rates: { NPR: 140 }, // JPY missing → stays absent
       legBudgets: { nepal: 13800, japan: -5 }, // negative → 0
       categoryBudgets: { nepal: { food: 2760, hotel: 0, nightlife: -1 }, bogus: { x: 1 } },
     } as unknown as BudgetModel);
     expect(cleaned.homeCurrency).toBe('JPY');
-    expect(cleaned.rates).toEqual({ NPR: 140, JPY: SEED_RATES.JPY });
+    expect(cleaned.rates).toEqual({ NPR: 140 });
     expect(cleaned.legBudgets).toEqual({ nepal: 13800, japan: 0 });
     expect(cleaned.categoryBudgets.nepal).toEqual({ food: 2760 }); // 0/negative dropped
     expect(cleaned.categoryBudgets).not.toHaveProperty('bogus'); // unknown leg ignored
@@ -236,10 +235,10 @@ describe('normalizeModel / normalizeCurrency / normalizeRates — corrupt slot �
     expect(normalizeCurrency(42)).toBe('USD');
   });
 
-  it('normalizeRates seed-defaults each side independently', () => {
+  it('normalizeRates keeps each valid side independently and adds none', () => {
     expect(normalizeRates({ NPR: 140, JPY: 150 })).toEqual({ NPR: 140, JPY: 150 });
-    expect(normalizeRates({ NPR: 0 })).toEqual({ NPR: SEED_RATES.NPR, JPY: SEED_RATES.JPY });
-    expect(normalizeRates(null)).toEqual({ ...SEED_RATES });
+    expect(normalizeRates({ NPR: 0 })).toEqual({});
+    expect(normalizeRates(null)).toEqual({});
   });
 });
 
@@ -276,9 +275,9 @@ describe('constants — the canonical shape stays in sync', () => {
   // (core/budget/model.ts) — `npx tsc --noEmit` goes red and names the offending category on
   // divergence in either direction, which this runtime comparison could never do.
 
-  it('DEFAULT_BUDGET is a valid, empty, USD-home model with seeded rates', () => {
+  it('DEFAULT_BUDGET is a valid, empty, USD-home model with no rates', () => {
     expect(DEFAULT_BUDGET.homeCurrency).toBe('USD');
-    expect(DEFAULT_BUDGET.rates).toEqual(SEED_RATES);
+    expect(DEFAULT_BUDGET.rates).toEqual({});
     expect(DEFAULT_BUDGET.legBudgets).toEqual({ nepal: 0, japan: 0 });
     expect(DEFAULT_BUDGET.categoryBudgets).toEqual({});
   });
@@ -301,9 +300,7 @@ describe('parseAmountInput (#785)', () => {
 });
 
 import {
-  EXTRA_CURRENCIES,
   LOCAL_CURRENCIES,
-  SEED_EXTRA_RATES,
   normalizeLegCurrency,
 } from '@/core/budget/model';
 
@@ -313,14 +310,14 @@ describe('extra leg currencies (#1052)', () => {
   it('each new code converts via its OWN rate, never the JPY one', () => {
     expect(convert(100, 'EUR', 'USD', R)).toBeCloseTo(100 / 0.9, 10);
     expect(convert(100, 'EUR', 'USD', R)).not.toBeCloseTo(100 / 155, 3);
-    for (const c of EXTRA_CURRENCIES) {
-      expect(ratePerUsd(R, c)).toBe(R[c]);
-      expect(convert(1, 'USD', c, R)).toBeCloseTo(R[c], 10);
+    for (const [c, rate] of Object.entries(R)) {
+      expect(ratePerUsd(R, c)).toBe(rate);
+      expect(convert(1, 'USD', c, R)).toBeCloseTo(rate, 10);
     }
   });
 
-  it('an unset extra uses its seed; a code with no rate converts to nothing', () => {
-    expect(ratePerUsd({ NPR: 138, JPY: 155 }, 'GBP')).toBe(SEED_EXTRA_RATES.GBP);
+  it('a code with no rate converts to nothing', () => {
+    expect(ratePerUsd({ NPR: 138, JPY: 155 }, 'GBP')).toBeNull();
     expect(ratePerUsd(R, 'CHF')).toBeNull();
     expect(convert(100, 'CHF', 'USD', R)).toBeNull();
     expect(convert(100, 'CHF', 'CHF', R)).toBe(100);
@@ -328,7 +325,10 @@ describe('extra leg currencies (#1052)', () => {
 
   it('home accepts every supported code; malformed stored values fall back to USD', () => {
     expect([...CURRENCIES]).toEqual([...LOCAL_CURRENCIES]);
-    expect(LOCAL_CURRENCIES).toEqual(['USD', 'NPR', 'JPY', ...EXTRA_CURRENCIES]);
+    expect(LOCAL_CURRENCIES.slice(0, 9)).toEqual(['USD', 'NPR', 'JPY', 'EUR', 'GBP', 'INR', 'AUD', 'CAD', 'THB']);
+    const rest = LOCAL_CURRENCIES.slice(9);
+    expect(rest).toEqual([...rest].sort());
+    expect(new Set(LOCAL_CURRENCIES).size).toBe(153);
     for (const c of CURRENCIES) expect(normalizeModel({ homeCurrency: c }).homeCurrency).toBe(c);
     for (const bad of ['eur', 'toString', '', null, 5]) {
       expect(normalizeCurrency(bad)).toBe('USD');
@@ -354,8 +354,8 @@ describe('extra leg currencies (#1052)', () => {
   });
 
   it('normalizeRates keeps valid extras only; default shape is unchanged', () => {
-    expect(normalizeRates({})).toEqual(SEED_RATES);
-    expect(normalizeRates({ EUR: 0.9, GBP: -1, INR: 'x' })).toEqual({ ...SEED_RATES, EUR: 0.9 });
+    expect(normalizeRates({})).toEqual({});
+    expect(normalizeRates({ EUR: 0.9, GBP: -1, INR: 'x' })).toEqual({ EUR: 0.9 });
   });
 
   it('old client round trip: new rates + home survive an old-shape normalize', () => {
@@ -363,7 +363,7 @@ describe('extra leg currencies (#1052)', () => {
     const oldCurrency = (v: unknown) => (v === 'NPR' || v === 'JPY' || v === 'USD' ? v : 'USD');
     const oldRates = (v: unknown) => {
       const o = (v ?? {}) as { NPR?: unknown; JPY?: unknown };
-      return { NPR: safeRate(o.NPR, SEED_RATES.NPR), JPY: safeRate(o.JPY, SEED_RATES.JPY) };
+      return { NPR: safeRate(o.NPR, 152.7), JPY: safeRate(o.JPY, 159.2) };
     };
     const doc = { homeCurrency: 'JPY', rates: R };
     expect(oldCurrency(doc.homeCurrency)).toBe('JPY');

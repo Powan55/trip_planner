@@ -74,6 +74,7 @@ function fullyPlanned() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
   state.itineraryHydrated = true;
   state.packingHydrated = true;
   state.docsHydrated = true;

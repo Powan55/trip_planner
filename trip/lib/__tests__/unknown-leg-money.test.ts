@@ -87,7 +87,7 @@ describe('a budget on a leg this device does not know', () => {
         },
       },
     });
-    expect(Object.keys(fields).sort()).toEqual(['homeCurrency', 'legBudgets.la', 'rates.JPY', 'rates.NPR']);
+    expect(Object.keys(fields).sort()).toEqual(['homeCurrency', 'legBudgets.la']);
   });
 
   it('a different amount restored here does not go out under the stamp of the old one', async () => {
