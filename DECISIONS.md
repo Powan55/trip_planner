@@ -5347,6 +5347,8 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Decision.** City names are looked up through Open-Meteo's geocoding service, called from the browser, when a trip is made and again when it is opened online with a city still not found. A stop can hold its country code and coordinates next to its time zone, and the coordinate also stays in `cityCoords`, which older versions read. Every new trip with dates gets a first stop, one-city trips included.
 
+**Picking.** The create form searches while the person types, after a 300 ms pause and from two characters, and cancels the older request. Nothing is picked unless the person moves to it. A picked place stores its country code, coordinates and time zone on its stop, and the first push carries them. Two different places of one name are stored as `Name` and `Name, Region` (or `Name, Country`), because the city text is the key for coordinates and stops. A name can still be typed, offline too; it is marked as not found and looked up later. Text with a comma is a list and is not searched.
+
 **Automatic matches.** A typed name is matched only if it is spelled like a result (case and accents aside) with at least ten times the population of any other place of that name. If that name exists in more than one country, or the reply hit the service's row limit, only the coordinate is kept, for weather and the map; the country and time zone stay empty.
 
 **Sync.** A lookup is not an edit: it changes no `updatedAt` and is not pushed by itself. A device keeps what it found when a newer copy of the trip arrives without it.
@@ -5357,7 +5359,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Stands.** The map's world search stays on Nominatim and runs only on submit (D-321).
 
-**Limits.** Some well-known names share their spelling with other large places and stay unmatched. Some spellings are not in the data. A version before this one that renames a trip drops the country and time zone from the shared copy. Trips that already have coordinates do not gain a time zone.
+**Limits.** Some well-known names share their spelling with other large places and stay unmatched until picked. Some spellings are not in the data. A version before this one that renames a trip drops the country and time zone from the shared copy. Trips that already have coordinates do not gain a time zone.
 
 **Changes if:** the service stops being free without a key, or the app stops being non-commercial.
 

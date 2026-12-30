@@ -71,6 +71,7 @@ vi.mock('@/lib/trips-remote', () => ({
 // geocoding — never issues a real Nominatim request.
 vi.mock('@/lib/city-geocode', () => ({
   resolveAndCacheCityCoords: () => Promise.resolve(),
+  searchPlaces: async () => ({ status: 'offline' }),
 }));
 
 import TripsHub from '@/components/trips-hub';
