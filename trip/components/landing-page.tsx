@@ -4,6 +4,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import OptimizedImage from '@/components/optimized-image';
 import LegalLinks from '@/components/legal-links';
 import { entranceFor } from '@/lib/motion';
+import type { StartDemoState } from '@/hooks/use-start-demo';
 
 /**
  * The logged-out front door, rendered as the first view of TokenGate's wall. It lives inside the
@@ -151,6 +152,8 @@ export default function LandingPage({
   onCreate,
   onLogin,
   onJoin,
+  onDemo,
+  demoState,
 }: {
   /** The wall's `aria-labelledby` target — this view's <h1> carries it. */
   titleId: string;
@@ -164,6 +167,8 @@ export default function LandingPage({
   onCreate: () => void;
   onLogin: () => void;
   onJoin: () => void;
+  onDemo: () => void;
+  demoState: StartDemoState;
 }) {
   // Literal '/', not usePathname(): the wall covers every route, but it is always the front door.
   // Lazy init so the ledger is written once per mount.
@@ -216,7 +221,7 @@ export default function LandingPage({
             </p>
 
             {/* Log in first in DOM order: the wall focuses the first enabled button. */}
-            <div className="mt-2 flex w-full flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="mt-2 flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <button
                 type="button"
                 onClick={onLogin}
@@ -234,7 +239,30 @@ export default function LandingPage({
               >
                 Create an account
               </button>
+              <button
+                type="button"
+                onClick={onDemo}
+                disabled={demoState === 'busy'}
+                aria-busy={demoState === 'busy' || undefined}
+                data-testid="landing-cta-demo"
+                aria-describedby="landing-demo-note"
+                className="btn btn--2 px-6"
+              >
+                Try the demo
+              </button>
             </div>
+            <p id="landing-demo-note" className="max-w-md px-1 text-t-sm leading-relaxed text-ink-mid">
+              No account needed. What you change stays in this tab.
+            </p>
+            {demoState === 'failed' && (
+              <p
+                role="alert"
+                data-testid="demo-error"
+                className="max-w-md px-1 text-t-body leading-relaxed text-ink-hi"
+              >
+                The demo could not open. Check your connection, or allow site data, and try again.
+              </p>
+            )}
             {/* Goes to signup, not log in: a Trip Token is added on the Trips page after
                 creating an account (D-239). The note explains that and is wired with
                 aria-describedby. Hover uses ink-hi because an opacity modifier on text-primary

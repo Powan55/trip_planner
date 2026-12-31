@@ -1299,3 +1299,14 @@ once it hydrates — which is why `visited-places-panel` is also this route's
 | `visited-country-empty` / `visited-city-empty` | the empty-state `<p>` | Mutually exclusive with the list above it. |
 | `visited-country-count` / `visited-city-count` | the "N recorded" `<span>` | |
 | `visited-country-remove-{name}` / `visited-city-remove-{name}` | the per-row remove `<button>` | The qualifier is the entry's own display name VERBATIM — spaces, accents and all (`visited-city-remove-New York`), following this file's per-item rule. Its accessible name is "Remove {name}". After a removal, focus moves to that group's add control, because the button holding focus has just been unmounted. |
+
+## 45. Demo trip: `components/landing-page.tsx` · `components/demo-panel.tsx` · `components/navbar.tsx` (issue #1236)
+
+| testid | element | notes |
+|---|---|---|
+| `landing-cta-demo` | "Try the demo" `<button>` on the landing page | Third, so Log in keeps the entry focus. `disabled` + `aria-busy` while the file loads. |
+| `trips-demo` | "Look around the demo" `<button>` under the hub on `/trips` | For a signed-in person. |
+| `navbar-demo` | the "Demo" `<Link>` beside the brand | Only while the demo is open, on every page except `/travel`. Goes to `/trips/`. |
+| `demo-panel` | the `<section>` in place of the trips hub and the settings panel | Only while the demo is open. |
+| `demo-start-over` / `demo-leave` | its two `<button>`s | Both end in a full load of `/`. |
+| `demo-error` | the `role="alert"` `<p>` | The demo could not be opened or put back. |

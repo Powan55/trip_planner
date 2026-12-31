@@ -17,7 +17,7 @@ import { useEnterTravelMode } from '@/hooks/use-travel-mode';
 import { isDefaultTrip } from '@/core/trips';
 import { isConciergeAllowedForActiveTrip } from '@/lib/concierge-config';
 import { listKnownTrips } from '@/core/trips/registry';
-import { getActiveTripId } from '@/core/storage/gateway';
+import { getActiveTripId, isDemo } from '@/core/storage/gateway';
 import { openPalette } from '@/lib/palette-open';
 import { followTripName } from '@/lib/trip-title';
 
@@ -197,6 +197,17 @@ export default function Navbar() {
                 )}
               </Link>
               <OfflineChip />
+              {isDemo() && (
+                <Link
+                  href="/trips/"
+                  onClick={vtClick('/trips/')}
+                  data-testid="navbar-demo"
+                  aria-label="Demo trip: what this is, start over or leave"
+                  className="chip min-h-tap min-w-tap shrink-0 justify-center px-2 transition-colors hover:bg-white/5 hover:text-ink-hi"
+                >
+                  Demo
+                </Link>
+              )}
             </div>
 
             <div className="hidden md:flex items-center gap-1">

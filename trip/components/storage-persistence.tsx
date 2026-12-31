@@ -48,7 +48,7 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { installHintStore, backupPromptStore, tourStore } from '@/core/storage/gateway';
+import { installHintStore, backupPromptStore, isDemo, tourStore } from '@/core/storage/gateway';
 import { getActiveTraveler } from '@/lib/token-auth';
 import { getTodayInTrip } from '@/lib/trip-now';
 import { legLabel } from '@/lib/leg-label';
@@ -83,6 +83,7 @@ export function StoragePersistence() {
   const seenDayRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
+    if (isDemo()) return; // nothing here is worth keeping or backing up
     // ── 1. Persist on first user interaction ─────────────────────────────
     if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
       const requestPersist = () => {

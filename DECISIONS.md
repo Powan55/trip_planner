@@ -585,6 +585,8 @@ _(S351, a direct scope call 2026-07-30 is the sign-off)_
 **Why:** D-236's sandbox was a *render* gate that never controlled what shipped, the same category error D-242 fixes. Deleting it is a smaller, more honest surface than maintaining a two-identity storage namespace. The counter-argument ("this kills the try-before-signup funnel") was on the table and we chose deletion anyway; on a private site for a friend group the funnel has no value.
 **Changes if:** the app ever becomes publicly marketed and needs a try-before-signup path, in which case it wants a real demo trip, not a storage-namespace fork.
 
+**Amended by D-926.** There is a demo trip. There is still no guest account.
+
 ## D-242 · LOCKED (impl note) · The content pack is public by construction
 _(S347, recorded 2026-07-30)_
 **Decision:** `core/content/*` and `lib/booking-data.ts` compile into eagerly-loaded chunks on a public origin and must contain no PII: no real flight numbers, seat assignments, booking refs, personal addresses, or the party's real names. Realistic *fictional* equivalents only. Real booking detail belongs in a user-created itinerary item in localStorage. This is a standing content rule rather than a one-time scrub, and every future content edit is bound by it. **Ruling on the seam (S347):** prose in `core/content/` takes generic descriptors and all seat strings are deleted outright; `lib/booking-data.ts` keeps its *structure* and takes fictional same-shape values so the flights page and the FlightRadar24 tracker code path stay exercised; the hotel drops to area level, with no street and no postcode. The tracker URL encodes the flight number (`'Meridian Air 4471'` → `.../flights/ma4471`), so the deep link is the PII in URL form and must be regenerated from fiction, not merely hidden.
@@ -5372,7 +5374,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 ### D-917 · Changes D-790, extends D-227 · One backup format that carries the trip (issue #1222, 2026-12-25)
 
-**Decision.** The backup file gains optional top-level keys: `trip` (name and stored config), `history` (visited cities, countries and confirmations, without the last-check day), `ice`, and `log` (past trips, used by the demo file only, no trip ids; D-907). `version` stays 1 and the keys stay outside `domains`, so v7.10.3 restores the file for the same trip and refuses it for another without writing anything. The built-in trip writes `trip` only once it was renamed or configured. No other trip's id goes in the file. The new keys count towards the size budget, ahead of the photos. Restore ignores them for now (#1243).
+**Decision.** The backup file gains optional top-level keys: `trip` (name and stored config), `history` (visited cities, countries and confirmations, without the last-check day), `ice`, and `log` (past trips, used by the demo file only, no trip ids; D-907, D-926). `version` stays 1 and the keys stay outside `domains`, so v7.10.3 restores the file for the same trip and refuses it for another without writing anything. The built-in trip writes `trip` only once it was renamed or configured. No other trip's id goes in the file. The new keys count towards the size budget, ahead of the photos. Restore ignores them for now (#1243).
 
 **Changes D-790.** The emergency card may go in a backup, only when its box is ticked for that file. The box starts off and is never stored. The sign-out backup and the account export never include it, and the export also skips a quarantined file that holds one. Deleting the card does not reach such a quarantined copy; it goes with sign-out or with forgetting the trip.
 
@@ -5428,6 +5430,8 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **The note.** A trip can have a private note. It sits next to the trip in the person's own list with its own time stamp, so a rename and a note made on two devices both survive. It is never part of the trip's config, the shared trip document or a trip's backup file.
 
 **Totals.** Countries and places of past trips are counted from the trip list when they are shown, together with the lifetime record (D-314). They are not written to that record, so changing or deleting an entry corrects the totals on every device. Each country counts once. A country comes only from the place's own country code.
+
+**Demo.** The demo is a trip read from a file, with its past trips in the file's `log`. See D-926.
 
 **Why.** A separate kind of entry would need its own storage, sync, export and deletion, and adding days to it later would be a conversion. Made-up dates for "2014" would create a year of empty days. Counting from the list keeps mistakes correctable, which the lifetime record is not made for.
 
@@ -5547,6 +5551,24 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Limits.** Of two config edits made offline at the same time, the later one wins whole.
 
 **Changes if:** two people often edit the same trip at once.
+
+### D-926 · Amends D-241; extends D-907, D-917; cites D-097, D-314, D-906 · The demo trip lives in one browser tab (issue #1236, 2027-01-01)
+
+**Decision.** Anyone can open a demo trip without an account. It is read from `public/demo-trip.json`, an ordinary backup file, and kept in the tab's session storage (key 61). While it is open, the storage gateway reads and writes there instead of local storage, so every screen works unchanged. Nothing reaches the person's own trips, trip list, travel record or account, and closing the tab removes it. "Start over" loads the file again. Nothing is carried over into an account. The file and its loader are in the offline copy, so the demo opens without a network too.
+
+**Today is day 4.** The file writes day N as 2001-01-0N. Opening the demo sets the first day to three days before today at the trip's first stop. If the day changes while it is open, the demo's clock stays on day 4, so edits are never moved.
+
+**No requests.** Sync counts as not configured, and calls to other sites are refused, except map tiles once a map is opened. Weather, exchange rates, place search and the assistant are off. The demo never asks for a location.
+
+**What is not there.** Creating, joining and sharing trips, settings, and photos, because photo files have no per-tab store.
+
+**Amends D-241.** Its condition has come true: the app is meant for the public and needs a way to try it. There is still no guest account and no second identity in local storage. The old guest mode forked the storage names and had to be adopted or wiped; this has neither.
+
+**Why not a reserved trip id.** An id separates a trip's own data only. Name, trip list, travel record and preferences are kept once per browser, and account sync would keep running.
+
+**Limits.** A tab left open for days shows the dates of the day it was opened. In the last hours of the Portuguese day nothing is left to do on day 4.
+
+**Changes if:** a demo should be shared by link, kept across visits, or turned into a real trip.
 
 ### D-921 · Amends D-379, cites D-302 · Browser checks run in three shards, and screenshots are advisory on pull requests into `dev` (issue #1221, 2026-12-25)
 
