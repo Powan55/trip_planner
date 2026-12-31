@@ -1,0 +1,224 @@
+{
+  "format": "nepal-japan-trip-backup",
+  "version": 1,
+  "exportedAt": "2001-01-03T22:30:00.000Z",
+  "tripId": "demo",
+  "domains": {
+    "itinerary": {
+      "schemaVersion": 5,
+      "updatedAt": "2001-01-03T22:30:00.000Z",
+      "payload": [
+        {
+          "date": "2001-01-01",
+          "city": "Lisbon",
+          "country": "main",
+          "items": [
+            { "id": "d1-1", "title": "Check in at Casa do Exemplo", "category": "hotel", "startMinutes": 840, "durationMinutes": 30, "endDate": "2001-01-03", "location": "Rossio, Lisbon", "lat": 38.71389, "lng": -9.13944, "notes": "Drop the bags and go straight back out. Pin shows the area, not a building.", "booking": { "kind": "stay", "status": "booked" }, "done": true, "doneBy": "Maya", "doneAt": "2001-01-01T14:30:00.000Z" },
+            { "id": "d1-2", "title": "Praça do Comércio", "category": "sightseeing", "startMinutes": 900, "durationMinutes": 45, "location": "Praça do Comércio", "lat": 38.70836, "lng": -9.13637, "notes": "Ten minutes downhill from the room. Start at the river.", "done": true, "doneBy": "Jonas", "doneAt": "2001-01-01T15:45:00.000Z" },
+            { "id": "d1-3", "title": "Santa Luzia viewpoint", "category": "photography", "startMinutes": 960, "durationMinutes": 45, "location": "Miradouro de Santa Luzia", "lat": 38.71132, "lng": -9.13067, "notes": "Steep for the last five minutes. There are benches at the top.", "done": true, "doneBy": "Jonas", "doneAt": "2001-01-01T16:45:00.000Z" },
+            { "id": "d1-4", "title": "Get lost in Alfama", "category": "free", "startMinutes": 1020, "durationMinutes": 90, "location": "Alfama, from Portas do Sol", "lat": 38.71235, "lng": -9.13037, "notes": "No route. Meet back at the tram stop at half past six.", "done": true, "doneBy": "Wen", "doneAt": "2001-01-01T18:30:00.000Z" },
+            { "id": "d1-5", "title": "Dinner at the food hall", "category": "food", "startMinutes": 1170, "durationMinutes": 90, "location": "Time Out Market Lisboa", "lat": 38.70709, "lng": -9.1459, "notes": "Everyone picks their own counter. One person holds the table.", "done": true, "doneBy": "Maya", "doneAt": "2001-01-01T21:00:00.000Z" }
+          ]
+        },
+        {
+          "date": "2001-01-02",
+          "city": "Lisbon",
+          "country": "main",
+          "items": [
+            { "id": "d2-1", "title": "Custard tarts in Belém", "category": "food", "startMinutes": 570, "durationMinutes": 45, "location": "Pastéis de Belém", "lat": 38.69748, "lng": -9.20332, "notes": "Tram 15 from the centre, about half an hour. The tables inside often move faster than the queue outside.", "done": true, "doneBy": "Wen", "doneAt": "2001-01-02T10:15:00.000Z" },
+            { "id": "d2-2", "title": "Monument to the Discoveries", "category": "sightseeing", "startMinutes": 630, "durationMinutes": 45, "location": "Padrão dos Descobrimentos", "lat": 38.69361, "lng": -9.20572, "notes": "See it from outside, then walk east along the water.", "done": true, "doneBy": "Maya", "doneAt": "2001-01-02T11:15:00.000Z" },
+            { "id": "d2-3", "title": "Walk over the MAAT roof", "category": "photography", "startMinutes": 705, "durationMinutes": 45, "location": "MAAT riverside", "lat": 38.69591, "lng": -9.19464, "notes": "The roof is usually open to walk on, with no ticket for that part.", "done": true, "doneBy": "Jonas", "doneAt": "2001-01-02T12:30:00.000Z" },
+            { "id": "d2-4", "title": "Lunch and shops at LX Factory", "category": "shopping", "startMinutes": 780, "durationMinutes": 120, "location": "LX Factory, Alcântara", "lat": 38.70255, "lng": -9.17863, "notes": "Eat first, then browse. Wen wants a notebook.", "done": true, "doneBy": "Wen", "doneAt": "2001-01-02T15:00:00.000Z" },
+            { "id": "d2-5", "title": "Nothing planned", "category": "free", "startMinutes": 960, "durationMinutes": 180, "location": "Rossio, Lisbon", "lat": 38.71389, "lng": -9.13944, "notes": "Feet up. Nobody is allowed to suggest a museum.", "done": true, "doneBy": "Maya", "doneAt": "2001-01-02T19:00:00.000Z" },
+            { "id": "d2-6", "title": "Drinks in Bairro Alto", "category": "nightlife", "startMinutes": 1260, "durationMinutes": 150, "location": "Bairro Alto", "lat": 38.71222, "lng": -9.145, "notes": "Short walk uphill. Pick the street by the music.", "done": true, "doneBy": "Jonas", "doneAt": "2001-01-02T23:30:00.000Z" }
+          ]
+        },
+        {
+          "date": "2001-01-03",
+          "city": "Lisbon",
+          "country": "main",
+          "items": [
+            { "id": "d3-1", "title": "São Jorge Castle", "category": "cultural", "startMinutes": 570, "durationMinutes": 120, "location": "Castelo de São Jorge", "lat": 38.71389, "lng": -9.13361, "notes": "Walk the walls first, before it gets busy.", "done": true, "doneBy": "Maya", "doneAt": "2001-01-03T11:30:00.000Z" },
+            { "id": "d3-2", "title": "Sandwiches with a view", "category": "photography", "startMinutes": 720, "durationMinutes": 45, "location": "Miradouro da Senhora do Monte", "lat": 38.71889, "lng": -9.13278, "notes": "Buy lunch on the way up. The whole city is in one photo from here.", "done": true, "doneBy": "Jonas", "doneAt": "2001-01-03T12:45:00.000Z" },
+            { "id": "d3-3", "title": "Oceanarium", "category": "nature", "startMinutes": 870, "durationMinutes": 120, "location": "Oceanário de Lisboa", "lat": 38.7635, "lng": -9.0937, "notes": "Metro to Oriente, changing at Alameda, then ten minutes on foot.", "done": true, "doneBy": "Wen", "doneAt": "2001-01-03T16:30:00.000Z" },
+            { "id": "d3-4", "title": "Riverside walk", "category": "free", "startMinutes": 1020, "durationMinutes": 60, "location": "Vasco da Gama Tower, Parque das Nações", "lat": 38.77472, "lng": -9.09139, "notes": "Flat for once.", "done": true, "doneBy": "Wen", "doneAt": "2001-01-03T18:00:00.000Z" },
+            { "id": "d3-5", "title": "Early dinner near the room", "category": "food", "startMinutes": 1170, "durationMinutes": 90, "location": "Rossio, Lisbon", "lat": 38.71389, "lng": -9.13944, "notes": "Train in the morning. Pack before eating, not after.", "done": true, "doneBy": "Maya", "doneAt": "2001-01-03T21:00:00.000Z" }
+          ]
+        },
+        {
+          "date": "2001-01-04",
+          "city": "Coimbra",
+          "country": "main",
+          "items": [
+            { "id": "d4-1", "title": "Train to Coimbra", "category": "transportation", "startMinutes": 510, "durationMinutes": 105, "location": "Lisboa Santa Apolónia", "lat": 38.71378, "lng": -9.12291, "notes": "Be there at ten past eight. Jonas has the tickets. Sample times. Check the real timetable.", "booking": { "kind": "train", "status": "booked", "provider": "Example Rail", "number": "EX 1", "from": { "name": "Lisboa Santa Apolónia", "tz": "Europe/Lisbon" }, "to": { "name": "Coimbra-B", "tz": "Europe/Lisbon" }, "arriveMinutes": 615, "seats": ["11", "12", "13"] } },
+            { "id": "d4-2", "title": "University and Joanina Library", "category": "cultural", "startMinutes": 675, "durationMinutes": 90, "location": "Biblioteca Joanina", "lat": 40.2071, "lng": -8.4265, "notes": "You go in at the time on the ticket, so take a taxi up the hill." },
+            { "id": "d4-3", "title": "Botanical garden", "category": "nature", "startMinutes": 780, "durationMinutes": 45, "location": "Jardim Botânico da Universidade de Coimbra", "lat": 40.2058, "lng": -8.4214, "notes": "Shade, terraces and somewhere to sit after the library." },
+            { "id": "d4-4", "title": "Late lunch at Café Santa Cruz", "category": "food", "startMinutes": 855, "durationMinutes": 75, "location": "Café Santa Cruz", "lat": 40.21081, "lng": -8.42877, "notes": "Over the hill, then down past the old cathedral." },
+            { "id": "d4-5", "title": "Train to Porto", "category": "transportation", "startMinutes": 1000, "durationMinutes": 70, "location": "Coimbra-B station", "lat": 40.22473, "lng": -8.44046, "notes": "Pick up the bags first. The station is not in the centre, so allow half an hour. Sample times. Check the real timetable.", "booking": { "kind": "train", "status": "booked", "provider": "Example Rail", "number": "EX 2", "from": { "name": "Coimbra-B", "tz": "Europe/Lisbon" }, "to": { "name": "Porto Campanhã", "tz": "Europe/Lisbon" }, "arriveMinutes": 1070, "seats": ["21", "22", "23"] } },
+            { "id": "d4-6", "title": "Check in at Pensão Imaginária", "category": "hotel", "startMinutes": 1125, "durationMinutes": 30, "endDate": "2001-01-05", "location": "São Bento, Porto", "lat": 41.14556, "lng": -8.61033, "notes": "Change at Campanhã for one short hop to São Bento. Pay on arrival. Pin shows the area, not a building.", "booking": { "kind": "stay", "status": "booked" } }
+          ]
+        },
+        {
+          "date": "2001-01-05",
+          "city": "Porto",
+          "country": "main",
+          "items": [
+            { "id": "d5-1", "title": "Climb Clérigos Tower", "category": "sightseeing", "startMinutes": 570, "durationMinutes": 60, "location": "Torre dos Clérigos", "lat": 41.14566, "lng": -8.61463, "notes": "Narrow stairs. Go up before the crowd comes down." },
+            { "id": "d5-2", "title": "Livraria Lello", "category": "shopping", "startMinutes": 660, "durationMinutes": 45, "location": "Livraria Lello", "lat": 41.14694, "lng": -8.61472, "notes": "Book a time slot. The ticket usually comes off the price of a book, so choose one." },
+            { "id": "d5-3", "title": "Picnic in the palace gardens", "category": "nature", "startMinutes": 735, "durationMinutes": 90, "location": "Jardins do Palácio de Cristal", "lat": 41.14703, "lng": -8.62651, "notes": "Fifteen minutes on foot. Watch your lunch around the peacocks." },
+            { "id": "d5-4", "title": "Port cellar visit", "category": "cultural", "startMinutes": 900, "durationMinutes": 90, "location": "Taylor's, Vila Nova de Gaia", "lat": 41.13436, "lng": -8.61431, "notes": "Taxi over the river. The tasting is at the end." },
+            { "id": "d5-5", "title": "View from Jardim do Morro", "category": "photography", "startMinutes": 1050, "durationMinutes": 45, "location": "Jardim do Morro", "lat": 41.13762, "lng": -8.60869, "notes": "Porto on one side, the bridge right below." },
+            { "id": "d5-6", "title": "Dinner in Ribeira", "category": "food", "startMinutes": 1170, "durationMinutes": 90, "location": "Praça da Ribeira", "lat": 41.14088, "lng": -8.61322, "notes": "Cross the top of the bridge on foot, then take the steps down." }
+          ]
+        },
+        {
+          "date": "2001-01-06",
+          "city": "Porto",
+          "country": "main",
+          "items": [
+            { "id": "d6-1", "title": "São Bento station tiles", "category": "cultural", "startMinutes": 570, "durationMinutes": 30, "location": "Estação de São Bento", "lat": 41.14556, "lng": -8.61033, "notes": "Next door to the room. Look up, then left." },
+            { "id": "d6-2", "title": "Old tram to the sea", "category": "transportation", "startMinutes": 630, "durationMinutes": 40, "location": "Tram 1, Infante to Passeio Alegre", "lat": 41.14774, "lng": -8.6677, "notes": "Sit on the river side. If it is full, the bus goes the same way." },
+            { "id": "d6-3", "title": "Felgueiras lighthouse", "category": "photography", "startMinutes": 685, "durationMinutes": 35, "location": "Farolim de Felgueiras", "lat": 41.14673, "lng": -8.6773, "notes": "Stay off the pier if the waves are high." },
+            { "id": "d6-4", "title": "Seafront walk and lunch", "category": "food", "startMinutes": 735, "durationMinutes": 105, "location": "Pérgola da Foz", "lat": 41.1578, "lng": -8.68299, "notes": "Walk north until someone is hungry." },
+            { "id": "d6-5", "title": "Bags, then the airport", "category": "transportation", "startMinutes": 960, "durationMinutes": 60, "location": "Porto Airport", "lat": 41.2371, "lng": -8.6706, "notes": "Metro from the centre. Leave more time than you think." }
+          ]
+        }
+      ]
+    },
+    "expenses": [
+      { "id": "e1", "leg": "main", "category": "hotel", "amount": 360, "date": "2001-01-01", "note": "Casa do Exemplo, 3 nights", "paidBy": "Maya", "split": ["Maya", "Jonas", "Wen"], "createdAt": "2001-01-01T14:25:00.000Z" },
+      { "id": "e2", "leg": "main", "category": "transportation", "amount": 30, "date": "2001-01-01", "note": "Three transit cards, topped up", "paidBy": "Wen", "split": ["Maya", "Jonas", "Wen"], "createdAt": "2001-01-01T14:50:00.000Z" },
+      { "id": "e3", "leg": "main", "category": "food", "amount": 54, "date": "2001-01-01", "note": "Food hall dinner", "paidBy": "Jonas", "split": ["Maya", "Jonas", "Wen"], "createdAt": "2001-01-01T21:00:00.000Z" },
+      { "id": "e4", "leg": "main", "category": "food", "amount": 13.5, "date": "2001-01-02", "note": "Tarts and coffee, then more tarts", "paidBy": "Wen", "split": ["Maya", "Jonas", "Wen"], "createdAt": "2001-01-02T10:15:00.000Z" },
+      { "id": "e5", "leg": "main", "category": "food", "amount": 48, "date": "2001-01-02", "note": "Lunch at LX Factory", "paidBy": "Maya", "split": ["Maya", "Jonas", "Wen"], "createdAt": "2001-01-02T14:00:00.000Z" },
+      { "id": "e6", "leg": "main", "category": "nightlife", "amount": 36, "date": "2001-01-02", "note": "Two rounds in Bairro Alto", "paidBy": "Jonas", "split": ["Maya", "Jonas", "Wen"], "createdAt": "2001-01-02T23:20:00.000Z" },
+      { "id": "e7", "leg": "main", "category": "shopping", "amount": 18, "date": "2001-01-02", "note": "Notebook and a tile coaster", "paidBy": "Maya", "split": ["Maya", "Wen"], "createdAt": "2001-01-02T14:50:00.000Z" },
+      { "id": "e8", "leg": "main", "category": "cultural", "amount": 51, "date": "2001-01-03", "note": "Castle tickets", "paidBy": "Wen", "split": ["Maya", "Jonas", "Wen"], "createdAt": "2001-01-03T09:35:00.000Z" },
+      { "id": "e9", "leg": "main", "category": "nature", "amount": 75, "date": "2001-01-03", "note": "Oceanarium tickets", "paidBy": "Jonas", "split": ["Maya", "Jonas", "Wen"], "createdAt": "2001-01-03T14:35:00.000Z" },
+      { "id": "e10", "leg": "main", "category": "transportation", "amount": 66.6, "date": "2001-01-04", "note": "Train, Lisbon to Coimbra", "paidBy": "Wen", "split": ["Maya", "Jonas", "Wen"], "createdAt": "2001-01-03T20:09:00.000Z" },
+      { "id": "e11", "leg": "main", "category": "transportation", "amount": 43.5, "date": "2001-01-04", "note": "Train, Coimbra to Porto", "paidBy": "Jonas", "split": ["Maya", "Jonas", "Wen"], "createdAt": "2001-01-03T20:10:00.000Z" },
+      { "id": "e12", "leg": "main", "category": "cultural", "amount": 37.5, "date": "2001-01-04", "note": "University tickets", "paidBy": "Wen", "split": ["Maya", "Jonas", "Wen"], "createdAt": "2001-01-03T20:11:00.000Z" }
+    ],
+    "budget": {
+      "version": 1,
+      "homeCurrency": "EUR",
+      "rates": {},
+      "legBudgets": { "main": 1560 },
+      "categoryBudgets": {
+        "main": { "hotel": 610, "food": 330, "transportation": 190, "cultural": 150, "nature": 80, "nightlife": 80, "shopping": 75, "sightseeing": 45 }
+      }
+    },
+    "journal": [
+      {
+        "date": "2001-01-02",
+        "mood": "good",
+        "highlight": "Walking over the museum roof",
+        "text": "We said one tart each and ate three. After that we walked along the river for most of the morning, which was further than it looked on the map. Jonas took about forty photos of the same bridge. Wen bought a notebook and has already written in it, so that is more than I managed. We had three free hours in the afternoon and I slept through all of them.",
+        "createdAt": "2001-01-02T23:45:00.000Z",
+        "updatedAt": "2001-01-02T23:45:00.000Z"
+      },
+      {
+        "date": "2001-01-03",
+        "mood": "great",
+        "highlight": "The big tank",
+        "text": "The climb to the castle was hard on tired legs, but we were nearly alone on the walls for the first half hour. Lunch was sandwiches on a wall with the whole city below us. I thought the oceanarium would be the bit we skipped. We stayed two hours, and Wen had to be led away from the big tank. Bags are packed. Train at half past eight, and I do not trust any of us with an alarm.",
+        "createdAt": "2001-01-03T22:30:00.000Z",
+        "updatedAt": "2001-01-03T22:30:00.000Z"
+      }
+    ],
+    "docsChecklist": [
+      { "id": "doc1", "section": "critical", "label": "Passport or ID card, photographed", "checked": true },
+      { "id": "doc2", "section": "critical", "label": "Train tickets saved on the phone", "checked": true },
+      { "id": "doc3", "section": "critical", "label": "Addresses of both rooms", "checked": true },
+      { "id": "doc4", "section": "critical", "label": "Travel insurance number", "checked": true },
+      { "id": "doc5", "section": "dayzero", "label": "Plan sent to someone at home", "checked": false }
+    ],
+    "packing": [
+      { "id": "p1", "label": "Passport or ID card", "category": "universal", "checked": true },
+      { "id": "p2", "label": "Shoes that grip on wet stone", "category": "universal", "checked": true },
+      { "id": "p3", "label": "One backpack each, small enough for a train rack", "category": "universal", "checked": true },
+      { "id": "p4", "label": "Light rain jacket", "category": "universal", "checked": true },
+      { "id": "p5", "label": "Phone charger and cable", "category": "universal", "checked": true },
+      { "id": "p6", "label": "Type F plug adapter", "category": "universal", "checked": true },
+      { "id": "p7", "label": "Refillable water bottle", "category": "universal", "checked": true },
+      { "id": "p8", "label": "Bank card, plus some cash", "category": "universal", "checked": true },
+      { "id": "p9", "label": "Headphones for the train", "category": "universal", "checked": false },
+      { "id": "p10", "label": "Painkillers and plasters", "category": "universal", "checked": false }
+    ]
+  },
+  "photos": { "meta": [], "blobs": {} },
+  "trip": {
+    "name": "Portugal by train",
+    "config": {
+      "start": "2001-01-01",
+      "end": "2001-01-06",
+      "destinations": ["Lisbon", "Coimbra", "Porto"],
+      "vibe": "none",
+      "currency": "EUR",
+      "colour": "vermilion",
+      "legs": [{ "id": "main", "name": "Portugal", "currency": "EUR" }],
+      "stops": [
+        { "date": "2001-01-01", "city": "Lisbon", "legId": "main", "tz": "Europe/Lisbon", "countryCode": "PT", "lat": 38.72509, "lng": -9.1498 },
+        { "date": "2001-01-04", "city": "Coimbra", "legId": "main", "tz": "Europe/Lisbon", "countryCode": "PT", "lat": 40.20686, "lng": -8.41996 },
+        { "date": "2001-01-05", "city": "Porto", "legId": "main", "tz": "Europe/Lisbon", "countryCode": "PT", "lat": 41.1485, "lng": -8.61097 }
+      ],
+      "cityCoords": {
+        "Lisbon": { "latitude": 38.72509, "longitude": -9.1498 },
+        "Coimbra": { "latitude": 40.20686, "longitude": -8.41996 },
+        "Porto": { "latitude": 41.1485, "longitude": -8.61097 }
+      },
+      "updatedAt": 0
+    }
+  },
+  "log": [
+    {
+      "name": "Two medinas",
+      "note": "Got lost in Fez twice. The second time was on purpose.",
+      "config": {
+        "start": "2025-10-09",
+        "end": "2025-10-17",
+        "destinations": ["Marrakesh", "Fez"],
+        "vibe": "none",
+        "colour": "ochre",
+        "stops": [
+          { "date": "2025-10-09", "city": "Marrakesh", "tz": "Africa/Casablanca", "countryCode": "MA", "lat": 31.63, "lng": -8.00889 },
+          { "date": "2025-10-13", "city": "Fez", "tz": "Africa/Casablanca", "countryCode": "MA", "lat": 34.04333, "lng": -5.00333 }
+        ],
+        "updatedAt": 0
+      }
+    },
+    {
+      "name": "Hanoi to Saigon",
+      "note": "Slept better on the night trains than in the hotels.",
+      "config": {
+        "start": "2025-02-18",
+        "end": "2025-03-08",
+        "destinations": ["Hanoi", "Huế", "Ho Chi Minh City"],
+        "vibe": "none",
+        "colour": "green",
+        "stops": [
+          { "date": "2025-02-18", "city": "Hanoi", "tz": "Asia/Ho_Chi_Minh", "countryCode": "VN", "lat": 21.0245, "lng": 105.8412 },
+          { "date": "2025-02-24", "city": "Huế", "tz": "Asia/Ho_Chi_Minh", "countryCode": "VN", "lat": 16.4639, "lng": 107.5867 },
+          { "date": "2025-03-02", "city": "Ho Chi Minh City", "tz": "Asia/Ho_Chi_Minh", "countryCode": "VN", "lat": 10.77556, "lng": 106.70194 }
+        ],
+        "updatedAt": 0
+      }
+    },
+    {
+      "name": "Over the Andes",
+      "note": "The bus over the pass took all day. Nobody complained.",
+      "config": {
+        "when": "2023-11",
+        "destinations": ["Santiago", "Mendoza", "Buenos Aires"],
+        "vibe": "none",
+        "colour": "blue",
+        "stops": [
+          { "city": "Santiago", "tz": "America/Santiago", "countryCode": "CL", "lat": -33.4375, "lng": -70.65 },
+          { "city": "Mendoza", "tz": "America/Argentina/Mendoza", "countryCode": "AR", "lat": -32.88972, "lng": -68.84444 },
+          { "city": "Buenos Aires", "tz": "America/Argentina/Buenos_Aires", "countryCode": "AR", "lat": -34.60389, "lng": -58.38139 }
+        ],
+        "updatedAt": 0
+      }
+    }
+  ]
+}
