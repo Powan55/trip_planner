@@ -1256,7 +1256,7 @@ intended form.
 | testid | element | notes |
 |---|---|---|
 | `passport-stamps` | the island root `<div>` | Rendered in both states, including the pre-claim placeholder (which carries `aria-busy="true"` and nothing else). |
-| `passport-count` | the "N countries" line | `getVisited().countries.length`. Singular/plural switches at 1. |
+| `passport-count` | the "N countries" line | The lifetime record plus finished trips (`travelRecord`). Singular/plural switches at 1. |
 | `passport-empty` | the empty-state block | Present only when the visit set names no country. Holds three decorative `.passport-slot` frames (`aria-hidden`) plus the invitation copy — assert on this rather than on an empty `<ul>`, which is not rendered at all. |
 | `passport-stamp-<Country>` | one stamp `<li>` | E.g. `passport-stamp-Nepal`. Ink is by country (Nepal / Japan / everything else = the green), set as a class, not a testid. |
 

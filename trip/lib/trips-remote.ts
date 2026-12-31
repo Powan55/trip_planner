@@ -54,7 +54,7 @@ export type TripMetaPayload = { name: string; config?: TripConfigBlock; updatedA
  * in because a rename can target any known trip. Settles after the server's ack.
  */
 export async function pushTripMeta(tripId: string, meta: TripMetaPayload): Promise<void> {
-  if (!isRemoteConfigured() || !isSafeTripSegment(tripId)) return;
+  if (!isRemoteConfigured() || !isSafeTripSegment(tripId) || getKnownTrip(tripId)?.listOnly) return;
   const queued = readTripSyncQueue().meta.includes(tripId);
   // A name sent alone settles the trip only if no config was waiting and none is edited meanwhile.
   const configAt = (meta.config || queued ? meta.config : getKnownTrip(tripId)?.config)?.updatedAt;
@@ -144,8 +144,8 @@ export function flushPendingTripSync(): Promise<void> {
     for (const id of q.meta) {
       if (isTripMetaDenied(id)) continue;
       const k = getKnownTrip(id);
-      // Forgotten, or only a placeholder name: nothing to send.
-      if (!k || id === DEFAULT_TRIP_ID || !isSafeTripSegment(id) || (k.name === SHARED_NAME && !k.config)) {
+      // Forgotten, never opened, or only a placeholder name: nothing to send.
+      if (!k || k.listOnly || id === DEFAULT_TRIP_ID || !isSafeTripSegment(id) || (k.name === SHARED_NAME && !k.config)) {
         dropMeta(id);
         continue;
       }
@@ -470,7 +470,7 @@ export async function ensureKnownTripMemberships(): Promise<void> {
   await Promise.all(
     listKnownTrips()
       // A kept legacy-name row is an account path, not a trip: never enrol in it (#775).
-      .filter((trip) => trip.id !== DEFAULT_TRIP_ID && !isLegacyAccountKey(trip.id))
+      .filter((trip) => trip.id !== DEFAULT_TRIP_ID && !trip.listOnly && !isLegacyAccountKey(trip.id))
       .map((trip) => ensureMembership(trip.id)),
   );
 }

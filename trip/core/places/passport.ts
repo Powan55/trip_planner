@@ -38,10 +38,10 @@
  * none — never the reverse, which would be a burst on every single view.
  *
  * ── WHY THERE IS NO `fold()` HERE ───────────────────────────────────────────────────────────────
- * Both lists come from `getVisited().countries`, which is already deduped, trimmed, and pinned to
- * the first spelling ever recorded. Comparing those strings to a copy of those strings is exact by
- * construction, so the fold rule stays in the one module that owns it (`visited.ts`) rather than
- * gaining a second, silently divergent home here.
+ * Both lists come from `getVisited().countries`, or `travelRecord()` which starts with it: already
+ * deduped, trimmed, and pinned to the first spelling ever recorded. Comparing those strings to a
+ * copy of those strings is exact by construction, so the fold rule stays in the one module that
+ * owns it (`visited.ts`) rather than gaining a second, silently divergent home here.
  */
 
 import { readJson, writeJson, STORAGE_KEYS } from '@/core/storage/gateway';
@@ -49,7 +49,7 @@ import { getVisited } from '@/core/places/visited';
 
 /** What the passport page renders: every country, and the subset being stamped for the first time. */
 export interface StampBoard {
-  /** Every country in the lifetime visit set, in first-visit order (`getVisited()`'s order). */
+  /** Every country the caller passed, by default the lifetime visit set in first-visit order. */
   countries: string[];
   /** The countries newly counted since the last passport view. A subset of `countries`. */
   fresh: string[];
@@ -89,8 +89,7 @@ export function newlyStamped(
  * the record's meaning is "the countries the passport has shown", so re-writing it is also what
  * heals a corrupt or partial slot.
  */
-export function claimStamps(): StampBoard {
-  const countries = getVisited().countries;
+export function claimStamps(countries: string[] = getVisited().countries): StampBoard {
   const fresh = newlyStamped(countries, readShown());
   writeJson('local', STORAGE_KEYS.passportStamps, countries);
   return { countries, fresh };

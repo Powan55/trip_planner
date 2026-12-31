@@ -5,6 +5,7 @@ import { m } from 'framer-motion';
 import { BookOpen, Camera, ImageOff, Sparkles, Wallet } from 'lucide-react';
 import { formatDateLong } from '@/lib/trip-data';
 import { getCityForDate, getCountryForDate, TRIP_DATES, TRIP_DATES_PENDING } from '@/core/dates';
+import { getActiveTrip } from '@/core/trips';
 import { getTripDayDate } from '@/lib/trip-now';
 import { useTravelTick } from '@/lib/travel-tick';
 import { useItineraryContext } from '@/components/itinerary-provider';
@@ -86,6 +87,16 @@ export default function TripStoryRecap() {
       <div data-testid="trip-story-recap">
         <SectionSkeleton height="60vh" count={4} contentClassName="max-w-3xl" />
       </div>
+    );
+  }
+
+  if (getActiveTrip().when) {
+    return (
+      <section data-testid="trip-story-recap" className="px-gutter py-section">
+        <p className="mx-auto max-w-2xl text-center text-t-lead leading-relaxed text-ink-mid">
+          This trip has no dates. Set them to see its story day by day.
+        </p>
+      </section>
     );
   }
 
