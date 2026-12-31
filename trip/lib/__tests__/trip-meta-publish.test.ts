@@ -409,7 +409,8 @@ describe('D-600 — a peer rename reaches this device by updatedAt LWW', () => {
 
   it('a newer remote replaces the local name and config, and the hub list shows it', async () => {
     const loc = stubLocation();
-    fetchTripMetaMock.mockResolvedValue({ name: 'Kerala & Goa', config: cfg('2027-01-02'), updatedAt: localAt() + 1 });
+    const config = { ...cfg('2027-01-02'), updatedAt: 2 };
+    fetchTripMetaMock.mockResolvedValue({ name: 'Kerala & Goa', config, updatedAt: localAt() + 1 });
 
     runTripMetaSelfHeal();
     await flush();

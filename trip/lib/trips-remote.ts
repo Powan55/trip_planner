@@ -5,7 +5,7 @@
 // retried by flushPendingTripSync. If you're about to navigate, await the push under a timeout
 // (CREATE_PUSH_BUDGET_MS in trips-hub): the lazy firebase load takes longer than a page unload,
 // and an unawaited write dies in flight.
-// Reads are one-shot; the provider applies them once per load by updatedAt (D-600).
+// Reads are one-shot; the provider applies them once per load by their stamps (D-600).
 // Imported only dynamically, so dormant builds load no firebase.
 
 'use client';
@@ -51,24 +51,29 @@ export type TripMetaPayload = { name: string; config?: TripConfigBlock; updatedA
 
 /**
  * Push a trip's name/config. Never rejects; queued for retry until it lands. `tripId` is passed
- * in because a rename can target any known trip. Settles after the setDoc ack.
+ * in because a rename can target any known trip. Settles after the server's ack.
  */
 export async function pushTripMeta(tripId: string, meta: TripMetaPayload): Promise<void> {
   if (!isRemoteConfigured() || !isSafeTripSegment(tripId)) return;
+  const queued = readTripSyncQueue().meta.includes(tripId);
+  // A name sent alone settles the trip only if no config was waiting and none is edited meanwhile.
+  const configAt = (meta.config || queued ? meta.config : getKnownTrip(tripId)?.config)?.updatedAt;
   queueTripSync((q) => ({ ...q, meta: [...new Set([...q.meta, tripId])] }));
   try {
     await writeTripMeta(tripId, meta, false);
-    settleTripMeta(tripId, meta.updatedAt);
+    settleTripMeta(tripId, meta.updatedAt, configAt);
   } catch (err) {
     if (isPermissionDenied(err)) markTripMetaDenied(tripId);
     console.warn('[trips-remote] trip meta push failed, queued for retry:', err);
   }
 }
 
+const stampOf = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
 /**
- * The one `meta/info` writer. Rejects on failure. `retry` reads the doc first and skips the write
- * when its `updatedAt` is the same as or newer than ours: D-600's last-writer rule, applied before a queued push
- * lands so it cannot overwrite a peer's later rename. An explicit edit writes as it always has.
+ * The one `meta/info` writer. Rejects on failure. A rename without a config writes the name at once.
+ * Anything else, every `retry` included, reads the doc first and writes only the part, name or
+ * config, whose stamp is later than the doc's, so it cannot overwrite a peer's later edit.
  */
 async function writeTripMeta(tripId: string, meta: TripMetaPayload, retry: boolean): Promise<void> {
   const { db, fs } = await getRemote();
@@ -80,17 +85,23 @@ async function writeTripMeta(tripId: string, meta: TripMetaPayload, retry: boole
   // JSON round-trip both clones and strips `undefined`-valued optional fields (`currency`),
   // which Firestore's setDoc rejects — same defensive move as docs-remote's sanitizeRowsForWrite.
   if (meta.config) payload.config = JSON.parse(JSON.stringify(meta.config));
-  // Merge only without a config: a joiner's rename mustn't erase the creator's config, but a
-  // config edit must overwrite so deleted keys don't survive the deep merge.
-  const opts = meta.config ? {} : { merge: true };
-  if (!retry) return setDoc(ref, payload, opts);
+  // Merged, so a joiner's rename doesn't erase the creator's config.
+  if (!retry && !meta.config) return setDoc(ref, payload, { merge: true });
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
-    const remoteAt = snap.exists() ? (snap.data() as Record<string, unknown>).updatedAt : undefined;
-    // Equal stamp: the doc already holds this version, and rewriting it from our sanitised copy
-    // could drop fields a newer build added.
-    if (typeof remoteAt === 'number' && remoteAt >= (meta.updatedAt ?? 0)) return;
-    tx.set(ref, payload, opts);
+    if (!snap.exists()) {
+      tx.set(ref, payload);
+      return;
+    }
+    const theirs = snap.data() as { updatedAt?: unknown; config?: { updatedAt?: unknown } | null };
+    // The doc's raw config: one this build can't read still counts. Equal stamp: the doc already
+    // holds this version, and our sanitised copy could drop fields a newer build added.
+    const nameWins = stampOf(meta.updatedAt) > stampOf(theirs.updatedAt);
+    const configWins = !theirs.config || stampOf(meta.config?.updatedAt) > stampOf(theirs.config.updatedAt);
+    const mergeFields = Object.keys(payload).filter((k) => (k === 'config' ? configWins : nameWins));
+    if (mergeFields.length === 0) return;
+    // Not `merge: true`: that joins two configs key by key, so a removed stop or leg would survive.
+    tx.set(ref, Object.fromEntries(mergeFields.map((k) => [k, payload[k]])), { mergeFields });
   });
 }
 
@@ -107,9 +118,10 @@ function queueTripSync(edit: (q: TripSyncQueue) => TripSyncQueue): void {
 
 const dropMeta = (tripId: string) => queueTripSync((q) => ({ ...q, meta: q.meta.filter((id) => id !== tripId) }));
 
-/** Dequeue only if the entry has not been edited since the pushed copy; a newer edit stays queued. */
-function settleTripMeta(tripId: string, pushedAt: number | undefined): void {
-  if (getKnownTrip(tripId)?.updatedAt === pushedAt) dropMeta(tripId);
+/** Dequeue only if neither name nor config was edited since the pushed copy; a newer edit stays queued. */
+function settleTripMeta(tripId: string, nameAt: number | undefined, configAt: number | undefined): void {
+  const k = getKnownTrip(tripId);
+  if (k?.updatedAt === nameAt && k?.config?.updatedAt === configAt) dropMeta(tripId);
 }
 
 // A later list push in this tab owns the queue entry; an earlier one landing must not clear it.
@@ -119,7 +131,7 @@ let listPushes = 0;
 let tripSyncFlush: Promise<void> | null = null;
 
 /**
- * Retry every queued trip rename and the queued trip list. Called by the sync badge on mount,
+ * Retry every queued trip name or config and the queued trip list. Called by the sync badge on mount,
  * `online` and tab return. One run at a time; refused entries are skipped. Never rejects, and an
  * empty queue costs nothing (no firebase load).
  */
@@ -132,14 +144,14 @@ export function flushPendingTripSync(): Promise<void> {
     for (const id of q.meta) {
       if (isTripMetaDenied(id)) continue;
       const k = getKnownTrip(id);
-      // Forgotten, or a placeholder name the self-heal would not push either: nothing to send.
-      if (!k || id === DEFAULT_TRIP_ID || !isSafeTripSegment(id) || k.name === SHARED_NAME) {
+      // Forgotten, or only a placeholder name: nothing to send.
+      if (!k || id === DEFAULT_TRIP_ID || !isSafeTripSegment(id) || (k.name === SHARED_NAME && !k.config)) {
         dropMeta(id);
         continue;
       }
       try {
         await writeTripMeta(id, { name: k.name, config: k.config, updatedAt: k.updatedAt }, true);
-        settleTripMeta(id, k.updatedAt);
+        settleTripMeta(id, k.updatedAt, k.config?.updatedAt);
       } catch (err) {
         if (isPermissionDenied(err)) markTripMetaDenied(id);
         else console.warn('[trips-remote] trip meta retry failed, still queued:', err);

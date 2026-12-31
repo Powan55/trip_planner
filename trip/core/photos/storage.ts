@@ -5,7 +5,7 @@
  * to a valid list. Mirrors `core/journal/storage.ts` exactly. Blob BYTES are NOT here (IndexedDB).
  */
 
-import { photosStore, hasKey, keyFor } from '@/core/storage/gateway';
+import { photosStore, hasKey, keyFor, STORAGE_KEYS } from '@/core/storage/gateway';
 import type { StoragePort } from '@/core/ports';
 import { sanitizePhotos, type PhotoMeta } from '@/core/photos/model';
 import { defaultBlobStore, type BlobStorePort } from '@/core/photos/blob-store';
@@ -20,8 +20,19 @@ export function savePhotos(metas: PhotoMeta[]): boolean {
   return photosStore.set<PhotoMeta[]>(sanitizePhotos(metas));
 }
 
+/** Every photo index on this device, including trips the list no longer shows. Throws when storage is blocked. */
+export function photoIndexKeys(): string[] {
+  const keys = new Set<string>([STORAGE_KEYS.photos]);
+  for (let i = 0; i < window.localStorage.length; i++) {
+    const key = window.localStorage.key(i);
+    if (key?.startsWith('trip:') && key.endsWith(':photos')) keys.add(key);
+  }
+  return [...keys];
+}
+
 /**
- * Delete every blob named by a photo-meta index — the "meta gone ⇒ blob gone" step.
+ * Delete the blobs named by a photo-meta index the caller has already dropped, except those another
+ * index on this device still names: trips can share a photo id.
  *
  * Photo META is trip-scoped (key 16); photo BYTES live in ONE app-scoped IndexedDB with no trip
  * dimension, so destroying a trip's index without this orphans its blobs forever: nothing can
@@ -31,7 +42,16 @@ export function savePhotos(metas: PhotoMeta[]): boolean {
  * deletes nothing; `store.delete` never rejects.
  */
 export function deletePhotoBlobs(meta: unknown, store: BlobStorePort = defaultBlobStore): Promise<void> {
-  return Promise.all(sanitizePhotos(meta).map((m) => store.delete(m.id))).then(() => undefined);
+  let indexes: string[];
+  try {
+    // Not the gateway's read: it returns null when storage is blocked, which would mean "unused".
+    indexes = photoIndexKeys().map((key) => window.localStorage.getItem(key) ?? '');
+  } catch {
+    return Promise.resolve(); // can't tell what is still in use
+  }
+  // Raw text, not parsed rows: a damaged index still protects the photos it mentions.
+  const unused = sanitizePhotos(meta).filter((m) => !indexes.some((raw) => raw.includes(JSON.stringify(m.id))));
+  return Promise.all(unused.map((m) => store.delete(m.id))).then(() => undefined);
 }
 
 /** The photo `StoragePort<PhotoMeta[]>` for `createReactiveStore` — local-only, no sync. */
