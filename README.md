@@ -1,12 +1,12 @@
 # Trip Planner
 
-An offline-first trip planner that installs as a PWA. It keeps a whole trip in one place: a
-countdown, a day-by-day itinerary, guides, a map, a journal, expenses and travel documents. Data
-lives on the device first and syncs across phones through Firestore when you sign in. It was built
-for a 32-day Nepal and Japan trip, which ships as the built-in sample; you can create your own
-trips from dates and destinations.
+A trip planner for groups that keeps working with no signal. Everyone edits the same itinerary,
+budget and document checklist from their own phone; changes are saved on the device first and merged
+when it is back online. It installs from the browser. It was built for a 32-day trip through Nepal
+and Japan.
 
-**Live demo:** https://powan55.github.io/trip_planner/
+**Live app:** https://powan55.github.io/trip_planner/ (asks you to create a free account first)<br>
+**Walkthrough:** https://powan55.github.io/trip-planner.html (no account needed)
 
 <p>
   <img src="trip/public/images/landing/shot-1-day-planner.png" alt="Day planner" width="260">
@@ -14,20 +14,31 @@ trips from dates and destinations.
   <img src="trip/public/images/landing/shot-3-map.png" alt="Map" width="260">
 </p>
 
+## What is interesting here
+
+- **Edits made offline by several people merge instead of overwriting each other.** Two people can
+  change the time and the notes of the same item with no connection and both changes survive.
+- **The access rules are tested by breaking them.** There is no app server, so Firestore's security
+  rules are the only gate. For the next release's rules, CI repeats each refusal that names a
+  guard with that guard removed, and fails if the request is still refused.
+- **After the first visit, every page but the map opens with no connection.** A service worker
+  generated at build time stores every page, and CI enforces a size limit on that download.
+- **It costs nothing to run.** Every service is on a free tier.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how each of these works, with a diagram and the known
+limits.
+
 ## Features
 
-- Countdown home that switches to a day-by-day travel mode once the trip starts
-- Itinerary planner with timed plans sorted into morning, afternoon and evening, plus a quick-add
-  button on phones
-- Guides for places, food, photography and nightlife, with search and filters
-- MapLibre map on OpenFreeMap tiles (no API key) with category filters and an itinerary overlay
-- Journal, expense log with settle-up, packing list, document checklist and a shared-links inbox;
-  photos are stored in IndexedDB
-- Multiple trips: create one, join one with an invite, switch between them
-- Optional AI concierge that answers questions about the trip and proposes plan changes, which are
-  applied only after you confirm
-- Works offline after the first visit; a new version shows an update prompt instead of reloading
-- Dark theme, keyboard and screen-reader support, and `prefers-reduced-motion` honoured throughout
+- Trips across several cities, countries, currencies and time zones, planned day by day
+- A travel mode for the day itself: what's next, where, and how to get there
+- Shared budget and expenses with settle-up, a shared document checklist, and a packing list that
+  stays on the device
+- Map with saved places and the day's stops, on OpenFreeMap tiles
+- Journal with photos, which stay on the device
+- Invite links to share a trip, and a backup file to take it elsewhere
+- Optional AI assistant that proposes changes to the plan and applies them only after you confirm
+- Keyboard and screen-reader support, and `prefers-reduced-motion` honoured throughout
 
 ## Tech stack
 
@@ -37,46 +48,23 @@ trips from dates and destinations.
 - Firebase 12: Firestore for sync, Firebase Auth for accounts
 - Vitest 5 and Playwright 1.63 for tests
 
-## Architecture
-
-- **Static site.** `next build` exports to `trip/out/` and GitHub Pages serves it. There is no app
-  server.
-- **Service worker.** `trip/scripts/gen-sw.mjs` writes a hand-rolled `sw.js` at build time that
-  precaches the app shell and every route, so the app keeps working with no connection.
-- **Local first.** Every domain reads and writes through one storage gateway
-  (`trip/core/storage/gateway.ts`) backed by `localStorage`, with IndexedDB for photos. Sync is a
-  layer on top: changes go into an outbox and are pushed to Firestore when the build has a
-  Firebase config and the user is signed in. Without a config the app is fully local.
-- **Access control.** `firestore.rules` is the whole access model: everything requires auth, and a
-  trip with a members list is readable and writable only by its members. The rules are tested
-  against the real rules engine in the Firestore emulator on every push.
-- **Concierge.** The chat calls a Cloudflare Worker kept in a separate private repo. The Worker
-  verifies the user's Firebase sign-in and trip membership, and is rate limited. The client
-  renders nothing unless the build sets `NEXT_PUBLIC_CONCIERGE_URL`.
-
 ## Testing
 
-- 3,666 unit tests in 355 files (Vitest)
-- 774 end-to-end cases across 112 spec files (Playwright), run against the built static export in
-  Chromium, two iPhone viewports and WebKit, including axe accessibility scans and reduced-motion
-  checks
-- Visual regression against committed screenshot baselines
-- Firestore rules checks in the emulator, with negative controls that prove each guard is load
-  bearing
+As of December 2026:
 
-## CI and releases
+- About 4,800 unit tests (Vitest), run a second time with the clock 60 days ahead
+- About 770 browser tests (Playwright) against the built site, with axe accessibility
+  scans; short sets also run at iPhone sizes and in WebKit
+- Both Firestore rule sets checked against the real rules engine in the emulator
 
-Every pull request into `dev` runs type checks, lint, unit tests, the build, the rules emulator
-check, the browser suite and visual regression. `dev` merges into `main` through a reviewed pull
-request; a release gate checks that the version was bumped and that `trip/docs/RELEASES.md` has an
-entry for it. A push to `main` deploys to Pages, tags the version and publishes a GitHub Release.
-The workflow is described in [CONTRIBUTING.md](CONTRIBUTING.md).
+All of them run on every pull request. Releases go through a version check, deploy from `main` and
+are tagged automatically; [CONTRIBUTING.md](CONTRIBUTING.md) describes the process.
 
 ## Running locally
 
 ```bash
 cd trip
-npm ci --legacy-peer-deps     # the flag is needed: a few deps still declare React 18 peers
+npm ci
 npm run dev                   # http://localhost:3000
 npm test                      # unit tests
 npm run build:e2e && npm run test:e2e   # browser suite; it serves out/, so build first
@@ -88,6 +76,7 @@ The service worker only registers in production builds. To try sync, copy
 ## Credits
 
 Built by Laxmi Poudel ([Powan55](https://github.com/Powan55)).
+Thanks to the [other contributors](https://github.com/Powan55/trip_planner/graphs/contributors).
 
 Destination photos under `trip/public/images/` are from Wikimedia Commons under their own
 licences, listed in the [image credits](trip/public/images/CREDITS.md). Map label glyphs in `trip/public/font/` are Noto Sans
