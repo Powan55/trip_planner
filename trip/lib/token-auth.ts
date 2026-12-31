@@ -21,7 +21,7 @@
 // `resolveToken` is deliberately pure (no storage) so it can be unit-tested anywhere.
 
 import { setUserName } from './identity';
-import { identityStore, wipeAllTripData } from '@/core/storage/gateway';
+import { closeDemo, identityStore, isDemo, wipeAllTripData } from '@/core/storage/gateway';
 import { isDefaultTrip } from '@/core/trips';
 import type { Expense } from '@/core/budget/expenses';
 
@@ -247,6 +247,10 @@ export function getActiveTraveler(): Traveler | null {
  * No-op / never throws during SSR or with disabled storage (handled inside the gateway).
  */
 export function signOut(): void {
+  if (isDemo()) {
+    closeDemo();
+    return;
+  }
   // Stays firebase-free: the Firebase Auth sign-out is `clearRemoteCache({ signOutAuth: true })`,
   // which `<SignOutConfirm>` runs before this (D-660).
   identityStore.clearIdentity();

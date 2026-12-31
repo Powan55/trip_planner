@@ -20,6 +20,7 @@
 import {
   getActiveTripId,
   getDefaultTripShareId,
+  isDemo,
   isSafeTripSegment,
   DEFAULT_TRIP_ID,
 } from '@/core/storage/gateway';
@@ -51,7 +52,7 @@ export const FIREBASE_CONFIG = {
  */
 export function isRemoteConfigured(): boolean {
   const { apiKey, projectId, appId } = FIREBASE_CONFIG;
-  return Boolean(apiKey && projectId && appId);
+  return !isDemo() && Boolean(apiKey && projectId && appId);
 }
 
 /**

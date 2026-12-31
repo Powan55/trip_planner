@@ -8,6 +8,7 @@
 // the build when the variable is empty or carries a path, rather than shipping the feature
 // silently absent (issue #41). `NEXT_PUBLIC_*` so it's inlined at build time.
 
+import { isDemo } from '@/core/storage/gateway';
 import { isDefaultTrip } from '@/core/trips';
 
 /** The deployed Worker's URL, or '' when unset (the default, dormant state). */
@@ -15,7 +16,7 @@ export const CONCIERGE_URL = process.env.NEXT_PUBLIC_CONCIERGE_URL || '';
 
 /** True only once the Worker is deployed and the env var set. */
 export function isConciergeConfigured(): boolean {
-  return Boolean(CONCIERGE_URL);
+  return !isDemo() && Boolean(CONCIERGE_URL);
 }
 
 /**

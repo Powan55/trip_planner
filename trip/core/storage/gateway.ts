@@ -13,16 +13,29 @@ import { SHARED_TRIP_ID } from '@/core/trips/shared-trip';
 
 // ── Store selector ──────────────────────────────────────────────────────────
 export type Store = 'local' | 'session';
+type Backing = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
+
+const DEMO_PREFIX = 'demo:';
+
+/** What 'local' means while the demo trip is open. It lists no keys, so no sweep leaves the prefix. */
+const demoStorage: Backing = {
+  length: 0,
+  key: () => null,
+  getItem: (key) => window.sessionStorage.getItem(DEMO_PREFIX + key),
+  setItem: (key, value) => window.sessionStorage.setItem(DEMO_PREFIX + key, value),
+  removeItem: (key) => window.sessionStorage.removeItem(DEMO_PREFIX + key),
+};
 
 /**
  * The storage object, or null on the server or when access throws. The try/catch matters: with
  * site data blocked, reading `window.localStorage` itself throws SecurityError, and the active
  * trip is resolved at module scope, so unguarded the app wouldn't boot.
  */
-function backing(store: Store): Storage | null {
+export function backing(store: Store): Backing | null {
   if (typeof window === 'undefined') return null;
   try {
-    return store === 'session' ? window.sessionStorage : window.localStorage;
+    if (store === 'session') return window.sessionStorage;
+    return isDemo() ? demoStorage : window.localStorage;
   } catch {
     return null;
   }
@@ -246,7 +259,57 @@ export const STORAGE_KEYS = {
    * setting: sign-out leaves it, sync and the trip backup ignore it.
    */
   theme: 'tripPlannerTheme',
+  /** session (key 61): the demo trip is open in this tab. The value is its first day, YYYY-MM-DD. */
+  demo: 'tripPlannerDemo',
 } as const;
+
+/** The open demo's first day, or null. An invitation or a shared link closes the demo. */
+function readDemoStart(): string | null {
+  const start = readString('session', STORAGE_KEYS.demo);
+  if (!start) return null;
+  const params = new URLSearchParams(window.location.search);
+  const sharedIn =
+    /\/share\/?$/.test(window.location.pathname) && ['title', 'text', 'url'].some((name) => params.get(name));
+  if (!params.get('trip') && !sharedIn && readString('session', DEMO_PREFIX + STORAGE_KEYS.token)) return start;
+  closeDemo();
+  return null;
+}
+
+// Once per page load: a page that opens or leaves the demo keeps its own store until it unloads.
+const demoFirstDay = readDemoStart();
+
+export function isDemo(): boolean {
+  return demoFirstDay !== null;
+}
+
+export function demoStart(): string | null {
+  return demoFirstDay;
+}
+
+/** Store a fresh demo in this tab. False when refused, with nothing left behind. Caller reloads. */
+export function openDemo(start: string, slots: Record<string, string>): boolean {
+  closeDemo();
+  try {
+    for (const [key, value] of Object.entries(slots)) window.sessionStorage.setItem(DEMO_PREFIX + key, value);
+    window.sessionStorage.setItem(STORAGE_KEYS.demo, start);
+    return true;
+  } catch {
+    closeDemo();
+    return false;
+  }
+}
+
+/** Caller reloads. */
+export function closeDemo(): void {
+  removeKey('session', STORAGE_KEYS.demo);
+  try {
+    for (const key of Object.keys(window.sessionStorage)) {
+      if (key.startsWith(DEMO_PREFIX)) window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    /* storage blocked: nothing was stored */
+  }
+}
 
 function tripsCreatedHere(): unknown[] {
   const ids = readJson<unknown>('local', STORAGE_KEYS.tripsCreatedHere, []);

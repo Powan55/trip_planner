@@ -17,7 +17,7 @@
 
 import { dayInTripFor } from '@/core/dates';
 import { zoneAbbrevForOffset } from '@/core/dates/item-time';
-import { clockOverride } from '@/core/storage/gateway';
+import { clockOverride, isDemo } from '@/core/storage/gateway';
 import { getActiveTrip } from '@/core/trips';
 import { formatRelativeTime } from '@/lib/relative-time';
 import { isIOS, isStandalone } from '@/lib/standalone';
@@ -338,7 +338,7 @@ export function readClockChecks(): PreflightCheck[] {
       tripStopFor(real)?.city ??
       trip.legs.find((l) => l.utcOffsetMin === tripOffsetMin)?.countryLabel ?? trip.legs[0].countryLabel,
     onTrip: dayInTripFor(real, tripOffsetMin) !== null,
-    simulatedDay: clockOverride.get(),
+    simulatedDay: isDemo() ? null : clockOverride.get(),
     offsetsOnly: tripOffsetMin !== null && trip.stops !== undefined,
   });
 }

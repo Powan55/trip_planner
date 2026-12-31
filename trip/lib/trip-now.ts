@@ -41,6 +41,7 @@ import {
   hasItemInProgress,
   offsetForDate,
   hasZoneForDate,
+  wallClockOffsetMin,
   zoneOffsetMin,
   getCityForDate,
   getCountryForDate,
@@ -50,7 +51,7 @@ import {
 import { loadPlans } from '@/lib/itinerary-storage';
 import type { ItineraryItem } from '@/lib/trip-data';
 import type { ClockPort } from '@/core/ports';
-import { clockOverride } from '@/core/storage/gateway';
+import { clockOverride, demoStart, isDemo } from '@/core/storage/gateway';
 import { getActiveTrip, legForDate } from '@/core/trips';
 import { stopForDate } from '@/core/trips/model';
 
@@ -94,7 +95,7 @@ function resolveOverrideOnce(): void {
   if (resolved) return;
   resolved = true;
 
-  if (typeof window === 'undefined') return; // SSR: real clock only.
+  if (typeof window === 'undefined' || isDemo()) return; // SSR and the demo: real clock only.
 
   let param: string | null = null;
   try {
@@ -124,11 +125,29 @@ function resolveOverrideOnce(): void {
 }
 
 /**
+ * The demo's clock: the real time while it is day 4 at the first stop, else the same time of day on
+ * day 4. Moving by whole days would land on day 5 on a night the clocks change.
+ */
+function demoNow(start: string): Date {
+  const now = new Date();
+  const tz = getActiveTrip().stops?.[0]?.tz;
+  const offset = zoneOffsetMin(tz, now.getTime()) ?? -now.getTimezoneOffset();
+  const minutes = Math.floor((now.getTime() - placeWallClockToUtcMs(start, 0, offset)) / 60_000);
+  const daysOff = Math.floor(minutes / 1440) - 3;
+  if (daysOff === 0) return now;
+  const onDay4 = minutes - daysOff * 1440;
+  const at = placeWallClockToUtcMs(start, onDay4, wallClockOffsetMin(tz, start, onDay4) ?? offset);
+  return new Date(at + (now.getTime() % 60_000));
+}
+
+/**
  * The app-wide clock read. Returns the `?today=`/sessionStorage override (local noon of
  * the overridden day) when one is active this load, otherwise the real `new Date()`.
  * A fresh Date is returned each call so live-ticking callers (countdown) keep advancing.
  */
 export function getNow(): Date {
+  const demo = demoStart();
+  if (demo) return demoNow(demo);
   resolveOverrideOnce();
   return overrideMs === null ? new Date() : new Date(overrideMs);
 }
