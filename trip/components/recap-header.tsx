@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import PageHeader from '@/components/page-header';
+import { getActiveTripId } from '@/core/storage/gateway';
 import { isDefaultTrip } from '@/core/trips';
+import { getKnownTrip } from '@/core/trips/registry';
 import { isPostTrip } from '@/core/recap/model';
 import { useTripDay } from '@/hooks/use-trip-day';
 
@@ -17,7 +19,8 @@ export default function RecapHeader() {
   const [custom, setCustom] = useState(false);
   useEffect(() => setCustom(!isDefaultTrip()), []);
   // '' (SSR/first paint) is not post-trip, so the unlock line stays in the static markup.
-  const unlock = isPostTrip(useTripDay()) ? '' : ' Unlocks once the trip wraps.';
+  const over = isPostTrip(useTripDay()) || (custom && !!getKnownTrip(getActiveTripId())?.config?.when);
+  const unlock = over ? '' : ' Unlocks once the trip wraps.';
 
   return (
     <PageHeader

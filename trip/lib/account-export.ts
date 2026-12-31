@@ -72,12 +72,15 @@ function localAppStorage(): Record<string, string> {
   return out;
 }
 
+/** Trips with documents of their own. A list-only one is in the export already, through `tripList`. */
 function tripIdsFrom(list: Data | null): string[] {
   const ids = new Set<string>();
-  for (const t of listKnownTrips()) ids.add(t.id === DEFAULT_TRIP_ID ? getDefaultTripShareId() : t.id);
+  for (const t of listKnownTrips()) {
+    if (!t.listOnly) ids.add(t.id === DEFAULT_TRIP_ID ? getDefaultTripShareId() : t.id);
+  }
   const remote = list?.trips;
   if (Array.isArray(remote)) {
-    for (const t of remote) if (t && typeof (t as Data).id === 'string') ids.add((t as Data).id as string);
+    for (const t of remote as (Data | null)[]) if (typeof t?.id === 'string' && t.listOnly !== true) ids.add(t.id);
   }
   return [...ids].filter((id) => id !== DEFAULT_TRIP_ID && isSafeTripSegment(id));
 }

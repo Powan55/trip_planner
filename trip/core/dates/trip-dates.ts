@@ -67,11 +67,18 @@ const MONTH_NAMES = [
 function formatLabelPart(d: Date): string {
   return `${MONTH_NAMES[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
 }
+/** '2014' as it is, '2023-11' as "November 2023". */
+export function whenLabel(when: string): string {
+  const [year, month] = when.split('-');
+  return month ? `${MONTH_NAMES[Number(month) - 1]} ${year}` : year;
+}
 export const TRIP_DATES_PENDING = isPlaceholderSpan(activeTrip);
 export const TRIP_DATE_LABEL = TRIP_DATES_PENDING
-  ? activeTrip.undated
-    ? 'No dates yet'
-    : 'Trip details not loaded yet'
+  ? activeTrip.when
+    ? whenLabel(activeTrip.when)
+    : activeTrip.undated
+      ? 'No dates yet'
+      : 'Trip details not loaded yet'
   : `${formatLabelPart(TRIP_START)} – ${formatLabelPart(TRIP_END)}`;
 
 // B-01 fix: country classification must be timezone-independent. The input is NEVER

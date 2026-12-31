@@ -2348,6 +2348,8 @@ Checked and **not** siblings: `travel-safety-kit.tsx:38` (key iterates a `const`
 
 **Changes if:** the design wants the reconciliation back, which reopens D-306 a second time and gives up calendar accuracy again — that pattern has now happened twice in the same ~140-line module in under a week, and a third reversal should look hard at whether the two properties (calendar accuracy, arithmetic reconciliation) can ever both hold and pick one durably rather than reverting again. Or a third distinct defect surfaces in this file, in which case sweep the boundary that found it the way this entry's leap-day guard was found, rather than patching the symptom.
 
+**Added by D-907.** Past trips are counted from the trip list on top of this record and are not written to it.
+
 ---
 
 ### D-321 · Exercises D-278's `Changes if` in part, and does NOT replace rungs 4–5 · (issue #22, 2026-08-15) · World place search is a keyless Nominatim lookup behind an explicit submit; trip places still win, the placement ladder is untouched, and every failure is a typed state with plain words
@@ -5370,7 +5372,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 ### D-917 · Changes D-790, extends D-227 · One backup format that carries the trip (issue #1222, 2026-12-25)
 
-**Decision.** The backup file gains optional top-level keys: `trip` (name and stored config), `history` (visited cities, countries and confirmations, without the last-check day), `ice`, and `log` (reserved, not written yet, no trip ids). `version` stays 1 and the keys stay outside `domains`, so v7.10.3 restores the file for the same trip and refuses it for another without writing anything. The built-in trip writes `trip` only once it was renamed or configured. No other trip's id goes in the file. The new keys count towards the size budget, ahead of the photos. Restore ignores them for now (#1243).
+**Decision.** The backup file gains optional top-level keys: `trip` (name and stored config), `history` (visited cities, countries and confirmations, without the last-check day), `ice`, and `log` (past trips, used by the demo file only, no trip ids; D-907). `version` stays 1 and the keys stay outside `domains`, so v7.10.3 restores the file for the same trip and refuses it for another without writing anything. The built-in trip writes `trip` only once it was renamed or configured. No other trip's id goes in the file. The new keys count towards the size budget, ahead of the photos. Restore ignores them for now (#1243).
 
 **Changes D-790.** The emergency card may go in a backup, only when its box is ticked for that file. The box starts off and is never stored. The sign-out backup and the account export never include it, and the export also skips a quarantined file that holds one. Deleting the card does not reach such a quarantined copy; it goes with sign-out or with forgetting the trip.
 
@@ -5411,9 +5413,29 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - Seen from New York, day 1 in Auckland shows the countdown until New York reaches that date.
 - On an arrival day the trip day can step back if the phone leaves the next stop's time, or if its own clock changes then.
 
-**Trips without dates (issue #1218; changes D-342).** A trip may have no dates: `start` and `end` are both absent, and its stops keep their order without a `date` (dates left on the stops are dropped). One missing, empty or malformed date is still refused, and destinations stay required. The trip opens on D-342's placeholder day, marked `undated`, and `tripPhase` reads it as an idea. That day is never shown as a date, and a new expense gets none. Plans, map anchors and shared links set to that day stay there until dates are set, and must all be moved then. A trip whose details are still loading uses the same day but is labelled differently. D-342's rule stands: such a trip is never in progress. Versions before this one drop an undated config, v7.10.3 included, so no released build may create one before this ships. The calendar file leaves that day out.
+**Trips without dates (issue #1218; changes D-342).** A trip may have no dates: `start` and `end` are both absent, and its stops keep their order without a `date` (dates left on the stops are dropped). One missing, empty or malformed date is still refused, and destinations stay required. The trip opens on D-342's placeholder day, marked `undated`, and `tripPhase` reads it as an idea, or as over when it has a `when` (D-907). That day is never shown as a date, and a new expense gets none. Plans, map anchors and shared links set to that day stay there until dates are set, and must all be moved then. A trip whose details are still loading uses the same day but is labelled differently. D-342's rule stands: such a trip is never in progress. Versions before this one drop an undated config, v7.10.3 included, so no released build may create one before this ships. The calendar file leaves that day out.
 
 **Changes if:** an item gets its own zone control, or a trip must cross more than 24 hours of offset.
+
+### D-907 · Amends D-905, D-906, D-917; cites D-314, D-916, D-925 · A past trip in the travel log and a trip without dates are ordinary trips (issue #1235, 2026-12-31)
+
+**Decision.** There is one kind of trip. An idea has no dates, a plan has dates to come, and a trip that is over is a past trip, whether it was planned here or added afterwards. The difference is worked out from the dates and never stored.
+
+**Only the year is known.** A trip without dates may hold `when`, a year or a year and month, and `days`, how long it was. Such a trip is over. It has no days in the planner. Setting real dates removes both fields.
+
+**Where it is kept.** A trip that was added to the log exists only in the account's trip list, marked `listOnly`. Nothing is stored under the trip's own id until the person opens it, which makes it a trip like any other. An unopened entry cannot be shared. The mark goes for good once any device has opened the trip.
+
+**The note.** A trip can have a private note. It sits next to the trip in the person's own list with its own time stamp, so a rename and a note made on two devices both survive. It is never part of the trip's config, the shared trip document or a trip's backup file.
+
+**Totals.** Countries and places of past trips are counted from the trip list when they are shown, together with the lifetime record (D-314). They are not written to that record, so changing or deleting an entry corrects the totals on every device. Each country counts once. A country comes only from the place's own country code.
+
+**Why.** A separate kind of entry would need its own storage, sync, export and deletion, and adding days to it later would be a conversion. Made-up dates for "2014" would create a year of empty days. Counting from the list keeps mistakes correctable, which the lifetime record is not made for.
+
+**Not there yet.** No screen adds such a trip; that comes with the form.
+
+**Limits.** A past trip with exact dates still adds its places to the lifetime record when it is opened, and they stay there if the trip is deleted. The app's own backup files do not contain the log; the account export does. A finished trip made by v7.10.3 with one city has no stops, so it adds nothing.
+
+**Changes if:** the list outgrows one document, or people want to log trips together.
 
 ### D-908 · Replaces D-034, D-035 · Extends D-882, D-705; cites D-906 · A booking is a field on an itinerary item (issue #1227, 2026-12-27)
 

@@ -180,6 +180,9 @@ export default function WrappedStory() {
     );
   }
 
+  // Over, but without days to count: the story above says so.
+  if (getActiveTrip().when) return null;
+
   const copy = STATUS_COPY[stats.status];
 
   return (
