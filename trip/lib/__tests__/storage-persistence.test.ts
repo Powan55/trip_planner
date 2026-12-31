@@ -334,6 +334,18 @@ describe('StoragePersistence — install-to-Home hint', () => {
     r.unmount();
   });
 
+  it('does NOT show the hint over an invitation, and does on the next page', () => {
+    stubStorageManager({ supportsPersist: false, supportsEstimate: false });
+    signInTraveler();
+    const hints = () => h.toastCalls.filter((c) => c.message.includes('Install this app')).length;
+    window.history.replaceState(null, '', '/?trip=11111111-2222-4333-8444-555566667777');
+    render(createElement(StoragePersistence)).unmount();
+    expect(hints()).toBe(0);
+    window.history.replaceState(null, '', '/');
+    render(createElement(StoragePersistence)).unmount();
+    expect(hints()).toBe(1);
+  });
+
   it('does NOT show the hint when already standalone', async () => {
     stubStorageManager({ supportsPersist: false, supportsEstimate: false });
     stubStandalone(true);

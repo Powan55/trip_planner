@@ -129,7 +129,9 @@ export function StoragePersistence() {
     // cleared" has nothing to say to a visitor with no trip data anyway. `!!getActiveTraveler()`
     // is the "gate passed" read; every sign-in path ends in a full
     // reload, so a traveler who signs in still gets the hint on the very next mount.
-    if (getActiveTraveler() && !isStandalone() && !installHintStore.hasBeenDismissed()) {
+    // Not with an invitation open: the toast covers its Cancel button on a phone.
+    const invited = new URLSearchParams(window.location.search).has('trip');
+    if (getActiveTraveler() && !invited && !isStandalone() && !installHintStore.hasBeenDismissed()) {
       const description = isIOS()
         ? 'Tap Share, then "Add to Home Screen" — installed apps are protected from Safari clearing their data. The installed app starts empty: export your trip in Settings first, then open it once online and sign in.'
         : "Installed apps are protected from the browser clearing your trip data.";
