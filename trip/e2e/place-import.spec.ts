@@ -165,36 +165,15 @@ test.describe('place import — persistence hard guarantee (paste → confirm �
     // Sanity: the day picked was a real trip day (the plan write targeted it).
     expect(dayValue).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
-    // The actual bug: coords.lat/lng must ride the addItem() payload, not just the
-    // MyPlace card. Open the plan item's editor (same day the sheet wrote to) and confirm the
-    // pin is seeded from the resolve — the ItemEditor reads its pin straight from
-    // item.lat/item.lng (calendar-planner.tsx), so a populated pin readout is direct proof
-    // the persisted plan item itself carries the pin, not just the card.
-    //
-    // #9 — this block used to sit behind `if (found)`, which made the file's strongest assertion
-    // (the resolved coordinates survive all the way into persisted plan state) the FIRST thing to
-    // be skipped on the builds most likely to be broken.
-    //
-    // 🔴 This assertion changed SHAPE because its subject was deleted, not because it
-    // was inconvenient. The pin used to be two text inputs and was read with `toHaveValue`;
-    // they were replaced with a map picker whose chosen coordinate is echoed on
-    // `calendar-editor-pin-value`. The EXPECTED LITERALS are unchanged ('27.7215' / '85.362',
-    // the same `String(item.lat)` formatting the inputs carried), and the pin section is
-    // reached with one disclosure click rather than by reading a hidden node — so this is
-    // strictly the same check on the same values, not a weakened one.
-    await page.goto('/plan/', { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-testid^="calendar-day-"]').first().waitFor({ state: 'attached' });
-    await page.getByTestId(`calendar-day-${dayValue}`).click();
-    await page.getByRole('button', { name: `Edit ${PLACE_NAME}` }).click();
-    const editor = page.getByTestId('calendar-editor');
-    await expect(editor).toBeVisible();
-    await editor.getByTestId('calendar-editor-more-toggle').click();
-    const pinValue = editor.getByTestId('calendar-editor-pin-value');
-    await expect(pinValue).toHaveAttribute('data-lat', '27.7215');
-    await expect(pinValue).toHaveAttribute('data-lng', '85.362');
-    // Close without saving — this is a read-only assertion on what was already persisted.
-    await editor.getByTestId('calendar-editor-cancel').click();
-    await expect(editor).toBeHidden();
+    // The coordinate is stored on the place, and the plan item finds it through its link.
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('nepal_japan_my_places') ?? '[]'));
+    expect(stored[0]).toMatchObject({ name: PLACE_NAME, lat: 27.7215, lng: 85.362 });
+
+    await page.goto('/map/', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId(`map-day-target-${dayValue}`).click();
+    const row = page.locator('[data-testid^="map-day-order-stop-"]', { hasText: PLACE_NAME });
+    await expect(row).toHaveAttribute('data-placement', 'exact');
+    await expect(row).toHaveAttribute('data-via', 'place');
   });
 });
 

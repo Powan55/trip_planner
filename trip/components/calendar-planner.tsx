@@ -36,6 +36,7 @@ import { useCalendarDnd } from '@/hooks/use-calendar-dnd';
 import { useDialogOpenFlag } from '@/hooks/use-dialog-open-flag';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import { freshCopyOf } from '@/hooks/use-itinerary';
+import { usePlacePins } from '@/hooks/use-my-places';
 import { itemPatch } from '@/core/itinerary';
 import QuickAddInput from '@/components/quick-add-input';
 import MapIslandBoundary from '@/components/map-island-boundary';
@@ -257,8 +258,11 @@ function ItemEditor({ item, startDate, dayItems, onSave, onClose, hidden, picked
     return () => mq.removeEventListener('change', sync);
   }, []);
 
-  // Google Maps link: by pin when set, else title + location. Null until there's a title.
-  const mapsUrl = buildMapsPlaceUrl(title, pin?.lat, pin?.lng, location);
+  // Google Maps link: by pin when set, else the saved place's, else title + location. Null until
+  // there's a title. The place's coordinate stays out of `pin`: saving would copy it onto the item.
+  const placePin = usePlacePins().get(item?.sourceId ?? '');
+  const at = pin ?? placePin;
+  const mapsUrl = buildMapsPlaceUrl(title, at?.lat, at?.lng, location);
 
   // which of the collapsed fields actually hold something, named in the disclosure's
   // own label so a closed "More details" never hides data silently. Read off the LIVE editor
@@ -1125,12 +1129,13 @@ export default function CalendarPlanner() {
   }, [plans, selectedDate, authorFilter, myName, myPriorNames]);
 
   // The visible day's stops; a reorder produces a new array and redraws the route.
-  const dayStops = useMemo(() => buildItineraryStops([visiblePlan]), [visiblePlan]);
+  const pins = usePlacePins();
+  const dayStops = useMemo(() => buildItineraryStops([visiblePlan], pins), [visiblePlan, pins]);
   // Per-item matched marker id — the same stopMarkerFor join buildItineraryStops uses (pin
   // BEATS name/sourceId match,), so a row and its map stop always agree. Drives the
   // row ring + the "show on map" affordance.
   const markerIdFor = (item: ItineraryItem) =>
-    stopMarkerFor(item, legLabel(currentPlan.country))?.id ?? null;
+    stopMarkerFor(item, legLabel(currentPlan.country), pins)?.id ?? null;
 
   // Per-day meta for the mobile strip. Memoized: it walks every trip day.
   const dayStripMeta: DayStripDateMeta[] = useMemo(

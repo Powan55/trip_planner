@@ -22,6 +22,7 @@ import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ChevronDown } from 'lucide-react';
 import { useItineraryContext } from '@/components/itinerary-provider';
+import { usePlacePins } from '@/hooks/use-my-places';
 import MapIslandBoundary from '@/components/map-island-boundary';
 import { buildItineraryStops } from '@/lib/itinerary-map';
 
@@ -37,7 +38,8 @@ const PlanDayMap = dynamic(() => import('@/components/plan-day-map'), {
 export default function TravelDayMap({ date }: { date: string }) {
   const { getDayPlan } = useItineraryContext();
   const dayPlan = getDayPlan(date);
-  const dayStops = useMemo(() => buildItineraryStops([dayPlan]), [dayPlan]);
+  const pins = usePlacePins();
+  const dayStops = useMemo(() => buildItineraryStops([dayPlan], pins), [dayPlan, pins]);
   const totalItems = dayPlan.items?.length ?? 0;
 
   const [open, setOpen] = useState(false);
