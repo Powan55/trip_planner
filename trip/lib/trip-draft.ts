@@ -1,7 +1,9 @@
 import { sanitizeTripConfig, STOPS_MAX, TRIP_DAYS_MAX, type TripConfigBlock } from '@/core/trips/registry';
 import { addTyped, countryOf, typedNameProblem, type ChosenPlace } from '@/components/destination-picker';
+import { normalizeLegCurrency, type CurrencyCode } from '@/core/budget/model';
 import { withPlace } from '@/lib/city-geocode';
 import { currencyForCountry } from '@/lib/country-currency';
+import { countryName } from '@/lib/iso-countries';
 
 /** What the trip form holds while a trip is being put together. */
 export interface TripDraft {
@@ -12,7 +14,7 @@ export interface TripDraft {
   places: ChosenPlace[];
   /** What is still in the destinations box. */
   text: string;
-  /** Currencies chosen by the person, by country code; '' is the choice made before any country was known. */
+  /** Currencies chosen by the person, by section key; '' is the choice made before any country was known. */
   currencies: Record<string, string>;
   /** The config being edited. Absent on a new trip. */
   stored?: TripConfigBlock;
@@ -49,6 +51,9 @@ export function draftDates(draft: TripDraft): { start: string; end: string } {
   return { start, end: draft.end || addDaysIso(start, 30) };
 }
 
+type Stop = NonNullable<TripConfigBlock['stops']>[number];
+const newLegId = () => `l${crypto.randomUUID().slice(0, 8)}`;
+
 const placesOf = (draft: TripDraft) => addTyped(draft.places, draft.text);
 
 /** The typed numbers that count: the last place takes what is left, so it has none. */
@@ -72,39 +77,109 @@ export function draftDays(draft: TripDraft): number[] | null {
   });
 }
 
-/** The places that get a stop, with the day each starts on and the country whose money covers it. */
+/** The places that get a stop, with the day each starts on. */
 function draftStops(draft: TripDraft) {
-  const places = placesOf(draft);
   const days = draftDays(draft);
-  const placed = places.map((place, i) => ({ place, days: days?.[i] ?? 1 })).filter((p) => p.days > 0);
-  let code = placed.find((p) => p.place.match?.countryCode)?.place.match?.countryCode ?? '';
   let day = 0;
-  return placed.map(({ place, days: length }) => {
-    code = place.match?.countryCode ?? code;
+  return placesOf(draft).flatMap((place, i) => {
     const from = day;
-    day += length;
-    return { place, from, code };
+    day += days?.[i] ?? 1;
+    return day > from ? [{ place, from }] : [];
   });
 }
 
+/** A place from the stored trip. One that was only a name there and is picked now counts as new. */
+const isKept = (p: ChosenPlace): p is ChosenPlace & { stop: Stop } => !!p.stop && !(p.match && p.stop.lat === undefined);
+const codeOf = (p: ChosenPlace) => p.match?.countryCode ?? (isKept(p) ? p.stop.countryCode : undefined);
+
+/** A country's money section: a stored leg, or one that is new to the trip. */
+interface Section {
+  key: string;
+  /** The stored leg. Absent on a new one. */
+  id?: string;
+  code?: string;
+  name: string;
+  currency: string;
+}
+
 /**
- * The countries that get a stop, in order of first appearance, each with its currency and the places
- * in it that have no country of their own. One nameless entry when no country is known.
+ * The money sections of the trip and the one each stop belongs to. A place that was there before keeps
+ * its stored section, whatever country it is found in later. `money`: the legs that hold any.
+ * `several`: the trip stores legs. Without them all stops are in the one section there is.
  */
-export function draftCountries(
-  draft: TripDraft,
-): { code: string; name: string; currency: string; unknown: string[] }[] {
+function draftSections(draft: TripDraft, money: ReadonlySet<string>) {
+  const { stored, currencies } = draft;
   const stops = draftStops(draft);
-  const codes = [...new Set(stops.map((s) => s.code))];
-  return (codes.length > 0 ? codes : ['']).map((code, i) => {
-    const match = stops.find((s) => code && s.place.match?.countryCode === code)?.place.match;
-    const unknown = stops.filter((s) => s.code === code && !s.place.match?.countryCode).map((s) => s.place.city);
-    return {
-      code,
-      name: (match && countryOf(match)) ?? '',
-      currency: draft.currencies[code] || (i === 0 && draft.currencies['']) || currencyForCountry(code),
-      unknown: [...new Set(unknown)],
-    };
+  const all: Section[] = (stored?.legs ?? []).map(({ id, name, currency }) => ({ key: `leg-${id}`, id, name, currency }));
+  let main: Section | undefined;
+  if (stored && !stored.legs) {
+    const before = [...stops.flatMap(({ place }) => (isKept(place) ? [place.stop] : [])), ...(stored.stops ?? [])];
+    const code = before.find((s) => s.countryCode)?.countryCode;
+    const name = code ? (countryName(code) ?? code) : stored.destinations.join(' × ');
+    main = { key: 'leg-main', id: 'main', code, name, currency: stored.currency ?? 'USD' };
+    all.push(main);
+  }
+  const sectionOf = (place: ChosenPlace): Section | undefined => {
+    if (isKept(place)) return all.find((s) => s.id && s.id === place.stop.legId) ?? all[0];
+    const code = place.match?.countryCode;
+    if (!code) return undefined;
+    const name = countryOf(place.match!) ?? code;
+    const known = all.find((s) => (s.code ? s.code === code : s.name === name));
+    if (!known) all.push({ key: code, code, name, currency: currencyForCountry(code) });
+    return known ?? all[all.length - 1];
+  };
+  const at = stops.map((s) => sectionOf(s.place));
+  const holds = (s: Section) => s.id !== undefined && money.has(s.id);
+  const first = all.find((s) => at.includes(s) || holds(s)) ?? all[0] ?? { key: '', name: '', currency: 'USD' };
+  for (let i = 0; i < at.length; i++) at[i] ??= at[i - 1] ?? first;
+
+  const used = all.filter((s) => at.includes(s) || holds(s));
+  const known = used.filter((s) => s.code && (holds(s) || stops.some(({ place }, i) => at[i] === s && codeOf(place))));
+  const several = !!stored?.legs || known.length > 1;
+  // One section: the stored one with its currency, unless the only country the trip had is replaced and holds no money.
+  const stayed = !main?.code && stops.some(({ place }) => stored?.destinations.includes(place.city));
+  const one = main && (holds(main) || stayed) ? main : (known[0] ?? main ?? first);
+  const kept = several && used.length > 0 ? used : [one];
+  return {
+    several,
+    stops: stops.map((s, i) => ({ ...s, section: several ? kept.indexOf(at[i]!) : 0 })),
+    sections: kept.map((s, i) => {
+      const stays = several && holds(s) && !at.includes(s);
+      const early = i === 0 && (currencies[''] || (!several && currencies['leg-main']));
+      const currency = (!stays && (currencies[s.key] || early)) || s.currency;
+      const unknown = stops.filter(({ place }, k) => at[k] === s && !codeOf(place)).map(({ place }) => place.city);
+      return { ...s, stays, currency, unknown: [...new Set(unknown)] };
+    }),
+  };
+}
+
+export interface DraftCountry {
+  /** What `currencies` calls it. */
+  key: string;
+  /** The stored leg. Absent on a new one. */
+  id?: string;
+  name: string;
+  currency: string;
+  /** The currency it has now, when the draft changes it. */
+  was?: CurrencyCode;
+  /** The places in it that have no country of their own. */
+  unknown: string[];
+  /** No place is left in it. It is there for its money. */
+  stays: boolean;
+}
+
+const NO_MONEY: ReadonlySet<string> = new Set();
+
+/**
+ * The money sections of the trip, one per country: the stored ones, then new ones in order of first
+ * appearance. One nameless entry when no country is known. `money`: the stored legs that hold any.
+ */
+export function draftCountries(draft: TripDraft, money = NO_MONEY): DraftCountry[] {
+  const { stored } = draft;
+  return draftSections(draft, money).sections.map(({ code: _code, ...s }) => {
+    const leg = stored?.legs ? stored.legs.find((l) => l.id === s.id) : stored;
+    const was = normalizeLegCurrency(leg?.currency);
+    return { ...s, ...(s.id !== undefined && was !== normalizeLegCurrency(s.currency) ? { was } : {}) };
   });
 }
 
@@ -144,30 +219,23 @@ export function draftProblem(draft: TripDraft): DraftProblem | null {
 export function draftConfig(draft: TripDraft, vibe: string): TripConfigBlock {
   const places = placesOf(draft);
   const { start, end } = draftDates(draft);
-  const countries = draftCountries(draft);
-  const legs = countries.map(({ name, currency }, i) => ({
-    id: i === 0 ? 'main' : `l${crypto.randomUUID().slice(0, 8)}`,
-    name,
-    currency,
-  }));
-  const several = legs.length > 1;
+  const { sections, several, stops } = draftSections(draft, NO_MONEY);
+  const legs = sections.map(({ name, currency }, i) => ({ id: i === 0 ? 'main' : newLegId(), name, currency }));
   const config: TripConfigBlock = {
     ...(draft.undated ? {} : { start, end }),
     destinations: places.map((p) => p.city),
     vibe,
-    currency: countries[0].currency,
+    currency: legs[0].currency,
     ...(several ? { legs } : {}),
-    stops: draftStops(draft).map(({ place, from, code }) => ({
+    stops: stops.map(({ place, from, section }) => ({
       ...(draft.undated ? {} : { date: addDaysIso(start, from) }),
       city: place.city,
-      ...(several ? { legId: legs[countries.findIndex((c) => c.code === code)].id } : {}),
+      ...(several ? { legId: legs[section].id } : {}),
     })),
     updatedAt: 0, // not edited yet, so the first edit on any device is later
   };
   return places.reduce((c, p) => (p.match ? withPlace(c, p.city, p.match, true) : c), config);
 }
-
-type Stop = NonNullable<TripConfigBlock['stops']>[number];
 
 /** The draft that edits a stored trip: its stops in order with their days, then the places without one. */
 export function configToDraft(stored: TripConfigBlock): TripDraft & { stored: TripConfigBlock } {
@@ -195,25 +263,59 @@ export function configToDraft(stored: TripConfigBlock): TripDraft & { stored: Tr
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+type EditDraft = TripDraft & { stored: TripConfigBlock };
+
+/** The draft on the config read again: a lookup may have filled in places since the form opened. */
+export function onLatest(draft: EditDraft, latest: TripConfigBlock): EditDraft {
+  const places = draft.places.map((p) =>
+    isKept(p) ? { ...p, stop: latest.stops?.[draft.stored.stops!.indexOf(p.stop!)] ?? p.stop } : p,
+  );
+  return { ...draft, places, stored: latest };
+}
+
 /**
- * The stored config with the dates and places of the draft that edits it, or `stored` itself when
- * nothing changed. `latest` is the same edit of the config read again: a lookup may have filled in places since.
+ * The stored config with the dates, places and currencies of the draft that edits it, or `stored`
+ * itself when nothing changed. `latest`: see `onLatest`. `money`: the legs that hold any, which are never dropped.
  */
-export function editedConfig(
-  draft: TripDraft & { stored: TripConfigBlock },
-  latest = draft.stored,
-): TripConfigBlock | undefined {
+export function editedConfig(draft: EditDraft, latest = draft.stored, money = NO_MONEY): TripConfigBlock | undefined {
   const { stored, undated, start, end } = draft;
   if (same(draft, configToDraft(stored))) return stored;
-  let legId: string | undefined;
-  const stops = draftStops(draft).map(({ place, from }) => {
-    const known = place.stop && latest.stops?.[stored.stops!.indexOf(place.stop)];
-    const { date: _date, ...stop }: Stop = known ?? { city: place.city, ...(legId ? { legId } : {}) };
-    legId = stop.legId;
-    return { ...(undated ? {} : { date: addDaysIso(start, from) }), ...stop };
+  const now = onLatest(draft, latest);
+  const { sections, several, stops: route } = draftSections(now, money);
+  const legs = sections.map(({ id = newLegId(), name, currency }) => ({
+    ...latest.legs?.find((l) => l.id === id),
+    id,
+    name,
+    currency,
+  }));
+  const stops = route.map(({ place, from, section }) => {
+    const { date: _date, legId, ...stop }: Stop = place.stop ?? { city: place.city };
+    if (place.stop && !isKept(place)) for (const key of ['tz', 'countryCode'] as const) delete stop[key];
+    const leg = isKept(place) && latest.legs ? legId : legs[section].id;
+    return { ...(undated ? {} : { date: addDaysIso(start, from) }), ...stop, ...(several && leg ? { legId: leg } : {}) };
   });
+
+  const places = placesOf(now);
+  const destinations = places.map((p) => p.city);
+  const picked = places.filter((p) => p.match && !isKept(p));
+  const gone = [
+    ...latest.destinations.filter((city) => !destinations.includes(city)),
+    // What was found under this name before may be another place.
+    ...picked.map((p) => p.city).filter((city) => !places.some((p) => isKept(p) && p.city === city)),
+  ];
+  const cityCoords = Object.fromEntries(Object.entries(latest.cityCoords ?? {}).filter(([city]) => !gone.includes(city)));
+
   const { start: _start, end: _end, ...rest } = latest;
-  const destinations = placesOf(draft).map((p) => p.city);
-  const next = sanitizeTripConfig({ ...rest, ...(undated ? {} : { start, end }), destinations, stops });
+  const { currency } = legs[0];
+  const config: TripConfigBlock = {
+    ...rest,
+    ...(undated ? {} : { start, end }),
+    destinations,
+    ...(latest.currency || currency !== 'USD' ? { currency } : {}),
+    cityCoords,
+    ...(several ? { legs } : {}),
+    stops,
+  };
+  const next = sanitizeTripConfig(picked.reduce((c, p) => withPlace(c, p.city, p.match!, true), config));
   return same(next, latest) ? stored : next;
 }

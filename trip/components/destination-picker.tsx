@@ -49,10 +49,20 @@ export function typedNameProblem(text: string): string | undefined {
   if (reasons.includes('unreadable')) return 'A place name needs a letter or a number.';
 }
 
+/** A place read back from the trip has no region, but it still has its position. */
+const isSame = (a: FoundPlace, b: FoundPlace) => labelOf(a) === labelOf(b) || (a.lat === b.lat && a.lng === b.lng);
+
+/** The one name in the list this place was picked for: not found yet, and no other place is called that. */
+function rowToFill(places: ChosenPlace[], match: FoundPlace): number {
+  const named = places.filter((p) => p.city.toLowerCase() === match.name.toLowerCase());
+  const open = named.filter((p) => !p.match);
+  return open.length === 1 && named.every((p) => !p.match || isSame(p.match, match)) ? places.indexOf(open[0]) : -1;
+}
+
 /** The city text keys coordinates and stops, so a different place of the same name gets a longer one. */
 function addPicked(places: ChosenPlace[], match: FoundPlace): ChosenPlace[] {
   const label = labelOf(match);
-  const same = places.find((p) => p.match && labelOf(p.match) === label);
+  const same = places.find((p) => p.match && isSame(p.match, match));
   const names = [match.name, match.region ? `${match.name}, ${match.region}` : label, label];
   const city = same?.city ?? names.find((name) => !places.some((p) => p.city === name)) ?? label;
   return [...places, { city, match }];
@@ -104,7 +114,7 @@ const keyOf = (places: ChosenPlace[], i: number) =>
 const ROW_BUTTON =
   'inline-flex min-h-tap min-w-tap shrink-0 items-center justify-center rounded-r1 text-ink-mid hover:text-ink-hi outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
-/** The destinations box of the trip form: search and pick, or type a name and keep it. `fixed` shows only the chosen ones. */
+/** The destinations box of the trip form: search and pick, or type a name and keep it. */
 export default function DestinationPicker({
   places,
   onPlaces,
@@ -113,7 +123,7 @@ export default function DestinationPicker({
   hint,
   schedule,
   problem,
-  fixed = false,
+  guesses = {},
 }: {
   places: ChosenPlace[];
   onPlaces: (places: ChosenPlace[]) => void;
@@ -123,7 +133,8 @@ export default function DestinationPicker({
   /** Present when the places share the days of the trip: its length, and per place its days and dates. */
   schedule?: { total: number; rows: { days?: number; when: string }[] };
   problem?: { field: string; text: string; row?: number } | null;
-  fixed?: boolean;
+  /** By name, the places an edited trip has a position for. Without a match it is only a guess. */
+  guesses?: object;
 }) {
   const [answer, setAnswer] = useState<{ to: string; search: Search }>();
   const [active, setActive] = useState(-1);
@@ -184,6 +195,14 @@ export default function DestinationPicker({
     setNote(`Added ${next.slice(places.length).map((p) => p.city).join(', ')}.`);
   };
 
+  const pick = (match: FoundPlace) => {
+    const row = rowToFill(places, match);
+    if (row < 0) return add(addPicked(places, match));
+    onPlaces(places.map((p, i) => (i === row ? { ...p, match } : p)));
+    onText('');
+    setNote(`Found ${places[row].city}.`);
+  };
+
   const remove = (index: number) => {
     stopSearch.current();
     onPlaces(places.filter((_, i) => i !== index));
@@ -218,9 +237,10 @@ export default function DestinationPicker({
       // Always, so a second press never creates the trip by accident.
       e.preventDefault();
       const picked = open && options[active];
-      const refused = picked ? undefined : typedNameProblem(text);
+      if (picked) return pick(picked);
+      const refused = typedNameProblem(text);
       if (refused) return setNote(refused);
-      const next = picked ? addPicked(places, picked) : addTyped(places, text);
+      const next = addTyped(places, text);
       if (next.length > places.length) add(next);
     } else if (e.key === 'Escape') {
       e.preventDefault();
@@ -236,10 +256,6 @@ export default function DestinationPicker({
 
   return (
     <div className="flex flex-col gap-1">
-      {fixed ? (
-        <p className="pr pr--lo">Destinations</p>
-      ) : (
-      <>
       <label htmlFor={INPUT_ID} className="pr pr--lo">
         Destinations (comma-separated)
       </label>
@@ -291,7 +307,7 @@ export default function DestinationPicker({
                 id={`${listId}-${i}`}
                 role="option"
                 aria-selected={i === active}
-                onClick={() => add(addPicked(places, place))}
+                onClick={() => pick(place)}
                 className={`min-h-tap cursor-pointer break-words px-3 py-2.5 text-t-body border-b-hair border-[color:hsl(var(--border))] last:border-b-0 ${i === active ? 'bg-[rgb(62_216_255_/_0.10)] text-ink-hi shadow-[inset_3px_0_0_hsl(var(--accent))]' : 'text-ink-hi hover:bg-white/5'}`}
               >
                 {place.name} <span className="text-t-sm text-ink-mid">{detailOf(place)}</span>
@@ -300,8 +316,6 @@ export default function DestinationPicker({
           </ul>
         )}
       </div>
-      </>
-      )}
       {problem?.field === 'places' && <ProblemText text={problem.text} />}
       <p role="status" data-testid="destination-status" className="text-t-sm text-ink-mid">
         {note || (search ? searchText(search) : listed ? `Commas separate places. This adds ${listed}.` : '')}
@@ -326,7 +340,9 @@ export default function DestinationPicker({
                 <span className="text-t-sm text-ink-mid">
                   {match
                     ? restOf(city, match)
-                    : `Not found yet. No weather, map position or time zone until it is.${online ? '' : ' We look it up when you are online.'}`}
+                    : Object.prototype.hasOwnProperty.call(guesses, city)
+                      ? 'Best guess. Search for it again to set its country and time zone.'
+                      : `Not found yet. No weather, map position or time zone until it is.${online ? '' : ' We look it up when you are online.'}`}
                 </span>
               </span>
               {schedule && i < places.length - 1 && (
@@ -374,23 +390,18 @@ export default function DestinationPicker({
                     <ArrowUp className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
-                {!fixed && (
-                  <button type="button" aria-label={`Remove ${city}`} onClick={() => remove(i)} className={ROW_BUTTON}>
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                )}
+                <button type="button" aria-label={`Remove ${city}`} onClick={() => remove(i)} className={ROW_BUTTON}>
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
               </span>
               {i === problemRow && problem && <ProblemText text={problem.text} />}
             </li>
           ))}
         </ol>
       )}
-      {(!fixed || places.length > 1) && (
-        <p id={`${INPUT_ID}-hint`} className="text-t-sm text-ink-lo">
-          {hint}
-        </p>
-      )}
-      {!fixed && (
+      <p id={`${INPUT_ID}-hint`} className="text-t-sm text-ink-lo">
+        {hint}
+      </p>
       <p className="pr pr--lo">
         Place search by{' '}
         <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className={CREDIT_LINK}>
@@ -401,7 +412,6 @@ export default function DestinationPicker({
           GeoNames
         </a>
       </p>
-      )}
     </div>
   );
 }

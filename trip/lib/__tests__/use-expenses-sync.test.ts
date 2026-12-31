@@ -51,6 +51,8 @@ vi.mock('@/lib/token-auth', async (importOriginal) => {
 import { useExpenses } from '@/hooks/use-expenses';
 import { sanitizeExpenses } from '@/core/budget/expenses';
 import { STORAGE_KEYS } from '@/core/storage/gateway';
+import { mergeItems } from '@/core/sync/merge-items';
+import { expensesSyncPort } from '@/lib/expenses-ports';
 
 interface HookHandle {
   current: ExpenseStore;
@@ -182,6 +184,54 @@ describe('SYNC ON — stamping + attribution + tombstone + live-filter + fresh-i
     expect(live[0].createdBy).toBe('Alex');
     // The original tombstone is still on disk (so the delete keeps propagating to peers).
     expect(rawOnDisk().find((e) => e.id === original.id)?.deleted).toBe(true);
+    h.unmount();
+  });
+
+  it('pinCurrency marks and stamps only live rows of the leg without a currency, in one push', async () => {
+    const hlc = '000000000005000:000000:peer';
+    const row = (id: string, over: Partial<Expense>): Expense => ({
+      id, leg: 'nepal', category: 'food', amount: 10, createdAt: 't', rev: 1, hlc, createdBy: 'Rina', updatedBy: 'Rina', ...over,
+    });
+    const rows = [
+      row('old', {}),
+      row('second', {}),
+      row('marked', { currency: 'USD' }),
+      row('deleted', { deleted: true }),
+      row('elsewhere', { leg: 'japan' }),
+    ];
+    localStorage.setItem(STORAGE_KEYS.expenses, JSON.stringify(rows));
+    const push = vi.spyOn(expensesSyncPort, 'push');
+    const h = renderExpenses();
+    await h.run((s) => expect(s.pinCurrency('nepal', 'NPR')).toBe(true));
+
+    const after = rawOnDisk();
+    expect(after.slice(2)).toEqual(rows.slice(2));
+    for (const [i, e] of after.slice(0, 2).entries()) {
+      expect(e).toEqual({ ...rows[i], currency: 'NPR', rev: 2, hlc: e.hlc });
+      expect(e.hlc! > hlc).toBe(true);
+    }
+    expect(push).toHaveBeenCalledTimes(1);
+
+    // An edit made elsewhere after this one stays.
+    const theirs = { ...after[0], amount: 99, rev: 3, hlc: `9${after[0].hlc!.slice(1)}` };
+    for (const merged of [mergeItems(after, [theirs]), mergeItems([theirs], after)]) {
+      expect(merged.find((e) => e.id === 'old')).toEqual(theirs);
+    }
+
+    await h.run((s) => expect(s.pinCurrency('nepal', 'JPY')).toBe(true));
+    expect(rawOnDisk()).toEqual(after);
+    expect(push).toHaveBeenCalledTimes(1);
+    h.unmount();
+  });
+
+  it('pinCurrency says when the write was refused', async () => {
+    localStorage.setItem(STORAGE_KEYS.expenses, JSON.stringify([{ id: 'old', leg: 'nepal', category: 'food', amount: 10, createdAt: 't' }]));
+    const h = renderExpenses();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    await h.run((s) => expect(s.pinCurrency('nepal', 'NPR')).toBe(false));
+    expect(rawOnDisk()[0]).not.toHaveProperty('currency');
     h.unmount();
   });
 });

@@ -1,6 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { legsWithMoney } from '@/core/budget/expenses';
+import { convertLegBudget, currencyDigits, type CurrencyCode } from '@/core/budget/model';
+import { loadBudget, loadExpenses } from '@/core/budget/storage';
 import { formatDate } from '@/core/dates/trip-dates';
 import { dayAnchorStore, shareInboxStore } from '@/core/storage/gateway';
 import { PLACEHOLDER_DATE } from '@/core/trips/custom';
@@ -8,22 +11,28 @@ import {
   applyRemoteTripMeta,
   editTripConfig,
   getKnownTrip,
+  setTripConfig,
   TRIP_DAYS_MAX,
   type TripConfigBlock,
 } from '@/core/trips/registry';
-import { ProblemText } from '@/components/destination-picker';
+import { addTyped, ProblemText, typedNameProblem, type ChosenPlace } from '@/components/destination-picker';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import TripFields from '@/components/trip-fields';
+import { useBudget } from '@/hooks/use-budget';
+import { useExpenses } from '@/hooks/use-expenses';
+import { rateDateText, useRates } from '@/hooks/use-rates';
 import { isRemoteConfigured } from '@/lib/firebase-config';
 import { loadPlans } from '@/lib/itinerary-storage';
 import { selectTripBookings } from '@/lib/trip-bookings';
 import {
   addDaysIso,
   configToDraft,
+  draftCountries,
   draftProblem,
   editedConfig,
+  onLatest,
   spanDays,
-  type DraftProblem,
+  type DraftCountry,
   type TripDraft,
 } from '@/lib/trip-draft';
 
@@ -54,8 +63,19 @@ function moveDeviceDays(newDay: (day: string) => string): void {
 }
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+const amountIn = (n: number, cur: CurrencyCode) =>
+  `${n.toLocaleString('en-US', { maximumFractionDigits: currencyDigits(cur) })} ${cur}`;
 
-/** Changes the dates of the trip that is open. `onSaved` gets the stored config once the plans have moved. */
+/** The last place shows no number of days, so one that is added after it shares them instead of getting none. */
+const withPlaces = <D extends TripDraft>(draft: D, places: ChosenPlace[]): D => ({
+  ...draft,
+  places:
+    places.length > draft.places.length
+      ? places.map((p, i) => (i === draft.places.length - 1 ? { ...p, days: undefined } : p))
+      : places,
+});
+
+/** Changes the dates, places and currencies of the trip that is open. `onSaved` gets the stored config at the end. */
 export default function TripEdit({
   tripId,
   config,
@@ -68,10 +88,12 @@ export default function TripEdit({
   onSaved: (config: TripConfigBlock) => Promise<void>;
 }) {
   const { plans, moveItemsTo } = useItineraryContext();
+  const { expenses, pinCurrency } = useExpenses();
+  const { model: budget, commit: commitBudget } = useBudget();
   const [draft, setDraft] = useState(() => configToDraft(config));
   /** The person's own choice; without one the plans move when the trip keeps its length. */
   const [move, setMove] = useState<boolean>();
-  const [problem, setProblem] = useState<DraftProblem | { field: 'form'; text: string } | null>(null);
+  const [problem, setProblem] = useState<{ field: string; text: string; row?: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const changedElsewhere = useRef(false);
   const endByHand = useRef(false);
@@ -96,6 +118,30 @@ export default function TripEdit({
     .map(newDay)
     .filter((day) => (undated ? day !== PLACEHOLDER_DATE : dated && (day < start || day > end))).length;
 
+  const money = useMemo(() => legsWithMoney(expenses, budget), [expenses, budget]);
+  const { rates, asOf, loading } = useRates(
+    budget.rates,
+    draftCountries(draft, money).flatMap((c) => (c.id && c.was && money.has(c.id) ? [c.was, c.currency] : [])),
+  );
+  const noRate = (c: DraftCountry) =>
+    loading
+      ? 'Getting the rate. Try again in a moment.'
+      : `There is no rate between ${c.was} and ${c.currency}. Type one in Settings, or clear this country’s budget first.`;
+  const currencyNote = (c: DraftCountry): string => {
+    if (!c.id || !c.was) return '';
+    const next = convertLegBudget(budget, c.id, c.was, c.currency, rates);
+    if (next === budget) return '';
+    if (!next) return loading ? 'Getting the rate…' : noRate(c);
+    const dated = rateDateText([asOf[c.was], asOf[c.currency]], false);
+    const rate = dated ? `at the ${dated.replace('Rate', 'rate')}` : 'at the rate saved with this trip';
+    const total = budget.legBudgets[c.id] ?? 0;
+    const parts = Object.keys(next.categoryBudgets[c.id] ?? {}).length;
+    const byCategory = `${parts} category ${plural(parts, 'budget is', 'budgets are')} converted`;
+    if (!(total > 0)) return `${byCategory} from ${c.was} to ${c.currency}, ${rate}.`;
+    const becomes = `The budget of ${amountIn(total, c.was)} becomes ${amountIn(next.legBudgets[c.id], c.currency)}, ${rate}.`;
+    return parts > 0 ? `${becomes} ${byCategory} too.` : becomes;
+  };
+
   const edit = (change: Partial<TripDraft>) => {
     const next = { ...change };
     if (change.end !== undefined) endByHand.current = true;
@@ -103,6 +149,7 @@ export default function TripEdit({
     if (stored.start && !endByHand.current && change.start && change.start >= '1000') {
       next.end = addDaysIso(change.start, spanDays(stored.start, stored.end!) - 1);
     }
+    if (next.places) next.places = withPlaces(draft, next.places).places;
     setDraft((d) => ({ ...d, ...next }));
     setProblem(null);
   };
@@ -116,29 +163,53 @@ export default function TripEdit({
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    const found = draftProblem(draft);
+    // Typed names count too, so they go into the list, where their days can be changed.
+    const ready = typedNameProblem(draft.text)
+      ? draft
+      : { ...withPlaces(draft, addTyped(draft.places, draft.text)), text: '' };
+    setDraft(ready);
+    const found = draftProblem(ready);
     if (found) return setProblem(found);
-    if (editedConfig(draft) === stored) return close();
+    if (editedConfig(ready, stored, money) === stored) return close();
     setProblem(null);
     setSaving(true);
     await readSharedCopy(tripId);
+    const refuse = (field: string, text: string) => {
+      setSaving(false);
+      setProblem({ field, text });
+    };
     const now = getKnownTrip(tripId)?.config;
     if (now && now.updatedAt !== stored.updatedAt) {
       changedElsewhere.current = true;
       endByHand.current = false;
       setDraft(configToDraft(now));
       setMove(undefined);
-      setSaving(false);
-      return setProblem({
-        field: 'form',
-        text: 'Someone changed this trip while you were editing. Their dates are shown now. Check them and save again.',
-      });
+      return refuse(
+        'form',
+        'Someone changed this trip while you were editing. Their dates and places are shown now. Check them and save again.',
+      );
     }
-    const next = editedConfig(draft, now);
-    const kept = next && editTripConfig(tripId, next);
-    if (!kept) {
-      setSaving(false);
-      return setProblem({ field: 'form', text: 'Could not save. Please try again.' });
+
+    // From here to the last write without a wait, so that no money can arrive in between.
+    const failed = () => refuse('form', 'Could not save. Please try again.');
+    const budgetNow = loadBudget();
+    const moneyNow = legsWithMoney(loadExpenses(), budgetNow);
+    const next = editedConfig(ready, now, moneyNow);
+    if (!now || !next) return failed();
+    if (next === stored) return close();
+    const changed = draftCountries(onLatest(ready, now), moneyNow).filter((c) => c.id && c.was);
+    const converted = (model: typeof budget, c: DraftCountry) => convertLegBudget(model, c.id!, c.was!, c.currency, rates);
+    const refused = changed.find((c) => !converted(budgetNow, c));
+    if (refused) return refuse(`currency-${refused.key}`, noRate(refused));
+    if (!changed.every((c) => pinCurrency(c.id!, c.was!))) return failed();
+    const kept = editTripConfig(tripId, next);
+    if (!kept) return failed();
+    if (
+      changed.some((c) => converted(budgetNow, c) !== budgetNow) &&
+      !commitBudget((model) => changed.reduce((m, c) => converted(m, c) ?? m, model))
+    ) {
+      setTripConfig(tripId, now, false); // the old currency goes back with the old amounts
+      return failed();
     }
     const moves = loadPlans().flatMap(({ date, items }) =>
       items
@@ -153,14 +224,15 @@ export default function TripEdit({
   return (
     <form onSubmit={save} data-testid="trip-edit" className="border-y-2 border-border bg-surface-low px-gut py-4">
       <h3 ref={titleRef} tabIndex={-1} className="pr pr--l text-ink-hi outline-none">
-        Edit dates
+        Edit trip
       </h3>
       <div className="mt-3 flex flex-col gap-3">
         <TripFields
           draft={draft}
           onDraft={edit}
           problem={problem}
-          fixed
+          money={money}
+          currencyNote={currencyNote}
         >
           <div className="flex flex-col gap-1">
             {shift !== 0 && withDay.length > 0 && (
