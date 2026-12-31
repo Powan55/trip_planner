@@ -5434,7 +5434,6 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** bookings are imported from email, or need attachments or their own access rules.
 
-### D-923 · Amends D-278, D-279, D-403; cites D-374, D-671 · A plan item takes its pin from the saved place it links to, and only the built-in trip loads the built-in place list (issue #1228, 2026-12-31)
 ### D-919 · Replaces D-009, D-072, D-291, D-334, and D-235 section 2; will end D-294; amends D-245, D-606, D-676; keeps D-100, D-246, D-515 · Light and dark themes, and a colour for each trip (issue #1238, 2026-12-31)
 
 **Decision.** The app will have a light and a dark theme; only the dark one is built. Controls are neutral: a button is the text colour with page-coloured text, and focus is a blue ring with a gap. Colour belongs to trips. Each trip will get one of seven named colours for its line, stations and cover, in place of country colours. There are two text tones instead of three, and one typeface, Archivo.
@@ -5461,7 +5460,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** the last screen is converted, which opens the switch; or a trip needs more than one colour.
 
-### D-923 · Amends D-278, D-279 · Only the built-in trip loads the built-in place list (issue #1228, 2026-12-31)
+### D-923 · Amends D-278, D-279, D-403; cites D-374, D-671 · A plan item takes its pin from the saved place it links to, and only the built-in trip loads the built-in place list (issue #1228, 2026-12-31)
 
 **Saved places.** An item added from a saved place already stores `sourceId: 'myplace-' + id`. The maps now read it. An item's own pin comes first, then the saved place, then the built-in trip's place list, then the day's city. The coordinate is no longer copied onto the item, so the pin follows the place, and a coordinate on an item means it was set there.
 
