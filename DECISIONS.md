@@ -5486,11 +5486,11 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Not an edit.** Finding a city's location still changes no stamp and is not pushed (D-916). A new trip's config has stamp 0, so the first edit always counts.
 
-**Older versions.** A version that renames a trip from an old copy can no longer bring back old dates. It does not see a date change until it is updated.
+**Older versions.** A version that renames a trip from an old copy can still put old dates in the shared document; the next device that opens the trip with newer ones puts them back. It does not see a date change until it is updated. If v7.10.3 renames an edited trip, the shared copy loses its legs until the next edit.
 
 **Why.** One stamp for name and config meant that a rename from an old copy restored old dates for everyone.
 
-**Limits.** Of two config edits made offline at the same time, the later one wins whole. A trip really named "Shared trip" is still skipped by the retry queue, as before.
+**Limits.** Of two config edits made offline at the same time, the later one wins whole.
 
 **Changes if:** two people often edit the same trip at once.
 

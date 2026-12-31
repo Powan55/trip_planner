@@ -266,11 +266,13 @@ export default function TripsHub() {
     const name = tidyTripName(renameValue);
     if (name) {
       renameKnownTrip(id, name);
-      // Name only, unless our config may not have reached the server: then this push is what gives
-      // joiners the dates. It never replaces a later config there; the write decides per part.
+      // The name always goes alone, so two quick renames land in the order they were made. A config
+      // that may not have reached the server follows through the queue: joiners need its dates.
       const owed = readTripSyncQueue().meta.includes(id);
       // Stays on the page, so fire-and-forget is correct here.
-      void pushMetaFor(id, name, owed ? getKnownTrip(id)?.config : undefined);
+      void pushMetaFor(id, name)
+        .then(() => (owed ? import('@/lib/trips-remote').then((m) => m.flushPendingTripSync()) : undefined))
+        .catch((err) => console.warn('[trips-hub] trip meta retry unavailable:', err));
       void pushSyncList();
     }
     setTrips(listKnownTrips());

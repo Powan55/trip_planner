@@ -2,6 +2,11 @@
 // Two devices, each with its own localStorage, over one Firestore: a rename on one and a change of
 // dates on the other both survive, in any order and whoever was offline.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { act } from 'react-dom/test-utils';
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Data = Record<string, unknown>;
 type Ref = { path: string };
@@ -20,6 +25,8 @@ let writes = 0;
 let online = true;
 /** While set, a push waits here before it reads or writes anything. */
 let hold: Promise<void> | null = null;
+/** Plain writes land in the order they were made. A transaction does not wait for them. */
+let line: Promise<void> = Promise.resolve();
 
 function set(ref: Ref, data: Data, { merge, mergeFields }: SetOptions = {}): void {
   writes += 1;
@@ -28,19 +35,18 @@ function set(ref: Ref, data: Data, { merge, mergeFields }: SetOptions = {}): voi
   else docs.set(ref.path, merge ? deepMerge(old, clone(data)) : clone(data));
 }
 const snapshot = (ref: Ref) => ({ exists: () => docs.has(ref.path), data: () => clone(docs.get(ref.path)) });
-async function reach(): Promise<void> {
-  if (!online) throw new Error('unavailable');
-  await hold;
-}
 const fs = {
   doc: (_db: unknown, ...segs: string[]) => ({ path: segs.join('/') }),
   getDoc: async (ref: Ref) => snapshot(ref),
   setDoc: async (ref: Ref, data: Data, opts?: SetOptions) => {
-    await reach();
-    set(ref, data, opts);
+    if (!online) throw new Error('unavailable');
+    const held = hold;
+    line = line.then(() => held ?? undefined).then(() => set(ref, data, opts));
+    return line;
   },
   runTransaction: async (_db: unknown, fn: (tx: unknown) => Promise<void>) => {
-    await reach();
+    if (!online) throw new Error('unavailable');
+    await hold;
     return fn({ get: async (ref: Ref) => snapshot(ref), set });
   },
 };
@@ -52,6 +58,10 @@ vi.mock('@/lib/firebase-config', async (orig) => ({
   ...(await orig<typeof import('@/lib/firebase-config')>()),
   isRemoteConfigured: () => true,
   isTripRemoteConfigured: () => true,
+}));
+vi.mock('@/lib/token-auth', async (orig) => ({
+  ...(await orig<typeof import('@/lib/token-auth')>()),
+  getActiveTraveler: () => ({ name: 'Alex', token: 'tok-alex' }),
 }));
 
 import { fetchTripMeta, flushPendingTripSync, pushTripMeta } from '@/lib/trips-remote';
@@ -65,11 +75,13 @@ import {
   readTripSyncQueue,
   renameKnownTrip,
   setTripConfig,
+  SHARED_NAME,
   type TripConfigBlock,
 } from '@/core/trips/registry';
 import { tripMetaSelfHealGuard } from '@/core/storage/gateway';
 import { resolveAndCacheCityCoords } from '@/lib/city-geocode';
 import { runTripMetaSelfHeal } from '@/components/itinerary-provider';
+import TripsHub from '@/components/trips-hub';
 
 const ID = '11111111-2222-4333-8444-555566667777';
 const META = `trips/${ID}/meta/info`;
@@ -145,6 +157,14 @@ async function everywhere(): Promise<unknown[]> {
   }
   return [...out, [stored().name, stored().config.start]];
 }
+function holdPushes(): () => void {
+  let release!: () => void;
+  hold = new Promise<void>((r) => (release = r));
+  return () => {
+    hold = null;
+    release();
+  };
+}
 const thrice = <T,>(v: T): T[] => [v, v, v];
 
 beforeEach(async () => {
@@ -155,6 +175,7 @@ beforeEach(async () => {
   docs.clear();
   online = true;
   hold = null;
+  line = Promise.resolve();
   images = {};
   current = 'A';
   joinTrip(ID, 'Andes');
@@ -250,8 +271,7 @@ describe('an edit made while a push is on its way stays queued', () => {
     ['config', pushConfig],
     ['rename', () => rename('Andes 2027')],
   ])('%s', async (_kind, push) => {
-    let release!: () => void;
-    hold = new Promise<void>((r) => (release = r));
+    const release = holdPushes();
     const first = push();
     await tick();
     online = false;
@@ -267,6 +287,24 @@ describe('an edit made while a push is on its way stays queued', () => {
     expect(readTripSyncQueue().meta).toEqual([]);
   });
 
+  it('retry', async () => {
+    online = false;
+    await moveTo('2027-05-11');
+    online = true;
+    const release = holdPushes();
+    const flush = flushPendingTripSync();
+    await tick();
+    editTripConfig(ID, { ...trip().config!, start: '2027-05-12' });
+    queueTripMeta(ID);
+    release();
+    await flush;
+    expect(stored().config.start).toBe('2027-05-11');
+    expect(readTripSyncQueue().meta).toEqual([ID]);
+
+    await flushPendingTripSync();
+    expect(stored().config.start).toBe('2027-05-12');
+  });
+
   it('a rename sent while dates are still waiting does not clear them', async () => {
     online = false;
     await moveTo('2027-05-11');
@@ -277,7 +315,81 @@ describe('an edit made while a push is on its way stays queued', () => {
   });
 });
 
+describe('two renames in a row on the trips page', () => {
+  it('the second wins when the first is slow to land', async () => {
+    const hub = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(hub);
+    await act(async () => root.render(createElement(TripsHub)));
+    const renameInHub = async (from: string, to: string) => {
+      await act(async () => hub.querySelector<HTMLElement>(`[aria-label="Rename ${from}"]`)!.click());
+      const input = hub.querySelector<HTMLInputElement>('[data-testid^="trips-hub-rename-input-"]')!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, to);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => {
+        input.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        await tick();
+      });
+    };
+    const release = holdPushes();
+    await renameInHub('Andes', 'First');
+    hold = null; // only the first one is slow
+    await renameInHub('First', 'Second');
+    release();
+    await act(() => vi.waitFor(() => expect(readTripSyncQueue().meta).toEqual([])));
+    act(() => root.unmount());
+    hub.remove();
+    expect(await everywhere()).toEqual(thrice(['Second', '2027-05-01']));
+  });
+});
+
+describe('a trip really named like the placeholder', () => {
+  beforeEach(() => rename(SHARED_NAME));
+
+  it('sends new dates made offline', async () => {
+    online = false;
+    await moveTo('2027-05-11');
+    online = true;
+    await flushPendingTripSync();
+    expect(stored().config.start).toBe('2027-05-11');
+  });
+
+  it('sends newer dates at start-up', async () => {
+    editTripConfig(ID, { ...trip().config!, start: '2027-05-02' });
+    tripMetaSelfHealGuard.markRun(ID);
+    runTripMetaSelfHeal();
+    await vi.waitFor(() => expect(stored().config.start).toBe('2027-05-02'));
+  });
+
+  it('is published when it was made offline, and one without a config is not', async () => {
+    docs.clear();
+    queueTripMeta(ID);
+    await flushPendingTripSync();
+    expect(stored()).toMatchObject({ name: SHARED_NAME, config: CONFIG });
+
+    const joined = '33333333-2222-4333-8444-555566667777';
+    joinTrip(joined);
+    queueTripMeta(joined);
+    await flushPendingTripSync();
+    expect(docs.has(`trips/${joined}/meta/info`)).toBe(false);
+    expect(readTripSyncQueue().meta).toEqual([]);
+  });
+});
+
 describe('the shared document', () => {
+  it('gets the dates when it holds only a name', async () => {
+    docs.set(META, { name: 'Andes', updatedAt: trip().updatedAt });
+    await pushConfig();
+    expect(stored().config).toEqual(CONFIG);
+  });
+
+  it('takes a plain rename without leaving the trip queued', async () => {
+    await rename('Andes 2027');
+    expect(stored()).toMatchObject({ name: 'Andes 2027', config: CONFIG });
+    expect(readTripSyncQueue().meta).toEqual([]);
+  });
+
   it('keeps a later config this version cannot read', async () => {
     const unreadable = { shape: 'new', updatedAt: Date.now() + 60_000 };
     docs.set(META, { ...stored(), config: unreadable });

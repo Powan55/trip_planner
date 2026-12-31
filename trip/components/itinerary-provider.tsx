@@ -298,7 +298,7 @@ export function runTripMetaSelfHeal(): () => void {
       const local = getKnownTrip(activeId);
       const nameNewer = (local?.updatedAt ?? 0) > (remote.updatedAt ?? 0);
       const configNewer = !!local?.config && !!remote.config && local.config.updatedAt > remote.config.updatedAt;
-      if (local && local.name !== SHARED_NAME && (nameNewer || configNewer)) {
+      if (local && (configNewer || (nameNewer && local.name !== SHARED_NAME))) {
         void import('@/lib/trips-remote').then(({ pushTripMeta }) =>
           pushTripMeta(activeId, { name: local.name, config: local.config, updatedAt: local.updatedAt }),
         );

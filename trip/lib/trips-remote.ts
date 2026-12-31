@@ -144,8 +144,8 @@ export function flushPendingTripSync(): Promise<void> {
     for (const id of q.meta) {
       if (isTripMetaDenied(id)) continue;
       const k = getKnownTrip(id);
-      // Forgotten, or a placeholder name the self-heal would not push either: nothing to send.
-      if (!k || id === DEFAULT_TRIP_ID || !isSafeTripSegment(id) || k.name === SHARED_NAME) {
+      // Forgotten, or only a placeholder name: nothing to send.
+      if (!k || id === DEFAULT_TRIP_ID || !isSafeTripSegment(id) || (k.name === SHARED_NAME && !k.config)) {
         dropMeta(id);
         continue;
       }
