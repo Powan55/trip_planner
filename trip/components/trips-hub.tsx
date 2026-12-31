@@ -16,12 +16,14 @@ import {
   queueTripMeta,
   unsyncedEditCountFor,
   localPhotoCountFor,
-  TRIP_DAYS_MAX,
+  sanitizeTripConfig,
+  tidyTripName,
+  TRIP_NAME_MAX,
   type TripMeta,
   type TripConfigBlock,
 } from '@/core/trips/registry';
 import { VIBES, NO_VIBE } from '@/core/trips/custom';
-import { LOCAL_CURRENCIES, type CurrencyCode } from '@/core/budget/model';
+import { firstChars } from '@/core/text';
 import { formatDateLong } from '@/core/dates/trip-dates';
 import {
   getActiveTripId,
@@ -33,8 +35,10 @@ import {
 import { useActiveTraveler } from '@/hooks/use-active-traveler';
 import { withBasePath } from '@/lib/utils';
 import { isRemoteConfigured } from '@/lib/firebase-config';
-import { resolveAndCacheCityCoords, withPlace } from '@/lib/city-geocode';
-import DestinationPicker, { addTyped, type ChosenPlace } from '@/components/destination-picker';
+import { resolveAndCacheCityCoords } from '@/lib/city-geocode';
+import { draftConfig, draftProblem, isoLocal, type TripDraft } from '@/lib/trip-draft';
+import { addTyped, ProblemText } from '@/components/destination-picker';
+import TripFields from '@/components/trip-fields';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -45,24 +49,6 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
-
-const pad = (n: number) => String(n).padStart(2, '0');
-/** A Date as `YYYY-MM-DD`, local time (matches the native date input's own value format). */
-const isoLocal = (d: Date): string =>
-  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-/** Today as `YYYY-MM-DD`, local time. */
-const todayIso = (): string => isoLocal(new Date());
-/** `isoDate + days`, local time. */
-const addDaysIso = (iso: string, days: number): string => {
-  const [y, m, d] = iso.split('-').map(Number);
-  return isoLocal(new Date(y, m - 1, d + days));
-};
-/** Inclusive day count of `start..end`, local time. Both must be `YYYY-MM-DD`. */
-const spanDays = (start: string, end: string): number => {
-  const [ys, ms, ds] = start.split('-').map(Number);
-  const [ye, me, de] = end.split('-').map(Number);
-  return Math.round((Date.UTC(ye, me - 1, de) - Date.UTC(ys, ms - 1, ds)) / 86_400_000) + 1;
-};
 
 /**
  * How long trip creation waits for its remote writes before navigating anyway.
@@ -140,16 +126,17 @@ export default function TripsHub() {
    * the raw value as selectable text instead of silently doing nothing. */
   const [copyFailure, setCopyFailure] = useState<{ id: string; value: string } | null>(null);
   const [createName, setCreateName] = useState('');
-  const [createStart, setCreateStart] = useState('');
-  const [createEnd, setCreateEnd] = useState('');
-  const [createPlaces, setCreatePlaces] = useState<ChosenPlace[]>([]);
-  /** What is still in the destinations box. */
-  const [createDestinations, setCreateDestinations] = useState('');
+  const [draft, setDraft] = useState<TripDraft>({
+    undated: false,
+    start: '',
+    end: '',
+    places: [],
+    text: '',
+    currencies: {},
+  });
   const [createVibe, setCreateVibe] = useState('');
-  const [createCurrency, setCreateCurrency] = useState<CurrencyCode>('USD');
-  /** The one create-form validation message, or null. A string (not a boolean) because the form now
-   * reports three distinct refusals and a shared `role="alert"` beats three of them. */
-  const [createError, setCreateError] = useState<string | null>(null);
+  /** Why the create form was refused. `field` says where it is shown: 'form' is next to the button. */
+  const [problem, setProblem] = useState<{ field: string; text: string } | null>(null);
   /**: create now awaits its remote pushes (bounded) before navigating — so the button has a
    * real pending state, and a second submit during that window must not mint a second trip. */
   const [creating, setCreating] = useState(false);
@@ -276,7 +263,7 @@ export default function TripsHub() {
 
   const saveRename = (e: React.FormEvent, id: string) => {
     e.preventDefault();
-    const name = renameValue.trim();
+    const name = tidyTripName(renameValue);
     if (name) {
       renameKnownTrip(id, name);
       // Name only, so the config others stored stays as it is, unless ours never reached the
@@ -293,54 +280,26 @@ export default function TripsHub() {
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     if (creating) return; // the button is disabled too, but Enter-in-the-field bypasses that
-    const name = createName.trim();
+    const name = tidyTripName(createName);
     if (!name) return;
-    // D2 defaults: dates → today..today+30d, vibe → NO_VIBE (D-810). Destinations have NO default:
-    // the old one was the trip NAME, and destinations[0] is the leg's `fallbackCity`, which
-    // `getCityForDate` returns for every day of the trip, which `runVisitAutocount` writes into the
-    // LIFETIME visited-cities record — outside the trip namespace and outside `wipeAllTripData()`
-    // by design (D-314). "Mum's 60th" was recorded forever as a city the user had visited.
-    const start = createStart || todayIso();
-    const end = createEnd || addDaysIso(start, 30);
-    if (end < start) {
-      setCreateError('End date must be on or after the start date.');
+    const found = draftProblem(draft);
+    if (found) {
+      // Typed names count too, so they go into the list, where their days can be changed.
+      if (found.field === 'days') setDraft({ ...draft, places: addTyped(draft.places, draft.text), text: '' });
+      setProblem(found);
       return;
     }
-    if (spanDays(start, end) > TRIP_DAYS_MAX) {
-      setCreateError(`A trip can cover at most ${TRIP_DAYS_MAX} days (about two years).`);
-      return;
-    }
-    const places = addTyped(createPlaces, createDestinations);
-    const destinations = places.map((p) => p.city);
-    if (destinations.length === 0) {
-      setCreateError('Add at least one destination.');
-      return;
-    }
-    setCreateError(null);
-    const vibe = createVibe || NO_VIBE;
+    const failed = { field: 'form', text: 'Could not create the trip. Please try again.' };
+    // Cleaned before anything is written, and pushed as stored.
+    const config = sanitizeTripConfig(draftConfig(draft, createVibe || NO_VIBE));
+    if (!config) return setProblem(failed);
+    setProblem(null);
     const id = crypto.randomUUID();
-    // #1052 — split the span evenly: destination i begins on day floor(i * days / count).
-    const days = spanDays(start, end);
-    // More cities than days: only the first `days` get a day, so no two share a date.
-    const cities = destinations.slice(0, days);
-    const typed: TripConfigBlock = {
-      start,
-      end,
-      destinations,
-      vibe,
-      currency: createCurrency,
-      stops: cities.map((city, i) => ({
-        date: addDaysIso(start, Math.floor((i * days) / cities.length)),
-        city,
-      })),
-      updatedAt: 0, // setTripConfig stamps its own updatedAt
-    };
-    const config = places.reduce((c, p) => (p.match ? withPlace(c, p.city, p.match, true) : c), typed);
     markTripCreatedHere(id);
     // D-546 — same result check as join()/switchTo(): a minted uuid should always land, but
     // if it doesn't, surface the create error instead of pushing config for a trip nothing switched to.
     if (!joinTrip(id, name)) {
-      setCreateError('Could not create the trip. Please try again.');
+      setProblem(failed);
       return;
     }
     setTripConfig(id, config);
@@ -362,7 +321,7 @@ export default function TripsHub() {
           Promise.allSettled([pushMetaFor(id, name, config), pushSyncList()]),
         ),
         // Typed names only. What is missed here components/city-lookup.tsx finds later.
-        resolveAndCacheCityCoords(id, destinations),
+        resolveAndCacheCityCoords(id, config.destinations),
       ],
       CREATE_PUSH_BUDGET_MS,
     );
@@ -443,7 +402,7 @@ export default function TripsHub() {
                   : // through the shared formatter, which pins 'en-US' — a bare
                     // `toLocaleDateString()` rendered `2026/8/21` on a ja-JP device next to the
                     // app's own `Aug 21, 2026`.
-                    `Joined ${formatDateLong(isoLocal(new Date(t.joinedAt)))}`;
+                    `${t.config && !t.config.start ? 'No dates yet · ' : ''}Joined ${formatDateLong(isoLocal(new Date(t.joinedAt)))}`;
               return (
                 <li
                   key={t.id}
@@ -462,8 +421,7 @@ export default function TripsHub() {
                         id={`trips-hub-rename-input-${i}`}
                         data-testid={`trips-hub-rename-input-${i}`}
                         value={renameValue}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        maxLength={40}
+                        onChange={(e) => setRenameValue(firstChars(e.target.value, TRIP_NAME_MAX))}
                         autoFocus
                         autoComplete="off"
                         className="min-h-tap min-w-0 flex-1 rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 text-t-body text-ink-hi placeholder:text-ink-lo focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
@@ -629,88 +587,22 @@ export default function TripsHub() {
                 id="trips-hub-create-name"
                 data-testid="trips-hub-create-name"
                 value={createName}
-                onChange={(e) => setCreateName(e.target.value)}
+                onChange={(e) => setCreateName(firstChars(e.target.value, TRIP_NAME_MAX))}
                 placeholder="e.g. Kerala 2027"
-                maxLength={40}
                 required
                 autoComplete="off"
                 className="min-h-tap min-w-0 rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 text-t-body text-ink-hi placeholder:text-ink-lo focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
               />
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <label htmlFor="trips-hub-create-start" className="pr pr--lo">
-                  Start date (optional, defaults to today)
-                </label>
-                <input
-                  id="trips-hub-create-start"
-                  data-testid="trips-hub-create-start"
-                  type="date"
-                  value={createStart}
-                  max={createEnd || undefined}
-                  onChange={(e) => {
-                    setCreateStart(e.target.value);
-                    setCreateError(null);
-                  }}
-                  className="min-h-tap min-w-0 rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 text-t-body text-ink-hi focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-                />
-              </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <label htmlFor="trips-hub-create-end" className="pr pr--lo">
-                  End date (optional, defaults to +30 days)
-                </label>
-                {/* min/max express the span cap natively, so the date picker cannot even offer a
-                    year that would mint 73k trip days; the `create` guard still re-checks it. */}
-                <input
-                  id="trips-hub-create-end"
-                  data-testid="trips-hub-create-end"
-                  type="date"
-                  value={createEnd}
-                  min={createStart || undefined}
-                  max={addDaysIso(createStart || todayIso(), TRIP_DAYS_MAX - 1)}
-                  onChange={(e) => {
-                    setCreateEnd(e.target.value);
-                    setCreateError(null);
-                  }}
-                  className="min-h-tap min-w-0 rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 text-t-body text-ink-hi focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-                />
-              </div>
-            </div>
-            {createError && (
-              <p role="alert" data-testid="trips-hub-create-date-error" className="err text-t-sm">
-                {createError}
-              </p>
-            )}
-
-            <DestinationPicker
-              places={createPlaces}
-              onPlaces={setCreatePlaces}
-              text={createDestinations}
-              onText={(text) => {
-                setCreateDestinations(text);
-                setCreateError(null);
+            <TripFields
+              draft={draft}
+              onDraft={(change) => {
+                setDraft((d) => ({ ...d, ...change }));
+                setProblem(null);
               }}
+              problem={problem}
             />
-
-            <div className="flex flex-col gap-1">
-              <label htmlFor="trips-hub-create-currency" className="pr pr--lo">
-                Local currency
-              </label>
-              <select
-                id="trips-hub-create-currency"
-                data-testid="trips-hub-create-currency"
-                value={createCurrency}
-                onChange={(e) => setCreateCurrency(e.target.value as CurrencyCode)}
-                className="min-h-tap min-w-0 self-start rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 text-t-body text-ink-hi focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-              >
-                {LOCAL_CURRENCIES.map((cur) => (
-                  <option key={cur} value={cur} className="bg-surface text-ink-hi">
-                    {cur}
-                  </option>
-                ))}
-              </select>
-            </div>
 
             <fieldset className="flex flex-col gap-2">
               <legend className="pr pr--lo">Vibe (optional)</legend>
@@ -736,11 +628,10 @@ export default function TripsHub() {
               </div>
             </fieldset>
 
+            {problem?.field === 'form' && <ProblemText text={problem.text} />}
             <button
               type="submit"
-              disabled={
-                !createName.trim() || (createPlaces.length === 0 && !createDestinations.trim()) || creating
-              }
+              disabled={!tidyTripName(createName) || (draft.places.length === 0 && !draft.text.trim()) || creating}
               aria-busy={creating}
               data-testid="trips-hub-create"
               className="btn self-start px-4"
@@ -788,9 +679,8 @@ export default function TripsHub() {
                 id="trips-hub-join-name"
                 data-testid="trips-hub-join-name"
                 value={joinName}
-                onChange={(e) => setJoinName(e.target.value)}
+                onChange={(e) => setJoinName(firstChars(e.target.value, TRIP_NAME_MAX))}
                 placeholder="Shared trip"
-                maxLength={40}
                 autoComplete="off"
                 className="min-h-tap min-w-0 flex-1 rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 text-t-body text-ink-hi placeholder:text-ink-lo focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
               />

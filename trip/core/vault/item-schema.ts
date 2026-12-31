@@ -1,7 +1,7 @@
 /**
  * Trip Vault — the lenient READ contract for one `ItineraryItem`.
  *
- * A LEAF module: it imports zod and nothing else in `core/`. `./schema.ts` (which needs it for
+ * A LEAF module: it imports zod and, in `core/`, only `text.ts`, which imports nothing. `./schema.ts` (which needs it for
  * `dayPlanSchema`) and `core/itinerary/model.ts` (which wraps it for the remote boundary) both
  * import it. `./schema.ts` still imports `model.ts` for `sanitizeItineraryItems`, but `model.ts`
  * no longer imports back — that is the whole reason it lives here rather than in `./schema.ts`,
@@ -22,6 +22,7 @@
  */
 import { z } from 'zod';
 import type { Booking } from '@/lib/trip-data';
+import { UNSAFE_CHARS } from '@/core/text';
 
 // Preserve Zod 3's numeric read contract; field sanitizers handle infinities.
 const readNumber = z.number().or(z.literal([Infinity, -Infinity]));
@@ -42,9 +43,6 @@ const ranged = (min: number, max: number) =>
   readNumber
     .optional()
     .transform((v) => (v !== undefined && Number.isFinite(v) && v >= min && v <= max ? v : undefined));
-
-// Control, line-break and direction characters. The zero-width joiner stays: emoji and some scripts need it.
-const UNSAFE_CHARS = /[\p{Cc}\p{Zl}\p{Zp}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
 
 // The second trim is for a cut that lands on a space; without it a second read would change the value.
 const cleanText = (v: unknown, max: number): string | undefined =>

@@ -49,6 +49,7 @@ import { TRIP_DATES, TRIP_DATES_PENDING } from '@/core/dates';
 import { PLACEHOLDER_DATE } from '@/core/trips';
 import { getTripId, isRemoteConfigured } from '@/lib/firebase-config';
 import { withBasePath } from '@/lib/utils';
+import { currencyLabel } from '@/lib/country-currency';
 import { useBudget } from '@/hooks/use-budget';
 import { rateDateText, useRates } from '@/hooks/use-rates';
 import { useItineraryContext } from '@/components/itinerary-provider';
@@ -1548,16 +1549,6 @@ function CurrencyGroup() {
       )}
     </div>
   );
-}
-
-/** "VND, Vietnamese Dong"; just the code where the browser has no name for it. */
-function currencyLabel(code: CurrencyCode): string {
-  try {
-    const name = new Intl.DisplayNames(['en'], { type: 'currency', fallback: 'none' }).of(code);
-    return name ? `${code}, ${name}` : code;
-  } catch {
-    return code;
-  }
 }
 
 /** A labelled rate input: the saved rate, or the fetched one as its placeholder, with the source below. */

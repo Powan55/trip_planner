@@ -30,24 +30,25 @@
 import { TRIP_DATES, getCityForDate } from '@/core/dates';
 import { addVisit, confirmVisit, getVisitConfirmations, markVisitCheck } from '@/core/places/visited';
 import { getStoredDefaultTripShareId } from '@/core/storage/gateway';
-import { isDefaultTrip } from '@/core/trips';
+import { getActiveTrip, isDefaultTrip } from '@/core/trips';
+import { stopForDate } from '@/core/trips/model';
 import { getActiveTripCityCoord } from '@/core/trips/registry';
 import { cityCoord } from '@/lib/city-coords';
 import { haversineKm } from '@/lib/day-anchor';
-import { ISO_COUNTRIES } from '@/lib/iso-countries';
+import { countryName } from '@/lib/iso-countries';
 import { countryLabelForDate } from '@/lib/leg-label';
 import { SHARED_TRIP_ID } from '@/lib/shared-trip';
 import { getActiveTraveler } from '@/lib/token-auth';
 import { getTripDayDate, getTodayInTrip, isClockOverridden } from '@/lib/trip-now';
 
-/** A place the visit record can hold: a display city name and its day's country LABEL. */
+/** A place the visit record can hold: a display city name and its country's display name. */
 export interface VisitPlace {
   city: string;
   /**
-   * From `countryLabelForDate`, never `legForDate(...).countryLabel` — the Dec-9 departure day is
-   * a 'nepal'-LEG day spent at JFK, so the raw leg label would write "New York / Nepal" into a
-   * permanent record. May be `''` on a custom trip, where the leg label says nothing; `addVisit`
-   * drops a blank half, so that records the city alone.
+   * On the built-in trip from `countryLabelForDate`, never `legForDate(...).countryLabel` — the Dec-9
+   * departure day is a 'nepal'-LEG day spent at JFK, so the raw leg label would write "New York /
+   * Nepal" into a permanent record. On any other trip from the stop's own country code, or `''` when
+   * the place is not certain; `addVisit` drops a blank half, so that records the city alone.
    */
   country: string;
 }
@@ -80,15 +81,18 @@ export const CITY_MATCH_KM = 75;
 export function tripPlacesThrough(throughISO: string): VisitPlace[] {
   const seen = new Set<string>();
   const places: VisitPlace[] = [];
+  const trip = getActiveTrip();
   for (const date of TRIP_DATES) {
     if (date > throughISO) break; // TRIP_DATES is ascending, so the rest are all in the future
     const city = getCityForDate(date).trim();
     const key = city.toLowerCase();
     if (!city || seen.has(key)) continue;
     seen.add(key);
-    const country = countryLabelForDate(date);
-    // A stored leg can have any name; only a real country may enter the lifetime record.
-    places.push({ city, country: isDefaultTrip() || ISO_COUNTRIES.includes(country) ? country : '' });
+    // Not from the leg: a place nobody could confirm sits on the leg of the place before it.
+    const country = isDefaultTrip()
+      ? countryLabelForDate(date)
+      : (countryName(stopForDate(trip, date)?.countryCode ?? '') ?? '');
+    places.push({ city, country });
   }
   return places;
 }
