@@ -105,7 +105,9 @@ vi.mock('firebase/firestore', () => ({
 
 import { pushBudgetMerged, subscribeRemoteBudget } from '@/lib/budget-remote';
 import { budgetSyncPort } from '@/lib/budget-ports';
-import { loadBudget } from '@/core/budget/storage';
+import { DEFAULT_BUDGET } from '@/core/budget/model';
+import { budgetStoragePort, loadBudget, saveBudget } from '@/core/budget/storage';
+import { outboxDirty } from '@/core/sync/outbox';
 import { isReadDenied, setReadDenied } from '@/core/sync/read-denied';
 import type { Firestore } from 'firebase/firestore';
 import * as fs from 'firebase/firestore';
@@ -222,7 +224,6 @@ describe('subscribe — first-snapshot DOC PRESENCE', () => {
   it('ABSENT doc → seeds from local (one write up), local untouched', async () => {
     // Local already has a nepal budget saved.
     const seeded = model({ legBudgets: { nepal: 12000, japan: 0 } });
-    const { saveBudget } = await import('@/core/budget/storage');
     saveBudget(seeded);
 
     const unsub = budgetSyncPort.subscribe();
@@ -234,6 +235,38 @@ describe('subscribe — first-snapshot DOC PRESENCE', () => {
     const written = fake.docs.get(DOC_PATH) as { fields: BudgetFields };
     expect(written.fields['legBudgets.nepal'].v).toBe(12000);
     expect(loadBudget().legBudgets.nepal).toBe(12000); // local untouched
+    unsub();
+  });
+
+  it('ABSENT doc → the empty budget is stored here as loaded, sends nothing of its own, and loses to a later peer', async () => {
+    const unsub = budgetSyncPort.subscribe();
+    await tick();
+    expect(budgetStoragePort.has()).toBe(false);
+    offline = true; // the seed fails, so any write in the log would come from storing it
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    deliverSnapshot(null);
+    await tick();
+    expect(budgetStoragePort.has()).toBe(true);
+    expect(loadBudget()).toEqual(DEFAULT_BUDGET); // unstamped
+    expect(writeLog).toEqual([]);
+    expect(outboxDirty('budget')).toEqual([]);
+
+    offline = false;
+    deliverSnapshot({ 'legBudgets.japan': { v: 31000, hlc: hlc(9000, 'peer') } });
+    await tick();
+    expect(loadBudget().legBudgets.japan).toBe(31000);
+    expect(writeLog).toEqual([]);
+    unsub();
+  });
+
+  it('ABSENT doc → a budget that is stored here keeps its bytes', async () => {
+    saveBudget(model({ legBudgets: { nepal: 12000, japan: 0 }, sync: { fieldHlc: { 'legBudgets.nepal': hlc(3000, 'me') } } }));
+    const before = JSON.stringify(localStorage);
+    const unsub = budgetSyncPort.subscribe();
+    await tick();
+    deliverSnapshot(null);
+    await tick();
+    expect(JSON.stringify(localStorage)).toBe(before);
     unsub();
   });
 

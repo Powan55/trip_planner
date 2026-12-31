@@ -179,6 +179,7 @@ export function subscribeRemoteBudget(onDead?: () => void): () => void {
               const remoteFields = budgetDocToFields(snap.data() as Record<string, unknown>);
               persistAndDispatch(fieldsToModel(mergeBudget(localFields, remoteFields)));
             } else if (first && getTripId() !== SHARED_TRIP_ID) {
+              persistAndDispatch(loadBudget()); // a stored budget, even an empty one, means it has loaded
               // Never synced → seed the doc from local. Best-effort; a failure
               // stays local-only (local is untouched, so nothing is lost).
               void pushBudgetMerged(db, fs, loadBudget()).catch((err) =>

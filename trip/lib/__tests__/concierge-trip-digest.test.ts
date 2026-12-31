@@ -58,6 +58,27 @@ function seed(plans: DayPlan[]) {
   localStorage.setItem(ITINERARY_STORAGE_KEY, JSON.stringify(plans));
 }
 
+it('names the city of the stop on a trip people made, not the one stored with the day', async () => {
+  const id = '11111111-2222-4333-8444-555566667777';
+  localStorage.clear();
+  vi.resetModules();
+  const registry = await import('@/core/trips/registry');
+  registry.joinTrip(id, 'Andes');
+  registry.setTripConfig(id, {
+    start: '2027-05-01',
+    end: '2027-05-04',
+    destinations: ['Lima', 'Cusco'],
+    vibe: 'none',
+    stops: [{ date: '2027-05-01', city: 'Lima' }, { date: '2027-05-03', city: 'Cusco' }],
+    updatedAt: 0,
+  });
+  (await import('../itinerary-storage')).savePlans([
+    { date: '2027-05-03', city: 'Lima', country: 'main', items: [{ id: 'i1', title: 'Museum', category: 'cultural' }] },
+  ]);
+  const digest = (await import('@/hooks/use-concierge-chat')).buildTripDigest();
+  expect(digest).toContain('2027-05-03 Cusco: cultural Museum #i1');
+}, 30_000);
+
 describe('buildTripDigest', () => {
   beforeEach(() => {
     localStorage.clear();

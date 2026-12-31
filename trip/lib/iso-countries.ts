@@ -29,6 +29,8 @@
 // code-unit sort exiles every accented name (Åland, Côte d'Ivoire, Curaçao, Réunion, Türkiye) to
 // the end of the list, which is exactly where a user will not look for them.
 
+import { foldPlaceName } from '@/core/places/visited';
+
 /** Every ISO 3166-1 officially-assigned country/territory, alphabetical by display name. */
 export const ISO_COUNTRIES: readonly string[] = [
   'Afghanistan',
@@ -316,4 +318,30 @@ export const ISO_COUNTRY_CODES: readonly string[] = `
 /** Our name for an alpha-2 code, or undefined for one outside ISO 3166 (XK). */
 export function countryName(code: string): string | undefined {
   return ISO_COUNTRIES[ISO_COUNTRY_CODES.indexOf(code)];
+}
+
+/**
+ * Other names people type, by code. Not Korea, Congo or America: each can mean two places.
+ * The place search knows some countries by one of these only, "Republic of Turkey" among them.
+ */
+const OTHER_NAMES: Record<string, string[]> = {
+  AE: ['UAE'],
+  CI: ['Ivory Coast'],
+  CV: ['Cape Verde'],
+  CZ: ['Czech Republic'],
+  GB: ['UK', 'Great Britain', 'Britain', 'England', 'Scotland', 'Wales', 'Northern Ireland'],
+  MO: ['Macau'],
+  NL: ['The Netherlands', 'Holland'],
+  TR: ['Republic of Turkey', 'Turkey'],
+  US: ['USA', 'US', 'United States of America'],
+};
+
+/** Our name for a code first, then the others. */
+export const countryNames = (code: string): string[] =>
+  [countryName(code), ...(OTHER_NAMES[code] ?? [])].flatMap((name) => name ?? []);
+
+/** The code of a country typed by any of its names, whatever the case. */
+export function countryCodeOf(name: string): string | undefined {
+  const typed = foldPlaceName(name);
+  return ISO_COUNTRY_CODES.find((code) => countryNames(code).some((n) => foldPlaceName(n) === typed));
 }

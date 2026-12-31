@@ -22,7 +22,7 @@
  */
 
 import type { ItineraryCategory } from '@/lib/trip-data';
-import type { CurrencyCode, Leg, Rates, SpentInput } from '@/core/budget/model';
+import type { BudgetModel, CurrencyCode, Leg, Rates, SpentInput } from '@/core/budget/model';
 import {
   BUDGET_CATEGORIES, codesWithoutRate, convert, isCurrencyCode, isLeg, legCurrency, LEGS, safeAmount,
 } from '@/core/budget/model';
@@ -246,6 +246,20 @@ export function sanitizeExpenses(value: unknown, opts: SanitizeOptions = {}): Ex
 /** What currency a row is in. A row without one is in its leg's (USD on a leg not known here). */
 export function expenseCurrency(e: Pick<Expense, 'leg' | 'currency'>): CurrencyCode {
   return isCurrencyCode(e.currency) ? e.currency : legCurrency(e.leg);
+}
+
+/** The legs that hold an expense or a budget. */
+export function legsWithMoney(expenses: readonly Expense[], budget: BudgetModel): Set<Leg> {
+  const budgets = [
+    ...Object.entries(budget.legBudgets),
+    ...Object.entries(budget.categoryBudgets).flatMap(([leg, amounts]) =>
+      Object.values(amounts ?? {}).map((amount): [Leg, number] => [leg, amount]),
+    ),
+  ];
+  return new Set([
+    ...expenses.filter((e) => e.deleted !== true).map((e) => e.leg),
+    ...budgets.filter(([, amount]) => amount > 0).map(([leg]) => leg),
+  ]);
 }
 
 /** A row's amount in its leg's currency (USD on a leg not known here); `null` without a rate. */

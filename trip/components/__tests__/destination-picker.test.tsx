@@ -37,6 +37,10 @@ const REPLIES: Record<string, unknown[]> = {
     row('Springfield', 'Missouri', 'US', 'America/Chicago', 37.21533, -93.29824),
     row('Springfield', 'Illinois', 'US', 'America/Chicago', 39.80172, -89.64371),
   ],
+  Peru: [
+    row('Peru', undefined, 'PE', 'America/Lima', -10, -75.25, 'PCLI'),
+    row('Peru', 'Indiana', 'US', 'America/Indiana/Indianapolis', 40.75365, -86.06888, 'PPLA2'),
+  ],
   'Hong Kong': [
     row('Hong Kong', undefined, 'HK', 'Asia/Hong_Kong', 22.27832, 114.17469, 'PPLC'),
     row('Hong Kong', undefined, 'HK', 'Asia/Hong_Kong', 22.25, 114.16667, 'PCLS'),
@@ -156,19 +160,42 @@ describe('picking a destination', () => {
     expect(config.stops?.map((s) => s.lat)).toEqual([37.21533, 39.80172, 37.21533]);
   });
 
-  it('gives a picked place its own name when the same one was typed before', async () => {
-    await type('Springfield');
+  it('fills in the name that was typed before, and keeps its place in the list and its days', async () => {
+    await type('springfield, Lima');
+    await press('Enter');
+    const days = document.querySelector<HTMLInputElement>('input[type="number"]')!;
+    await act(async () => setValue(days, '5'));
+    await search('Springfield');
+    await press('ArrowUp');
+    await press('Enter');
+    expect(chosen()[0]).toBe('springfield Illinois, United States');
+    expect(chosen()).toHaveLength(2);
+    expect(document.querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe('5');
+    expect(status()).toBe('Found springfield.');
+    expect(box().value).toBe('');
+  });
+
+  it('gives a picked place its own name when the same one was typed twice, or found somewhere else', async () => {
+    await type('Springfield, Springfield');
     await press('Enter');
     await search('Springfield');
     await press('ArrowUp');
     await press('Enter');
-    expect(chosen()[0]).toContain('Not found yet.');
-    expect(chosen()[1]).toBe('Springfield, Illinois United States');
+    expect(chosen().slice(0, 2).every((c) => c!.includes('Not found yet.'))).toBe(true);
+    expect(chosen()[2]).toBe('Springfield, Illinois United States');
   });
 
   it('shows one line for places that read the same, and none for one that does not say where it is', async () => {
     await search('Hong Kong');
     expect(options()).toEqual(['Hong Kong Hong Kong']);
+  });
+
+  it('offers no country and reads none in a typed name: a plan needs a place to stay', async () => {
+    await search('Peru');
+    expect(options()).toEqual(['Peru Indiana, United States']);
+    await press('Enter');
+    expect(chosen()[0]).toMatch(/^Peru Not found yet\./);
+    expect((await createTrip()).stops).toEqual([{ date: '2027-02-01', city: 'Peru' }]);
   });
 });
 

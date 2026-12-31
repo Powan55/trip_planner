@@ -358,7 +358,7 @@ function Ledger({
     <div data-testid="budget-ledger">
       <div className="sec">
         <h3 className="pr pr--l text-ink-hi">Expense ledger</h3>
-        <span className="sub">{unwritten ? 'ruled, unwritten' : `${entries} entries`}</span>
+        <span className="sub">{entries} entries</span>
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">

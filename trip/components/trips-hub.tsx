@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, Copy, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
+import { Calendar, Check, Copy, NotebookPen, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
 import {
   listKnownTrips,
   renameKnownTrip,
@@ -22,9 +22,10 @@ import {
   type TripMeta,
   type TripConfigBlock,
 } from '@/core/trips/registry';
-import { VIBES, NO_VIBE } from '@/core/trips/custom';
+import { VIBES, NO_VIBE, tripPhase } from '@/core/trips/custom';
+import { nextTripColour } from '@/core/trips/colour';
 import { firstChars } from '@/core/text';
-import { formatDateLong } from '@/core/dates/trip-dates';
+import { formatDateLong, whenLabel } from '@/core/dates/trip-dates';
 import {
   getActiveTripId,
   getDefaultTripShareId,
@@ -32,13 +33,19 @@ import {
   getSyncCode,
   markTripCreatedHere,
 } from '@/core/storage/gateway';
+import { TRIPS_CHANGED_EVENT } from '@/core/storage/events';
 import { useActiveTraveler } from '@/hooks/use-active-traveler';
 import { withBasePath } from '@/lib/utils';
 import { isRemoteConfigured } from '@/lib/firebase-config';
 import { resolveAndCacheCityCoords } from '@/lib/city-geocode';
+import { visitedCountryLine } from '@/lib/leg-label';
+import { logPlaces } from '@/lib/travel-log';
 import { draftConfig, draftProblem, isoLocal, type TripDraft } from '@/lib/trip-draft';
+import { getNow } from '@/lib/trip-now';
 import { addTyped, ProblemText } from '@/components/destination-picker';
+import LogTripForm from '@/components/log-trip-form';
 import TripFields from '@/components/trip-fields';
+import TripEdit from '@/components/trip-edit';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -78,6 +85,21 @@ function settleWithin(pushes: Promise<unknown>[], ms: number): Promise<unknown> 
   ]);
 }
 
+/** Where a trip went: its countries, or its places as long as no country is known. */
+function whereLine(config: TripConfigBlock): string {
+  const countries = logPlaces([{ config }]).flatMap((p) => (p.country ? [p.country] : []));
+  return visitedCountryLine(countries.length > 0 ? [...new Set(countries)] : config.destinations);
+}
+
+/** Looks up the places of old trips that were only added to the list. Nothing else does that before they are opened. */
+function findLoggedPlaces(onFound: () => void): void {
+  let last: Promise<void> | undefined;
+  for (const { id, listOnly, config } of listKnownTrips()) {
+    if (listOnly && config) last = resolveAndCacheCityCoords(id, config.destinations);
+  }
+  void last?.then(onFound);
+}
+
 /**
  * `/trips/` hub island — the POST-LOGIN landing
  * and the first-class select / create / add surface over the known-trips registry. Three
@@ -104,6 +126,9 @@ function settleWithin(pushes: Promise<unknown>[], ms: number): Promise<unknown> 
  * navigate Home, with honest copy about the reality: a Trip Token cannot be
  * verified in advance.
  *
+ * An old trip that was only added to the list (`listOnly`) opens its form instead of switching, because
+ * switching to it creates its documents.
+ *
  * LOGIN GATE: creating a trip and adding one
  * by Trip Token both require a LOGGED-IN user, as do rename / forget / switch and every share
  * affordance (a Trip Token, raw or in a `?trip=` URL, is a live write capability). With no guest
@@ -118,6 +143,17 @@ export default function TripsHub() {
   const { traveler } = useActiveTraveler();
   const [trips, setTrips] = useState<TripMeta[] | null>(null);
   const [activeId, setActiveId] = useState<string>(DEFAULT_TRIP_ID);
+  /** The current trip's config while it is edited. */
+  const [editing, setEditing] = useState<TripConfigBlock | null>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  /** The old trip in the form, or 'new'. */
+  const [logging, setLogging] = useState<TripMeta | 'new' | null>(null);
+  const [status, setStatus] = useState('');
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const logButtonRef = useRef<HTMLButtonElement>(null);
+  const deleted = useRef(false);
+  /** The row that gets focus once it is in the list. */
+  const focusRow = useRef('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -156,6 +192,12 @@ export default function TripsHub() {
     setDefaultSynced(isRemoteConfigured() && getDefaultTripShareId() !== '');
   }, []);
 
+  useEffect(() => {
+    if (!focusRow.current) return;
+    document.getElementById(`trips-hub-main-${focusRow.current}`)?.focus();
+    focusRow.current = '';
+  }, [trips]);
+
   const forgetTrip = forgetId ? (trips ?? []).find((t) => t.id === forgetId) : undefined;
 
   /**
@@ -166,6 +208,15 @@ export default function TripsHub() {
    * a real reachable state.
    */
   const canManage = trips !== null && traveler !== null;
+
+  // Only here and not on every page: a name that is never found would cost a request on each load.
+  useEffect(() => {
+    if (!canManage) return;
+    const find = () => findLoggedPlaces(() => setTrips(listKnownTrips()));
+    find();
+    window.addEventListener('online', find);
+    return () => window.removeEventListener('online', find);
+  }, [canManage]);
 
   /** The shareable capability token for a row, or null when none exists (see header). */
   const shareTokenFor = (id: string): string | null => {
@@ -254,11 +305,36 @@ export default function TripsHub() {
 
   // switch primitive: register + write the pointer, then a FULL navigation to Home so the
   // pack re-hydrates fresh and the switcher lands oriented (same target as the ?trip= handshake).
-  const switchTo = (id: string) => {
+  const switchTo = (id: string): boolean => {
+    const unopened = getKnownTrip(id)?.listOnly;
     // A row written before `joinTrip` refused it (the account key, say) can still be listed;
     // navigating anyway would land Home on the trip it never left.
-    if (!joinTrip(id)) return;
+    if (!joinTrip(id)) return false;
+    if (unopened && isRemoteConfigured()) queueTripMeta(id);
     window.location.assign(withBasePath('/'));
+    return true;
+  };
+
+  const openLog = (e: React.MouseEvent<HTMLButtonElement>, trip?: TripMeta) => {
+    openerRef.current = e.currentTarget;
+    setEditing(null);
+    setStatus('');
+    setLogging(trip ? (getKnownTrip(trip.id) ?? null) : 'new');
+  };
+
+  const logSaved = (trip: TripMeta, configChanged: boolean) => {
+    const isNew = logging === 'new';
+    setLogging(null);
+    setStatus(isNew ? `Added ${trip.name}, ${trip.config?.when}.` : `Saved ${trip.name}.`);
+    if (isNew) focusRow.current = trip.id;
+    else openerRef.current?.focus();
+    setTrips(listKnownTrips());
+    findLoggedPlaces(() => setTrips(listKnownTrips()));
+    if (!configChanged || trip.listOnly) return void pushSyncList();
+    if (trip.id === activeId) return void finishEdit(trip.config!, '/trips/');
+    if (isRemoteConfigured()) queueTripMeta(trip.id);
+    void pushMetaFor(trip.id, trip.name, trip.config);
+    void pushSyncList();
   };
 
   const saveRename = (e: React.FormEvent, id: string) => {
@@ -293,7 +369,10 @@ export default function TripsHub() {
     }
     const failed = { field: 'form', text: 'Could not create the trip. Please try again.' };
     // Cleaned before anything is written, and pushed as stored.
-    const config = sanitizeTripConfig(draftConfig(draft, createVibe || NO_VIBE));
+    const config = sanitizeTripConfig({
+      ...draftConfig(draft, createVibe || NO_VIBE),
+      colour: nextTripColour(listKnownTrips()),
+    });
     if (!config) return setProblem(failed);
     setProblem(null);
     const id = crypto.randomUUID();
@@ -330,6 +409,18 @@ export default function TripsHub() {
     window.location.assign(withBasePath('/'));
   };
 
+  const finishEdit = async (config: TripConfigBlock, page = '/plan/') => {
+    // This page is about to leave: no notice about the change it made itself.
+    window.addEventListener(TRIPS_CHANGED_EVENT, (e) => e.stopImmediatePropagation(), { capture: true });
+    if (isRemoteConfigured()) queueTripMeta(activeId);
+    await settleWithin(
+      [pushMetaFor(activeId, getKnownTrip(activeId)?.name ?? '', config), pushSyncList()],
+      CREATE_PUSH_BUDGET_MS,
+    );
+    // A full load: the dates of the open trip are read once per page.
+    window.location.assign(withBasePath(page));
+  };
+
   /**
    * Forget a trip: drop it from this browser's list + tombstone it (so the Sync-Code
    * merge purges it instead of resurrecting it), then mirror to the owner's other devices. This does
@@ -342,7 +433,10 @@ export default function TripsHub() {
     const wasActive = id === activeId;
     removeKnownTrip(id);
     void pushSyncList();
+    deleted.current = true;
+    setStatus(`${forgetTrip?.listOnly ? 'Deleted' : 'Forgot'} ${forgetTrip?.name ?? 'the trip'}.`);
     setForgetId(null);
+    setLogging((open) => (open !== 'new' && open?.id === id ? null : open));
     if (wasActive) {
       window.location.assign(withBasePath('/'));
       return;
@@ -374,6 +468,8 @@ export default function TripsHub() {
     window.location.assign(withBasePath('/'));
   };
 
+  const today = isoLocal(getNow());
+
   return (
     <section
       aria-labelledby="trips-hub-title"
@@ -386,9 +482,27 @@ export default function TripsHub() {
       <div className="flex flex-col gap-4">
         {/* 1 — Every trip this browser knows. */}
         <div className="border-y-2 border-border bg-surface-low px-gut py-4">
-          <h3 className="pr pr--l text-ink-hi">Your trips</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="pr pr--l text-ink-hi">Your trips</h3>
+            {canManage && (
+              <button
+                ref={logButtonRef}
+                type="button"
+                onClick={(e) => openLog(e)}
+                data-testid="trips-hub-log"
+                className="btn btn--2 px-4"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add an old trip
+              </button>
+            )}
+          </div>
           <p className="mt-1 max-w-2xl text-t-body text-ink-mid">
-            Every trip this browser has created or joined. Tap one to switch to it.
+            Every trip this browser has created or joined, and old trips you added. Tap one to switch
+            to it or edit it.
+          </p>
+          <p role="status" data-testid="trips-hub-status" className="break-words text-t-body text-ink-hi">
+            {status}
           </p>
           <ul data-testid="trips-hub-list" className="mt-3 flex flex-col gap-2">
             {(trips ?? []).map((t, i) => {
@@ -401,10 +515,13 @@ export default function TripsHub() {
                   ? defaultSynced
                     ? 'Shared trip — synced'
                     : 'Sample — on this device only'
-                  : // through the shared formatter, which pins 'en-US' — a bare
-                    // `toLocaleDateString()` rendered `2026/8/21` on a ja-JP device next to the
-                    // app's own `Aug 21, 2026`.
-                    `${t.config && !t.config.start ? 'No dates yet · ' : ''}Joined ${formatDateLong(isoLocal(new Date(t.joinedAt)))}`;
+                  : t.config?.when
+                    ? `${whenLabel(t.config.when)} · ${whereLine(t.config)}`
+                    : // through the shared formatter, which pins 'en-US' — a bare
+                      // `toLocaleDateString()` rendered `2026/8/21` on a ja-JP device next to the
+                      // app's own `Aug 21, 2026`.
+                      `${t.config && !t.config.start ? 'No dates yet · ' : ''}Joined ${formatDateLong(isoLocal(new Date(t.joinedAt)))}`;
+              const over = !!t.config && tripPhase(t.config, today) === 'past';
               return (
                 <li
                   key={t.id}
@@ -441,7 +558,7 @@ export default function TripsHub() {
                       {isCurrent ? (
                         <Link
                           href="/"
-                          className="flex min-h-tap min-w-0 flex-1 flex-col justify-center rounded-r1 px-2 py-1.5 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="flex min-h-tap min-w-[min(12rem,100%)] flex-1 flex-col justify-center rounded-r1 px-2 py-1.5 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <span className="flex items-center gap-2">
                             <span className="truncate text-t-body font-semibold text-ink-hi">{t.name}</span>
@@ -452,11 +569,12 @@ export default function TripsHub() {
                       ) : canManage ? (
                         <button
                           type="button"
-                          onClick={() => switchTo(t.id)}
-                          className="flex min-h-tap min-w-0 flex-1 flex-col justify-center rounded-r1 px-2 py-1.5 text-left transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          id={`trips-hub-main-${t.id}`}
+                          onClick={(e) => (t.listOnly ? openLog(e, t) : switchTo(t.id))}
+                          className="flex min-h-tap min-w-[min(12rem,100%)] flex-1 flex-col justify-center rounded-r1 px-2 py-1.5 text-left transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <span className="truncate text-t-body font-semibold text-ink-hi">{t.name}</span>
-                          <span className="text-t-sm text-ink-mid">{subtitle} · tap to switch</span>
+                          <span className="text-t-sm text-ink-mid">{subtitle} · tap to {t.listOnly ? 'edit' : 'switch'}</span>
                         </button>
                       ) : (
                         // Unidentified render: readable, but switching is a trip-mutating registry
@@ -480,7 +598,34 @@ export default function TripsHub() {
                           <Pencil className="h-4 w-4" aria-hidden="true" />
                         </button>
                       )}
-                      {canManage && token !== null && (
+                      {canManage && isCurrent && t.id !== DEFAULT_TRIP_ID && t.config && (
+                        <button
+                          ref={editButtonRef}
+                          type="button"
+                          onClick={() => {
+                            setLogging(null);
+                            setEditing((open) => open ?? getKnownTrip(t.id)?.config ?? null);
+                          }}
+                          data-testid="trips-hub-edit-dates"
+                          className="btn btn--2 px-3"
+                        >
+                          <Calendar className="h-4 w-4" aria-hidden="true" />
+                          Edit trip
+                        </button>
+                      )}
+                      {canManage && over && !t.listOnly && (
+                        <button
+                          type="button"
+                          onClick={(e) => openLog(e, t)}
+                          data-testid={`trips-hub-note-${i}`}
+                          aria-label={`Note for ${t.name}`}
+                          className="btn btn--2 px-3"
+                        >
+                          <NotebookPen className="h-4 w-4" aria-hidden="true" />
+                          Note
+                        </button>
+                      )}
+                      {canManage && token !== null && !t.listOnly && (
                         <>
                           <button
                             type="button"
@@ -535,11 +680,19 @@ export default function TripsHub() {
                             setForgetId(t.id);
                           }}
                           data-testid={`trips-hub-forget-${i}`}
-                          aria-label={`Forget ${t.name}`}
+                          aria-label={`${t.listOnly ? 'Delete' : 'Forget'} ${t.name}`}
                           className="btn btn--2 btn--danger min-w-tap px-0"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
+                      )}
+                      {t.note?.text && (
+                        <p
+                          data-testid={`trips-hub-note-text-${i}`}
+                          className="min-w-0 basis-full break-words px-2 text-t-sm text-ink-mid"
+                        >
+                          {t.note.text}
+                        </p>
                       )}
                     </>
                   )}
@@ -572,8 +725,34 @@ export default function TripsHub() {
           </div>
         )}
 
+        {/* In place of the two forms below: it shares the ids of the create form. */}
+        {canManage && editing && (
+          <TripEdit
+            tripId={activeId}
+            config={editing}
+            onClose={() => {
+              setEditing(null);
+              editButtonRef.current?.focus();
+            }}
+            onSaved={finishEdit}
+          />
+        )}
+
+        {canManage && logging && (
+          <LogTripForm
+            key={logging === 'new' ? 'new' : logging.id}
+            trip={logging === 'new' ? undefined : logging}
+            onSaved={logSaved}
+            onOpen={switchTo}
+            onCancel={() => {
+              setLogging(null);
+              openerRef.current?.focus();
+            }}
+          />
+        )}
+
         {/* 2 — Create, with a REQUIRED name. */}
-        {canManage && (
+        {canManage && !editing && !logging && (
         <form onSubmit={create} className="border-y-2 border-border bg-surface-low px-gut py-4">
           <h3 className="pr pr--l text-ink-hi">Create a trip</h3>
           <p className="mt-1 max-w-2xl text-t-body text-ink-mid">
@@ -646,7 +825,7 @@ export default function TripsHub() {
         )}
 
         {/* 3 — Join by pasted key, with an optional name for the row. */}
-        {canManage && (
+        {canManage && !editing && !logging && (
         <form onSubmit={join} className="border-y-2 border-border bg-surface-low px-gut py-4">
           <h3 className="pr pr--l text-ink-hi">Add a trip by Trip Token</h3>
           <p className="mt-1 max-w-2xl text-t-body text-ink-mid">
@@ -717,26 +896,44 @@ export default function TripsHub() {
 
       {/* forget confirm (reused Radix AlertDialog, mirrors the calendar clear/delete gate). */}
       <AlertDialog open={forgetId !== null} onOpenChange={(open) => { if (!open) setForgetId(null); }}>
-        <AlertDialogContent className="rounded-r3 border-2 border-border bg-surface-low text-ink-hi" data-testid="trips-hub-forget-confirm">
+        <AlertDialogContent
+          className="rounded-r3 border-2 border-border bg-surface-low text-ink-hi"
+          data-testid="trips-hub-forget-confirm"
+          onCloseAutoFocus={(e) => {
+            if (!deleted.current) return;
+            deleted.current = false;
+            // The button that opened the dialog went with its row.
+            e.preventDefault();
+            logButtonRef.current?.focus();
+          }}
+        >
           <AlertDialogHeader>
-            <AlertDialogTitle>Forget {forgetTrip?.name ?? 'this trip'}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {forgetTrip?.listOnly ? 'Delete' : 'Forget'} {forgetTrip?.name ?? 'this trip'}?
+            </AlertDialogTitle>
             <AlertDialogDescription className="text-ink-mid">
-              This removes the trip from your list on this browser (and your other synced devices). It
-              does <strong className="font-semibold text-ink-hi">not</strong> delete the trip&rsquo;s
-              cloud data &mdash; anyone holding its Trip Token can still open it, and pasting that
-              Trip Token adds it back. Its photos are deleted from every signed-in device, and
-              changes that haven&rsquo;t synced are lost. This device can&rsquo;t see unsynced
-              changes on your other devices.
-              {forgetLoss.edits > 0 && (
-                <span className="mt-2 block font-semibold text-ink-hi" data-testid="trips-hub-forget-unsynced">
-                  {forgetLoss.edits} {forgetLoss.edits === 1 ? 'change' : 'changes'} on this device{' '}
-                  {forgetLoss.edits === 1 ? "hasn't" : "haven't"} synced yet and will be lost.
-                </span>
-              )}
-              {forgetLoss.photos > 0 && (
-                <span className="mt-2 block font-semibold text-ink-hi" data-testid="trips-hub-forget-photos">
-                  {forgetLoss.photos} {forgetLoss.photos === 1 ? 'photo' : 'photos'} stored on this device will be deleted.
-                </span>
+              {forgetTrip?.listOnly ? (
+                'It goes from your list and your totals on every device where you are signed in. This cannot be undone.'
+              ) : (
+                <>
+                  This removes the trip from your list on this browser (and your other synced devices). It
+                  does <strong className="font-semibold text-ink-hi">not</strong> delete the trip&rsquo;s
+                  cloud data &mdash; anyone holding its Trip Token can still open it, and pasting that
+                  Trip Token adds it back. Its photos are deleted from every signed-in device, and
+                  changes that haven&rsquo;t synced are lost. This device can&rsquo;t see unsynced
+                  changes on your other devices.
+                  {forgetLoss.edits > 0 && (
+                    <span className="mt-2 block font-semibold text-ink-hi" data-testid="trips-hub-forget-unsynced">
+                      {forgetLoss.edits} {forgetLoss.edits === 1 ? 'change' : 'changes'} on this device{' '}
+                      {forgetLoss.edits === 1 ? "hasn't" : "haven't"} synced yet and will be lost.
+                    </span>
+                  )}
+                  {forgetLoss.photos > 0 && (
+                    <span className="mt-2 block font-semibold text-ink-hi" data-testid="trips-hub-forget-photos">
+                      {forgetLoss.photos} {forgetLoss.photos === 1 ? 'photo' : 'photos'} stored on this device will be deleted.
+                    </span>
+                  )}
+                </>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -747,7 +944,7 @@ export default function TripsHub() {
               onClick={confirmForget}
               className="btn btn--danger"
             >
-              Forget trip
+              {forgetTrip?.listOnly ? 'Delete' : 'Forget trip'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
