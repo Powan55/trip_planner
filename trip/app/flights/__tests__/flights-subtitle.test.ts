@@ -19,6 +19,11 @@ describe('flightsSubtitleFor', () => {
     );
   });
 
+  it('puts commas between three countries', () => {
+    const legs = ['Peru', 'Bolivia', 'Chile'].map((countryLabel) => ({ countryLabel }));
+    expect(flightsSubtitleFor(legs, false)).toContain('across Peru, Bolivia and Chile.');
+  });
+
   it('joins a multi-destination custom trip', () => {
     expect(flightsSubtitleFor([{ countryLabel: 'Bali' }, { countryLabel: 'Lombok' }], false)).toBe(
       'Every leg of the journey — flights, layovers, and hotel stays across Bali and Lombok.',

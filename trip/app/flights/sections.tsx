@@ -5,6 +5,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import SectionSkeleton from '@/components/section-skeleton';
+import { visitedCountryLine } from '@/lib/leg-label';
 
 export const FlightsSection = dynamic(() => import('@/components/flights-section'), {
   ssr: false,
@@ -32,7 +33,7 @@ const DEFAULT_FLIGHTS_SUBTITLE =
  */
 export function flightsSubtitleFor(legs: { countryLabel: string }[], isDefault: boolean): string {
   if (isDefault) return DEFAULT_FLIGHTS_SUBTITLE;
-  const places = legs.map((leg) => leg.countryLabel).join(' and ');
+  const places = visitedCountryLine(legs.map((leg) => leg.countryLabel));
   return `Every leg of the journey — flights, layovers, and hotel stays across ${places}.`;
 }
 

@@ -35,11 +35,11 @@ import TripMap, {
   type AssignDayOption,
 } from '@/components/trip-map';
 import { useItineraryContext } from '@/components/itinerary-provider';
-import { isDefaultTrip } from '@/core/trips';
+import { isDefaultTrip, PLACEHOLDER_DATE } from '@/core/trips';
 import { getActiveTripCityCoord } from '@/core/trips/registry';
 import { withBasePath } from '@/lib/base-path';
 import { cityCoord } from '@/lib/city-coords';
-import { legLabel } from '@/lib/leg-label';
+import { legLabel, visitedCountryLine } from '@/lib/leg-label';
 import { currentLegMarkers } from '@/lib/map-initial-view';
 import { visitedCountryFootprints } from '@/lib/visited-footprint';
 import { useFavorites } from '@/hooks/use-favorites';
@@ -72,14 +72,8 @@ const FACET_OFF = 'hover:border-[color:var(--border-ui)] hover:text-ink-hi';
 // One "Day 1 · Tue, Dec 9" option per trip date.
 const ASSIGN_DAYS: AssignDayOption[] = TRIP_DATES.map((date, i) => ({
   date,
-  label: `Day ${i + 1} · ${formatDate(date)}`,
+  label: date === PLACEHOLDER_DATE ? 'Your plan' : `Day ${i + 1} · ${formatDate(date)}`,
 }));
-
-/** "Nepal", "Nepal and Japan", "USA, Nepal and Japan" — a plain English list, no Intl needed. */
-function visitedCountryLine(countries: readonly string[]): string {
-  if (countries.length <= 1) return countries[0] ?? '';
-  return `${countries.slice(0, -1).join(', ')} and ${countries[countries.length - 1]}`;
-}
 
 // Search hits from in-bundle data only (curated places, trip cities, the user's plans), so it
 // filters live per keystroke. Each source is adapted here rather than widening MapMarker, which
@@ -182,13 +176,14 @@ export default function MapSection() {
         return next;
       });
       setSelectedDay(date);
+      const undated = date === PLACEHOLDER_DATE;
       const dayNo = tripDayNumber(date) ?? 0;
       // the old toast promised "stops re-ordered by distance", a behaviour this
       // code no longer has. The anchor now sets the day's base point (the distance labels).
       toast.success(
         already
-          ? `Day ${dayNo} re-anchored around ${marker.name}`
-          : `Added ${marker.name} to Day ${dayNo} · distances now from here`,
+          ? `${undated ? 'Your plan is' : `Day ${dayNo}`} re-anchored around ${marker.name}`
+          : `Added ${marker.name} to ${undated ? 'your plan' : `Day ${dayNo}`} · distances now from here`,
       );
     },
     [addItem, findPlacements],
@@ -893,7 +888,7 @@ export default function MapSection() {
             data-testid="map-route-caveat"
             className="pr pr--lo max-w-md mx-auto mb-4 text-center normal-case tracking-normal"
           >
-            {selectedDay && (
+            {selectedDay && selectedDay !== PLACEHOLDER_DATE && (
               <>
                 Showing Day {tripDayNumber(selectedDay)} only — tap that day again for the
                 whole trip.{' '}
@@ -975,6 +970,7 @@ export default function MapSection() {
               const anchored = anchorsReady && Boolean(anchors[date]);
               const isSelected = selectedDay === date;
               const isDropTarget = dragOverDate === date;
+              const undated = date === PLACEHOLDER_DATE;
               const shortDate = formatDate(date).replace(/^[A-Za-z]+,\s*/, '');
               return (
                 <li key={date} className="snap-start shrink-0">
@@ -1009,7 +1005,7 @@ export default function MapSection() {
                     data-stop-count={planned}
                     data-mapped-count={exact}
                     // Follows the visible text word for word so it contains it (WCAG 2.5.3).
-                    aria-label={`Day ${i + 1}, ${shortDate}, ${
+                    aria-label={`${undated ? 'Your plan' : `Day ${i + 1}, ${shortDate}`}, ${
                       planned === 0
                         ? 'not yet planned'
                         : `${planned} ${planned === 1 ? 'plan' : 'plans'}, ${exact} exact`
@@ -1033,7 +1029,7 @@ export default function MapSection() {
                     }`}
                   >
                     <span className="pr pr--l flex items-center gap-1 text-ink-hi">
-                      Day <span className="num">{i + 1}</span>
+                      {undated ? 'Your plan' : <>Day <span className="num">{i + 1}</span></>}
                       {anchored && (
                         <span
                           className="w-1.5 h-1.5 rounded-full bg-[color:hsl(var(--accent))]"
@@ -1041,7 +1037,7 @@ export default function MapSection() {
                         />
                       )}
                     </span>{' '}
-                    <span className="pr pr--lo">{shortDate}</span>{' '}
+                    {!undated && <><span className="pr pr--lo">{shortDate}</span>{' '}</>}
                     <span className={`pr ${planned === 0 ? 'pr--lo' : ''}`}>
                       {planned === 0 ? (
                         'not yet'
@@ -1073,13 +1069,14 @@ export default function MapSection() {
                 // One source of truth for "which day is this" (issue #1) — the same
                 // function the stops themselves are numbered by, so the panel heading and
                 // the pins can never disagree.
+                const undated = selectedDay === PLACEHOLDER_DATE;
                 const dayNo = tripDayNumber(selectedDay) ?? 0;
                 const coord = anchorCoordFor(selectedDay);
                 return (
                   <>
                     <p className="pr pr--l text-ink-hi mb-2 flex flex-wrap items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5 text-ink-lo" aria-hidden="true" />
-                      Day <span className="num">{dayNo}</span>
+                      {undated ? 'Your plan' : <>Day <span className="num">{dayNo}</span></>}
                       {anchorMarker ? (
                         // was "ordered by distance from X" — a claim the code no
                         // longer honours. The anchor is the day's base point now.
@@ -1105,7 +1102,7 @@ export default function MapSection() {
                             coord && p.kind !== 'none'
                               ? haversineKm(coord, { lat: p.lat, lng: p.lng })
                               : null;
-                          const position = `stop ${idx + 1} of ${selectedDayRows.length}, Day ${dayNo}`;
+                          const position = `stop ${idx + 1} of ${selectedDayRows.length}${undated ? '' : `, Day ${dayNo}`}`;
                           const kmText =
                             km === null ? null : km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
 

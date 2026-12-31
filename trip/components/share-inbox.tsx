@@ -6,6 +6,7 @@ import { useShare } from '@/hooks/use-share';
 import type { ShareItem } from '@/core/share/model';
 import { sharePlaceUrl } from '@/core/share/place-url';
 import { TRIP_DATES, formatDate } from '@/core/dates';
+import { PLACEHOLDER_DATE } from '@/core/trips';
 import { isGooglePlaceUrl } from '@/core/places/model';
 import { haptic } from '@/lib/haptics';
 import { isHttpHref } from '@/lib/safe-href';
@@ -34,6 +35,7 @@ import ImportPlaceSheet from '@/components/import-place-sheet';
 const sessionSeen = new Set<string>();
 
 function dayLabel(day: string): string {
+  if (day === PLACEHOLDER_DATE) return 'Your plan';
   const idx = TRIP_DATES.indexOf(day);
   return idx < 0 ? formatDate(day) : `Day ${idx + 1} · ${formatDate(day)}`;
 }
