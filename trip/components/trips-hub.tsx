@@ -61,7 +61,7 @@ import {
  * WHY 5 s: 179 ms is the WARM number and is NOT the case to size for. It is warm because creating
  * requires being logged in, so the provider's domain-sync effects have already pulled the ~456 kB
  * firebase chunk and opened the WebChannel by the time this form is submitted — the create-time
- * cost is then one `setDoc` round-trip. 5 s covers ~10 round-trips at a 500 ms hotel-wifi RTT, and
+ * cost is then a few round-trips. 5 s covers ~10 round-trips at a 500 ms hotel-wifi RTT, and
  * leaves headroom for a partially-cold import. It does NOT cover a fully cold 456 kB fetch on a
  * throttled link (~9 s at 400 kbit/s); that case times out, navigates anyway, and falls back to
  * the two recovery paths in lib/trips-remote's header (the creator's next rename re-pushes; the
@@ -266,11 +266,13 @@ export default function TripsHub() {
     const name = tidyTripName(renameValue);
     if (name) {
       renameKnownTrip(id, name);
-      // Name only, so the config others stored stays as it is, unless ours never reached the
-      // server: then this push is what gives joiners the dates.
+      // The name always goes alone, so two quick renames land in the order they were made. A config
+      // that may not have reached the server follows through the queue: joiners need its dates.
       const owed = readTripSyncQueue().meta.includes(id);
       // Stays on the page, so fire-and-forget is correct here.
-      void pushMetaFor(id, name, owed ? getKnownTrip(id)?.config : undefined);
+      void pushMetaFor(id, name)
+        .then(() => (owed ? import('@/lib/trips-remote').then((m) => m.flushPendingTripSync()) : undefined))
+        .catch((err) => console.warn('[trips-hub] trip meta retry unavailable:', err));
       void pushSyncList();
     }
     setTrips(listKnownTrips());
