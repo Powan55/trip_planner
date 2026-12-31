@@ -161,6 +161,22 @@ describe('looking up a typed name', () => {
     expect(config()?.stops).toEqual([{ date: '2027-03-01', city }]);
   });
 
+  it.each([false, true])('a country the person typed gets the middle of it and no zone (a full reply: %s)', async (full) => {
+    const typedCountry = { start: undefined, end: undefined, stops: [{ city: 'Peru', countryCode: 'PE' }] };
+    seedTrip(['Peru'], typedCountry);
+    const rows = body('Peru').results!;
+    const results = full ? [...rows, ...Array.from({ length: 100 - rows.length }, () => rows[2])] : rows;
+    await resolve(ID, ['Peru'], stubFetch(() => json({ results })));
+    expect(config()?.stops).toEqual([{ city: 'Peru', countryCode: 'PE', lat: -10, lng: -75.25 }]);
+  });
+
+  it('a typed country that is not in the reply is not a town of that name', async () => {
+    seedTrip(['Peru'], { stops: [{ date: '2027-03-01', city: 'Peru', countryCode: 'PE' }] });
+    await resolve(ID, ['Peru'], stubFetch(() => json({ results: body('Peru').results!.slice(1) })));
+    expect(config()).not.toHaveProperty('cityCoords');
+    expect(config()?.stops).toEqual([{ date: '2027-03-01', city: 'Peru', countryCode: 'PE' }]);
+  });
+
   it('ignores accents and case', () => {
     expect(matchPlaceName('  hội  AN ', parsePlaces(body('Hoi An')))).toMatchObject({
       place: { countryCode: 'VN', population: 32757 },

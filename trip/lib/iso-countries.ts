@@ -29,6 +29,8 @@
 // code-unit sort exiles every accented name (Åland, Côte d'Ivoire, Curaçao, Réunion, Türkiye) to
 // the end of the list, which is exactly where a user will not look for them.
 
+import { foldPlaceName } from '@/core/places/visited';
+
 /** Every ISO 3166-1 officially-assigned country/territory, alphabetical by display name. */
 export const ISO_COUNTRIES: readonly string[] = [
   'Afghanistan',
@@ -316,4 +318,9 @@ export const ISO_COUNTRY_CODES: readonly string[] = `
 /** Our name for an alpha-2 code, or undefined for one outside ISO 3166 (XK). */
 export function countryName(code: string): string | undefined {
   return ISO_COUNTRIES[ISO_COUNTRY_CODES.indexOf(code)];
+}
+
+/** The code of a country typed as we name it, whatever the case. */
+export function countryCodeOf(name: string): string | undefined {
+  return ISO_COUNTRY_CODES[ISO_COUNTRIES.findIndex((c) => foldPlaceName(c) === foldPlaceName(name))];
 }

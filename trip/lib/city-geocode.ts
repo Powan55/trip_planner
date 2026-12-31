@@ -3,6 +3,7 @@
  * forbid automatic lookups. Outside /trips it is loaded with a dynamic import to stay off the first-load bundle.
  */
 import { foldPlaceName, tidyPlaceName } from '@/core/places/visited';
+import { countryCodeOf } from '@/lib/iso-countries';
 import {
   COUNTRY_CODE,
   getKnownTrip,
@@ -14,6 +15,8 @@ import {
 const PLACE_SEARCH_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const PLACE_SEARCH_TIMEOUT_MS = 8_000;
 const TIME_ZONE = /^[\w+\-/]{1,64}$/;
+/** Feature codes of a whole country or territory. */
+export const COUNTRY_FEATURE = /^(PCL|TERR)/;
 
 export interface FoundPlace {
   name: string;
@@ -54,13 +57,15 @@ export function parsePlaces(body: unknown): FoundPlace[] {
     const region = tidyPlaceName(row.admin1);
     const country = tidyPlaceName(row.country);
     const { country_code: code, timezone, population, feature_code: feature } = row;
+    // A country can have many zones, so the one in the reply says nothing.
+    const hasZone = !(typeof feature === 'string' && COUNTRY_FEATURE.test(feature));
     return [
       {
         name: name.value,
         ...(region.ok ? { region: region.value } : {}),
         ...(country.ok ? { country: country.value } : {}),
         ...(typeof code === 'string' && COUNTRY_CODE.test(code) ? { countryCode: code } : {}),
-        ...(typeof timezone === 'string' && TIME_ZONE.test(timezone) ? { timezone } : {}),
+        ...(hasZone && typeof timezone === 'string' && TIME_ZONE.test(timezone) ? { timezone } : {}),
         lat: at.latitude,
         lng: at.longitude,
         ...(typeof population === 'number' && population > 0 ? { population } : {}),
@@ -167,20 +172,31 @@ function configMissing(tripId: string, city: string): TripConfigBlock | undefine
   return config?.destinations.includes(city) && !hasCoord(config, city) ? config : undefined;
 }
 
+/** What a city of the trip is in the reply. A country the person typed is never a town of that name. */
+function matchStop(config: TripConfigBlock, city: string, { places, full }: { places: FoundPlace[]; full: boolean }) {
+  const code = config.stops?.find((s) => s.city === city && s.lat === undefined)?.countryCode;
+  const country = code && places.find((p) => p.countryCode === code && COUNTRY_FEATURE.test(p.featureCode ?? ''));
+  if (country) return { place: country, certain: true };
+  if (code && countryCodeOf(city) === code) return undefined;
+  const match = matchPlaceName(city, places);
+  return match && { ...match, certain: match.certain && !full };
+}
+
 async function lookUpCities(tripId: string, destinations: string[], options: PlaceSearchOptions): Promise<void> {
   const key = (city: string) => JSON.stringify([tripId, city]);
   const cities = [...new Set(destinations)].filter((c) => !answered.has(key(c)) && configMissing(tripId, c));
   for (const city of cities.slice(0, LOOKUPS_PER_RUN)) {
-    if (!configMissing(tripId, city)) continue;
+    const before = configMissing(tripId, city);
+    if (!before) continue;
     const found = await searchPlaces(city, { ...options, count: 100 });
     if (found.status !== 'ok') return;
     answered.add(key(city));
-    const match = matchPlaceName(city, found.places);
+    const match = matchStop(before, city, found);
     // Read again after the wait: writing to a trip forgotten meanwhile would bring it back.
     const config = configMissing(tripId, city);
     // No stamp and no push: a lookup is not an edit, and every device does its own.
     if (match && config) {
-      setTripConfig(tripId, withPlace(config, city, match.place, match.certain && !found.full), false);
+      setTripConfig(tripId, withPlace(config, city, match.place, match.certain), false);
     }
   }
 }

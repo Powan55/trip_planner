@@ -5429,11 +5429,11 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Totals.** Countries and places of past trips are counted from the trip list when they are shown, together with the lifetime record (D-314). They are not written to that record, so changing or deleting an entry corrects the totals on every device. Each country counts once. A country comes only from the place's own country code.
 
+**The form.** Adding an old trip takes a place and a year. How long it was and one thing to remember are optional. A country can be entered instead of a city, here only. The name is made from the places. It works offline; coordinates are looked up later (D-916). The form changes an entry until it is opened as a trip. After that it changes only the note, the year and the length.
+
 **Why.** A separate kind of entry would need its own storage, sync, export and deletion, and adding days to it later would be a conversion. Made-up dates for "2014" would create a year of empty days. Counting from the list keeps mistakes correctable, which the lifetime record is not made for.
 
-**Not there yet.** No screen adds such a trip; that comes with the form.
-
-**Limits.** A past trip with exact dates still adds its places to the lifetime record when it is opened, and they stay there if the trip is deleted. The app's own backup files do not contain the log; the account export does. A finished trip made by v7.10.3 with one city has no stops, so it adds nothing.
+**Limits.** The form stops at 500 trips, because the list is one document. A country name typed without picking it is read as the country, even where a state or town has the same name. A past trip with exact dates still adds its places to the lifetime record when it is opened, and they stay there if the trip is deleted. The app's own backup files do not contain the log; the account export does. A finished trip made by v7.10.3 with one city has no stops, so it adds nothing.
 
 **Changes if:** the list outgrows one document, or people want to log trips together.
 
