@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { LOCAL_CURRENCIES } from '@/core/budget/model';
 import { formatDate } from '@/core/dates/trip-dates';
 import { TRIP_DAYS_MAX } from '@/core/trips/registry';
@@ -18,15 +18,22 @@ const CURRENCY_OPTIONS = LOCAL_CURRENCIES.map((cur) => (
   </option>
 ));
 
-/** Dates, places and currencies of a trip draft. `problem` is shown under the field it names, which gets focus. */
+/**
+ * Dates, places and currencies of a trip draft. `problem` is shown under the field it names, which gets focus.
+ * `fixed`: the places stay the same and no currency is shown. `children` go under the dates.
+ */
 export default function TripFields({
   draft,
   onDraft,
   problem,
+  fixed,
+  children,
 }: {
   draft: TripDraft;
   onDraft: (change: Partial<TripDraft>) => void;
-  problem: { field: string; text: string } | null;
+  problem: { field: string; text: string; row?: number } | null;
+  fixed?: boolean;
+  children?: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -91,21 +98,24 @@ export default function TripFields({
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <label htmlFor="trips-hub-create-start" className="pr pr--lo">
-              Start date (optional, defaults to today)
+              Start date{!draft.stored && ' (optional, defaults to today)'}
             </label>
             <input
               id="trips-hub-create-start"
               data-testid="trips-hub-create-start"
               type="date"
               value={draft.start}
-              max={draft.end || undefined}
+              // An existing trip often moves past its old end.
+              max={(!draft.stored && draft.end) || undefined}
               onChange={(e) => onDraft({ start: e.target.value })}
+              {...(problem?.field === 'start' && problemProps())}
               className={CONTROL}
             />
+            {problem?.field === 'start' && <ProblemText text={problem.text} />}
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <label htmlFor="trips-hub-create-end" className="pr pr--lo">
-              End date (optional, defaults to +30 days)
+              End date{!draft.stored && ' (optional, defaults to +30 days)'}
             </label>
             {/* min/max express the span cap natively, so the date picker cannot even offer a
                 year that would mint 73k trip days; `draftProblem` still re-checks it. */}
@@ -125,7 +135,10 @@ export default function TripFields({
         </div>
       )}
 
+      {children}
+
       <DestinationPicker
+        fixed={fixed}
         places={draft.places}
         onPlaces={(places) => onDraft({ places })}
         text={draft.text}
@@ -141,7 +154,7 @@ export default function TripFields({
         problem={problem}
       />
 
-      {countries.length > 1 ? (
+      {fixed ? null : countries.length > 1 ? (
         <fieldset className="flex min-w-0 flex-col gap-2">
           <legend className="pr pr--lo">Local currency</legend>
           {countries.map((_, i) => currencySelect(i))}

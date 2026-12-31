@@ -55,7 +55,7 @@ import { useExpenses } from '@/hooks/use-expenses';
 import { codesToConvert } from '@/core/budget/expenses';
 import { expensesByDate } from '@/core/budget/burn-rate';
 import { legCurrency, formatMoney } from '@/core/budget/model';
-import { PLACEHOLDER_DATE } from '@/core/trips';
+import { getActiveTrip, isDefaultTrip, PLACEHOLDER_DATE } from '@/core/trips';
 import {
   dayInText,
   dayZoneOffsetMin,
@@ -97,6 +97,9 @@ const PlanDayMap = dynamic(() => import('@/components/plan-day-map'), {
     </div>
   ),
 });
+
+/** Not while the trip is still loading: every real day would count as outside. */
+const LISTS_OUTSIDE = !isDefaultTrip() && (!TRIP_DATES_PENDING || getActiveTrip().undated === true);
 
 /**
  * `href` minus the `focus` param, for history.replaceState only. The path already includes the
@@ -808,7 +811,7 @@ export default function CalendarPlanner() {
 
   // So the quick-add FAB defaults to the day on screen. In memory only.
   useEffect(() => {
-    setSelectedDay(selectedDate);
+    if (TRIP_DATES.includes(selectedDate)) setSelectedDay(selectedDate);
   }, [selectedDate]);
 
   const handleAddItem = () => {
@@ -1045,6 +1048,15 @@ export default function CalendarPlanner() {
 
   const currentPlan = getDayPlan(selectedDate);
   const currentIdx = TRIP_DATES.indexOf(selectedDate);
+  const outsideDays = useMemo(
+    () =>
+      LISTS_OUTSIDE
+        ? plans
+            .filter((d) => (d.items ?? []).length > 0 && !TRIP_DATES.includes(d.date))
+            .sort((a, b) => (a.date < b.date ? -1 : 1))
+        : [],
+    [plans],
+  );
 
   // Weather tag from the existing forecast cache, no new fetch. Read in an effect, like other
   // storage reads.
@@ -1183,7 +1195,7 @@ export default function CalendarPlanner() {
         >
           <div className="f">
             <span className="k">Day</span>
-            <span className="v">{TRIP_DATES_PENDING ? '—' : `${currentIdx + 1} / ${TRIP_DATES.length}`}</span>
+            <span className="v">{TRIP_DATES_PENDING || currentIdx < 0 ? '—' : `${currentIdx + 1} / ${TRIP_DATES.length}`}</span>
           </div>
           <div className="f f--now">
             <span className="k">{formatDate(selectedDate)}</span>
@@ -1335,6 +1347,36 @@ export default function CalendarPlanner() {
         </div>
         </div>
 
+        {outsideDays.length > 0 && (
+          <section
+            aria-labelledby="calendar-outside-heading"
+            data-testid="calendar-outside"
+            className="mb-4 border-hair border-[color:hsl(var(--border))] bg-[rgb(var(--surface-low))] p-4 sm:mb-6 sm:px-6"
+          >
+            <h3 id="calendar-outside-heading" className="pr pr--l text-ink-hi">
+              {TRIP_DATES_PENDING ? 'Plans that still have a date' : 'Outside your trip dates'}
+            </h3>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {outsideDays.map(({ date, items }) => (
+                <li key={date}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedDate(date);
+                      requestAnimationFrame(() => dayHeadingRef.current?.focus());
+                    }}
+                    aria-pressed={date === selectedDate}
+                    data-testid={`calendar-outside-${date}`}
+                    className={`chip min-h-tap whitespace-normal px-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${date === selectedDate ? 'chip--struck bg-white/5' : 'hover:bg-white/5 hover:text-ink-hi'}`}
+                  >
+                    {formatDate(date)} · {items.length} {items.length === 1 ? 'plan' : 'plans'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <div className="grid lg:grid-cols-[340px_1fr] gap-6">
           {/* Left: the day selector — extracted the mobile day-strip block + desktop
               month-grid / agenda-list into CalendarDayPicker (pure move, same markup). */}
@@ -1368,7 +1410,7 @@ export default function CalendarPlanner() {
                     className={`mr-1.5 inline-block h-2 w-2 align-middle ${dayShade(selectedDate).satellite ? 'rotate-45' : 'rounded-full'}`}
                     style={{ background: swatchFill(dayShade(selectedDate)) }}
                   />
-                  {TRIP_DATES_PENDING ? '' : `Day ${currentIdx + 1} · `}{dayPlaceLabel(currentPlan)}
+                  {TRIP_DATES_PENDING ? '' : currentIdx < 0 ? 'Outside your dates · ' : `Day ${currentIdx + 1} · `}{dayPlaceLabel(currentPlan)}
                 </p>
                 {/* Count, first start, spend, weather. */}
                 <div
@@ -1433,6 +1475,7 @@ export default function CalendarPlanner() {
             {/* Composer. A leading or trailing time ("7pm dinner") becomes the item's time.
                 "Details" is the only way to open a blank editor. */}
             {/* Scrolls with the content; only the navbar and day strip stay pinned. */}
+            {currentIdx >= 0 && (
             <div className="z-10 -mx-4 sm:-mx-6 mb-3 border-b-2 border-[color:hsl(var(--border))] bg-[rgb(var(--surface-low))] px-4 py-2 sm:px-6">
               <div className="flex items-center gap-2">
                 <QuickAddInput
@@ -1463,6 +1506,7 @@ export default function CalendarPlanner() {
                 Tip: start with a time — “7pm dinner”
               </p>
             </div>
+            )}
 
             {/* Select and Clear day live in the toolbar above. */}
 
@@ -1573,7 +1617,9 @@ export default function CalendarPlanner() {
                           ))}
                         </div>
                         {/* Unfiltered: tells "nothing planned" from "nothing matches". */}
-                        {dayItems.length === 0 ? (
+                        {dayItems.length === 0 && currentIdx < 0 ? (
+                          <p className="empty px-gut py-4">No plans left on this day.</p>
+                        ) : dayItems.length === 0 ? (
                           <p className="empty px-gut py-4">
                             No activities planned for this day. The day is open from morning to
                             night — quick-add a plan above, or open Details for anything one line

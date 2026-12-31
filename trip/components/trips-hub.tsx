@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, Copy, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
+import { Calendar, Check, Copy, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
 import {
   listKnownTrips,
   renameKnownTrip,
@@ -39,6 +39,7 @@ import { resolveAndCacheCityCoords } from '@/lib/city-geocode';
 import { draftConfig, draftProblem, isoLocal, type TripDraft } from '@/lib/trip-draft';
 import { addTyped, ProblemText } from '@/components/destination-picker';
 import TripFields from '@/components/trip-fields';
+import TripEdit from '@/components/trip-edit';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -118,6 +119,9 @@ export default function TripsHub() {
   const { traveler } = useActiveTraveler();
   const [trips, setTrips] = useState<TripMeta[] | null>(null);
   const [activeId, setActiveId] = useState<string>(DEFAULT_TRIP_ID);
+  /** The current trip's config while its dates are edited. */
+  const [editing, setEditing] = useState<TripConfigBlock | null>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -330,6 +334,16 @@ export default function TripsHub() {
     window.location.assign(withBasePath('/'));
   };
 
+  const finishEdit = async (config: TripConfigBlock) => {
+    if (isRemoteConfigured()) queueTripMeta(activeId);
+    await settleWithin(
+      [pushMetaFor(activeId, getKnownTrip(activeId)?.name ?? '', config), pushSyncList()],
+      CREATE_PUSH_BUDGET_MS,
+    );
+    // A full load: the dates of the open trip are read once per page.
+    window.location.assign(withBasePath('/plan/'));
+  };
+
   /**
    * Forget a trip: drop it from this browser's list + tombstone it (so the Sync-Code
    * merge purges it instead of resurrecting it), then mirror to the owner's other devices. This does
@@ -441,7 +455,7 @@ export default function TripsHub() {
                       {isCurrent ? (
                         <Link
                           href="/"
-                          className="flex min-h-tap min-w-0 flex-1 flex-col justify-center rounded-r1 px-2 py-1.5 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="flex min-h-tap min-w-[min(12rem,100%)] flex-1 flex-col justify-center rounded-r1 px-2 py-1.5 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <span className="flex items-center gap-2">
                             <span className="truncate text-t-body font-semibold text-ink-hi">{t.name}</span>
@@ -453,7 +467,7 @@ export default function TripsHub() {
                         <button
                           type="button"
                           onClick={() => switchTo(t.id)}
-                          className="flex min-h-tap min-w-0 flex-1 flex-col justify-center rounded-r1 px-2 py-1.5 text-left transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="flex min-h-tap min-w-[min(12rem,100%)] flex-1 flex-col justify-center rounded-r1 px-2 py-1.5 text-left transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <span className="truncate text-t-body font-semibold text-ink-hi">{t.name}</span>
                           <span className="text-t-sm text-ink-mid">{subtitle} · tap to switch</span>
@@ -478,6 +492,18 @@ export default function TripsHub() {
                           className="btn btn--2 min-w-tap px-0"
                         >
                           <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      )}
+                      {canManage && isCurrent && t.id !== DEFAULT_TRIP_ID && t.config && (
+                        <button
+                          ref={editButtonRef}
+                          type="button"
+                          onClick={() => setEditing((open) => open ?? getKnownTrip(t.id)?.config ?? null)}
+                          data-testid="trips-hub-edit-dates"
+                          className="btn btn--2 px-3"
+                        >
+                          <Calendar className="h-4 w-4" aria-hidden="true" />
+                          Edit dates
                         </button>
                       )}
                       {canManage && token !== null && (
@@ -572,8 +598,21 @@ export default function TripsHub() {
           </div>
         )}
 
+        {/* In place of the two forms below: it shares the ids of the create form. */}
+        {canManage && editing && (
+          <TripEdit
+            tripId={activeId}
+            config={editing}
+            onClose={() => {
+              setEditing(null);
+              editButtonRef.current?.focus();
+            }}
+            onSaved={finishEdit}
+          />
+        )}
+
         {/* 2 — Create, with a REQUIRED name. */}
-        {canManage && (
+        {canManage && !editing && (
         <form onSubmit={create} className="border-y-2 border-border bg-surface-low px-gut py-4">
           <h3 className="pr pr--l text-ink-hi">Create a trip</h3>
           <p className="mt-1 max-w-2xl text-t-body text-ink-mid">
@@ -646,7 +685,7 @@ export default function TripsHub() {
         )}
 
         {/* 3 — Join by pasted key, with an optional name for the row. */}
-        {canManage && (
+        {canManage && !editing && (
         <form onSubmit={join} className="border-y-2 border-border bg-surface-low px-gut py-4">
           <h3 className="pr pr--l text-ink-hi">Add a trip by Trip Token</h3>
           <p className="mt-1 max-w-2xl text-t-body text-ink-mid">
