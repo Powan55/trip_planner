@@ -27,9 +27,7 @@ import { isSafeHref } from '@/lib/safe-href';
  * deletes with the shared undo toast (`lib/undo-toast`).
  */
 
-// The banner is a SCREENED FIELD, not a three-stop gradient: one custom property resolved
-// from `data-leg`, mixed at the --now-screen ceiling. A custom trip's leg id is 'main',
-// which lands on the Nepal default by construction rather than needing a third branch.
+// The banner is a screened field, not a gradient: the trip's colour at the --now-screen ceiling.
 // Declared as the `background` shorthand so an engine without color-mix drops it whole and
 // inherits the flat fill underneath — the same fallback order globals.css uses for `.dens`.
 const SCREEN = {

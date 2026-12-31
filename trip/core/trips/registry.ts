@@ -54,6 +54,8 @@ export type TripConfigBlock = {
     lat?: number;
     lng?: number;
   }[];
+  /** A name from core/trips/colour.ts, or one a newer version added. Kept as stored, never defaulted. */
+  colour?: string;
   updatedAt: number;
 };
 
@@ -93,7 +95,8 @@ function isoDayMs(iso: string): number {
     : NaN;
 }
 
-const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'legs', 'stops', 'updatedAt'];
+const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'legs', 'stops', 'colour', 'updatedAt'];
+const COLOUR_MAX = 40;
 const LEG_KEYS = ['id', 'name', 'currency'];
 const STOP_KEYS = ['date', 'city', 'legId', 'tz', 'countryCode', 'lat', 'lng'];
 const CONFIG_EXTRA_MAX = 32_000;
@@ -158,6 +161,7 @@ export function sanitizeTripConfig(raw: unknown): TripConfigBlock | undefined {
   if (legs) out.legs = legs;
   const stops = sanitizeStops(c.stops, destinations, legs, span !== undefined);
   if (stops) out.stops = stops;
+  if (typeof c.colour === 'string' && c.colour && c.colour.length <= COLOUR_MAX) out.colour = c.colour;
   return Object.assign(out, unknownKeys(c, CONFIG_KEYS, CONFIG_EXTRA_MAX));
 }
 

@@ -3,6 +3,7 @@ import type { Viewport } from 'next'
 import './globals.css'
 import { ThemeProvider } from '@/components/theme-provider'
 import { ItineraryProvider } from '@/components/itinerary-provider'
+import { TripColourAttribute } from '@/components/trip-colour'
 import { Toaster } from '@/components/ui/sonner'
 import { ChunkLoadErrorHandler } from '@/components/chunk-load-error-handler'
 import { ServiceWorkerRegistrar } from '@/components/service-worker-registrar'
@@ -108,6 +109,7 @@ export default function RootLayout({
           forcedTheme="dark"
           disableTransitionOnChange
         >
+          <TripColourAttribute />
           <ItineraryProvider>
             {/* Skip link. Inside the provider so it only exists when #main does. */}
             <a

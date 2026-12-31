@@ -500,6 +500,7 @@ const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
   const retryBasemapRef =useRef<() => void>(() => {});
   const offRetryRef = useRef<() => void>(() => {});
   const popupRef = useRef<MLPopup | null>(null);
+  const tripColourRef = useRef<string>(BRAND.white);
   const popupElRef = useRef<HTMLElement | null>(null);
   const popupOpenerRef = useRef<HTMLElement | null>(null);
   // The loaded maplibre module, for imperative callers like focusMarker.
@@ -661,6 +662,10 @@ const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
       maplibregl.setWorkerUrl(
         withBasePath(`/maplibre/${maplibregl.getVersion()}/maplibre-gl-worker.mjs`),
       );
+      // MapLibre throws on an empty colour.
+      const trip =
+        getComputedStyle(document.documentElement).getPropertyValue('--trip').trim() || BRAND.white;
+      tripColourRef.current = trip;
       // Issue #502 — `new Map` throws synchronously when the browser can't give it a
       // WebGL2 context (old device, disabled GPU, too many contexts already open).
       // Uncaught here it would just leave the panel blank forever post-mount.
@@ -855,7 +860,7 @@ const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
           filter: ['==', ['geometry-type'], 'LineString'],
           layout: { 'line-cap': 'round', 'line-join': 'round' },
           paint: {
-            'line-color': BRAND.gold400,
+            'line-color': trip,
             'line-width': 3,
             'line-opacity': 0.7,
             'line-dasharray': [1, 1.5],
@@ -868,9 +873,9 @@ const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
           source: ITIN_SOURCE_ID,
           filter: ['==', ['geometry-type'], 'Point'],
           paint: {
-            'circle-color': ['case', ['get', 'approx'], BRAND.navy900, BRAND.gold500],
+            'circle-color': ['case', ['get', 'approx'], BRAND.navy900, trip],
             'circle-radius': 12,
-            'circle-stroke-color': ['case', ['get', 'approx'], BRAND.gold400, BRAND.navy900],
+            'circle-stroke-color': ['case', ['get', 'approx'], trip, BRAND.navy900],
             'circle-stroke-width': ['case', ['get', 'approx'], 2.5, 2],
           },
         });
@@ -886,7 +891,7 @@ const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
             'text-size': 12,
           },
           paint: {
-            'text-color': ['case', ['get', 'approx'], BRAND.gold400, BRAND.navy900],
+            'text-color': ['case', ['get', 'approx'], trip, BRAND.navy900],
           },
         });
 
@@ -1127,21 +1132,22 @@ const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeStops, mapReady, fitBounds]);
 
-  // Highlight: bigger radius and gold stroke on the matching feature id.
+  // Highlight: bigger radius and a trip-coloured stroke on the matching feature id.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || highlightId === undefined) return;
+    const trip = tripColourRef.current;
     const hi = highlightId; // string (emphasize this id) | null (reset to base)
     const casePaint = (emph: unknown, base: unknown) =>
       (hi == null ? base : ['case', ['==', ['get', 'id'], hi], emph, base]) as never;
     if (map.getLayer('unclustered')) {
       map.setPaintProperty('unclustered', 'circle-radius', casePaint(13, 8));
-      map.setPaintProperty('unclustered', 'circle-stroke-color', casePaint(BRAND.gold400, '#ffffff'));
+      map.setPaintProperty('unclustered', 'circle-stroke-color', casePaint(trip, '#ffffff'));
       map.setPaintProperty('unclustered', 'circle-stroke-width', casePaint(3, 2));
     }
     if (map.getLayer('itin-stop')) {
       map.setPaintProperty('itin-stop', 'circle-radius', casePaint(17, 12));
-      map.setPaintProperty('itin-stop', 'circle-stroke-color', casePaint(BRAND.gold400, BRAND.navy900));
+      map.setPaintProperty('itin-stop', 'circle-stroke-color', casePaint(trip, BRAND.navy900));
       map.setPaintProperty('itin-stop', 'circle-stroke-width', casePaint(3, 2));
     }
   }, [highlightId, mapReady, routeStops]);

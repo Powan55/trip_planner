@@ -9,7 +9,7 @@
   },
   "baseline": {
     "app/flights/sections.tsx": 2,
-    "app/globals.css": 11,
+    "app/globals.css": 7,
     "app/guides/page.tsx": 13,
     "app/japan/page.tsx": 20,
     "app/japan/sections.tsx": 2,

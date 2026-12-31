@@ -39,9 +39,8 @@ import { cn } from '@/lib/utils';
  * collision introduced by a token slice should not outlive it.
  *
  * Marigold is genuinely free, and that is the whole argument. It had exactly two roles:
- * primary action, which is now `--volt`'s, and Nepal. Nepal's identity is carried by
- * `--np-a` / `--np-b`, which are their OWN tokens. So this does not re-double-book the accent
- * the way D-334 just un-double-booked it.
+ * primary action, which is now `--volt`'s, and Nepal, whose pages take the trip's colour. So
+ * this does not re-double-book the accent the way D-334 just un-double-booked it.
  *
  * What the /map palette slice still owes (D-292, which asserted /map into a tier without
  * designing the route) is the map PIN palette. That is a different question from the

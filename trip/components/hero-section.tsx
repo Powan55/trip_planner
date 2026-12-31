@@ -369,7 +369,7 @@ export default function HeroSection() {
             <CelebrationBurst active={celebrate} testId="hero-arrival-celebration" celebrationId="hero-arrival" />
             {/* Over the photo, so ink-mid rather than muted-foreground. */}
             <p className="pr mb-4">You're on the trip</p>
-            {/* Nothing sets --now on the shell yet, so set the leg colour here. */}
+            {/* The day's city shade, not the trip's colour. */}
             <div
               data-testid="hero-travel-mode"
               style={{ ['--now']: dayShade(todayInTrip.date).color } as CSSProperties}
