@@ -170,8 +170,7 @@ export default function TodayPanel() {
         className="max-w-3xl mx-auto border-hair border-border bg-surface-low p-6 sm:p-8"
       >
         {/* Header — "Day N — {city}", consistent with the hero's travel mode. --now is the
-            leg channel; nothing sets it on the shell yet, so the surface that knows its leg
-            sets it rather than inheriting Nepal's stop through the Japan fortnight. */}
+            day's city shade here, not the trip's colour. */}
         <header
           className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-6"
           style={{ ['--now']: dayShade(todayInTrip.date).color } as CSSProperties}

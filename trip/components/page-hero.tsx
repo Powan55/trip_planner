@@ -23,8 +23,8 @@ import { cn } from '@/lib/utils';
  * THE ACCENT PER ROUTE, and every one of them is a token from `globals.css` — no
  * component in this file names a colour of its own:
  *
- *   /guides   --coral    | /nepal   --np-b (with the country gradient on the h1)
- *   /map      --marigold | /japan   --jp-a (with the country gradient on the h1)
+ *   /guides   --coral    | /nepal   --np-b (with the trip's colour on the h1)
+ *   /map      --marigold | /japan   --jp-a (with the trip's colour on the h1)
  *   /journal  --violet   | /flights --mint
  *
  * THE RULE IS THAT A PAGE IDENTITY MAY NOT BE THE CHROME ACCENT — a route that claims the
@@ -39,9 +39,8 @@ import { cn } from '@/lib/utils';
  * collision introduced by a token slice should not outlive it.
  *
  * Marigold is genuinely free, and that is the whole argument. It had exactly two roles:
- * primary action, which is now `--volt`'s, and Nepal. Nepal's identity is carried by
- * `--np-a` / `--np-b`, which are their OWN tokens. So this does not re-double-book the accent
- * the way D-334 just un-double-booked it.
+ * primary action, which is now `--volt`'s, and Nepal, whose pages take the trip's colour. So
+ * this does not re-double-book the accent the way D-334 just un-double-booked it.
  *
  * What the /map palette slice still owes (D-292, which asserted /map into a tier without
  * designing the route) is the map PIN palette. That is a different question from the

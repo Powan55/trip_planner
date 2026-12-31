@@ -4,12 +4,14 @@ import {
   buildItineraryPlacements,
   buildItineraryStops,
   placementStops,
+  stopMarkerFor,
   AREA_INDEX,
   MARKER_BY_ID,
 } from '@/lib/itinerary-map';
 import '@/lib/curated-markers';
 import { SAMPLE_ITINERARY } from '@/lib/sample-itinerary';
 import { CITY_COORDS } from '@/lib/city-coords';
+import { placePins, placeSourceId, type MyPlace } from '@/core/places/model';
 import type { DayPlan, ItineraryItem } from '@/lib/trip-data';
 
 /**
@@ -284,5 +286,86 @@ describe('the exact-only join (/plan, /travel) is unchanged in meaning', () => {
     // would contradict it. The store itself is untouched — this is a read-only projection.
     const stops = buildItineraryStops([withItems(NEPAL_DAY, [late, early])]);
     expect(stops.map((s) => s.item.id)).toEqual(['early', 'late']);
+  });
+});
+
+describe('an item linked to a saved place', () => {
+  const place = (at: Partial<MyPlace>): MyPlace => ({
+    id: 'p1',
+    name: 'Corner cafe',
+    legId: 'nepal',
+    addedAt: '2026-07-01T00:00:00.000Z',
+    ...at,
+  });
+  const AT = { lat: 27.61, lng: 85.41 };
+  const pinsAt = (at: Partial<MyPlace>) => placePins([place(at)]);
+  const linked = (over: Partial<ItineraryItem> = {}): ItineraryItem => ({
+    id: 'i1',
+    title: 'Coffee',
+    category: 'food',
+    sourceId: placeSourceId('p1'),
+    ...over,
+  });
+  /** Resolves through both entry points and checks they agree. */
+  const resolve = (item: ItineraryItem, pins = pinsAt(AT)) => {
+    const p = resolvePlacement(item, NEPAL_DAY, pins);
+    expect(stopMarkerFor(item, 'Nepal', pins)).toEqual(p.kind === 'exact' ? p.marker : null);
+    return p;
+  };
+
+  it.each([
+    ['the day city', {}],
+    ['a built-in name', { title: 'Boudhanath Stupa' }],
+    ['a built-in area', { location: 'Shinjuku, Tokyo' }],
+  ])('sits at the place, ahead of %s', (_rung, over) => {
+    expect(resolve(linked(over))).toMatchObject({ kind: 'exact', via: 'place', ...AT, marker: { id: 'i1', ...AT } });
+  });
+
+  it('the place is read before a built-in marker with the same id', () => {
+    const pins = new Map([['np-boudhanath', AT]]);
+    expect(resolve(linked({ sourceId: 'np-boudhanath' }), pins)).toMatchObject({ via: 'place', ...AT });
+    expect(resolve(linked({ sourceId: 'np-boudhanath' }), new Map())).toMatchObject({ via: 'source' });
+  });
+
+  it("the item's own pin beats the place", () => {
+    expect(resolve(linked({ lat: 27.1, lng: 85.1 }))).toMatchObject({ via: 'pin', lat: 27.1, lng: 85.1 });
+  });
+
+  it.each([
+    ['no coordinate', {}],
+    ['only a latitude', { lat: 27.61 }],
+    ['only a longitude', { lng: 85.41 }],
+    ['a latitude out of range', { lat: 90.1, lng: 85.41 }],
+    ['a longitude out of range', { lat: 27.61, lng: -180.1 }],
+    ['a coordinate that is not a number', { lat: NaN, lng: 85.41 }],
+    ['an infinite coordinate', { lat: 27.61, lng: Infinity }],
+  ])('a place with %s falls through to the next rung', (_what, at) => {
+    expect(resolve(linked(), pinsAt(at))).toMatchObject({ kind: 'approximate', via: 'city' });
+    expect(resolve(linked({ title: 'Boudhanath Stupa' }), pinsAt(at))).toMatchObject({ kind: 'exact', via: 'name' });
+  });
+
+  it('the edges of the range count, and so does a deleted place', () => {
+    expect(resolve(linked(), pinsAt({ lat: -90, lng: 180 }))).toMatchObject({ via: 'place', lat: -90, lng: 180 });
+    expect(resolve(linked(), pinsAt({ ...AT, deleted: true }))).toMatchObject({ via: 'place', ...AT });
+  });
+
+  it('moves when the place does, and the item is not changed', () => {
+    const item = Object.freeze(linked());
+    const before = JSON.stringify(item);
+    expect(resolve(item)).toMatchObject(AT);
+    expect(resolve(item, pinsAt({ lat: 27.7, lng: 85.2 }))).toMatchObject({ lat: 27.7, lng: 85.2 });
+    expect(JSON.stringify(item)).toBe(before);
+  });
+
+  it('one place on two days is two markers', () => {
+    const days = [
+      withItems(NEPAL_DAY, [linked()]),
+      withItems({ ...NEPAL_DAY, date: '2026-12-12' }, [linked({ id: 'i2' })]),
+    ];
+    expect(buildItineraryStops(days, pinsAt(AT)).map((s) => s.marker.id)).toEqual(['i1', 'i2']);
+    expect(buildItineraryPlacements(days, pinsAt(AT)).map((r) => r.placement)).toMatchObject([
+      { via: 'place', ...AT },
+      { via: 'place', ...AT },
+    ]);
   });
 });

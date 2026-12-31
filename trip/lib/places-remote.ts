@@ -57,10 +57,9 @@ import { setReadDenied } from '@/core/sync/read-denied';
  * read is written straight back up by `pushPlacesMerged`, so the strict declared-field rebuild
  * dropped a newer client's forward fields before they could reach the write. Retention here is
  * NECESSARY BUT NOT SUFFICIENT: `mergePlaces` closes with its own `sanitizePlaces`, so both of this
- * module's merge calls must pass the flag too or the keys are re-stripped one step later. The LOCAL
- * entry points (`loadMyPlaces`/`saveMyPlaces`, backup) stay strict, per D-374/D-376 — and it is that
- * strict local re-save that creates the equal-HLC/different-key-set collision D-376 resolves in
- * favour of the richer row.
+ * module's merge calls must pass the flag too or the keys are re-stripped one step later. The local
+ * entry points (`loadMyPlaces`/`saveMyPlaces`, backup) keep them too. Older builds re-save strictly,
+ * which is the equal-HLC/different-key-set collision D-376 resolves in favour of the richer row.
  */
 export function docToPlaceRows(data: Record<string, unknown>): MyPlace[] {
   return Array.isArray(data.items) ? sanitizePlaces(data.items, { keepUnknownKeys: true }) : [];
@@ -78,7 +77,7 @@ export function docToPlaceRows(data: Record<string, unknown>): MyPlace[] {
  * way INTO this `tx.set` (#138 / D-374). `docs`/`expenses` never needed the equivalent — they write
  * `mergeItems` output directly, with no sanitize tail. The rows still carry no `undefined` for
  * Firestore to reject: declared fields are normalized or deleted either way, and the only undeclared
- * keys present came off a Firestore snapshot, which cannot hold one.
+ * keys present came off a Firestore snapshot or JSON, neither of which can hold one.
  */
 export async function pushPlacesMerged(
   db: import('firebase/firestore').Firestore,

@@ -9,12 +9,9 @@ import { getActiveTrip, legForDate, type TripConfig } from '@/core/trips';
  * Keyed off the LEG ID and the by-date city only. `DayPlan.countryLabel` ('USA') is display text
  * and must never pick a colour.
  *
- * Rule: one hue per leg (default pack: leg 0 sky blue, leg 1 pink->violet = --jp-a/--jp-b; more
- * legs cycle HUES). Leg 0 is deliberately its OWN hue, not --np-a/--np-b (owner call 2026-09-21:
- * the brand orange read too close to Japan's pink-violet once both sat on the dark tint). The
- * brand tokens keep the orange elsewhere (hero, day-strip chip, budget) — only the calendar
- * diverges. Inside a leg, BASE cities take shades stepped along the
- * hue in first-visit order. A city with a single day in its leg is a SATELLITE (a day trip): it
+ * Rule: one hue per leg (default pack: leg 0 sky blue, leg 1 pink->violet; more legs cycle HUES).
+ * These are the days' own colours, separate from the trip's one colour (--trip). Inside a leg,
+ * BASE cities take shades stepped along the hue in first-visit order. A city with a single day in its leg is a SATELLITE (a day trip): it
  * keeps the shade of the nearest preceding base city in that leg, else the next one. A
  * single-leg trip has no country to tell apart, so its cities spread across the hues instead.
  * A day whose leg differs from the day before, or a first day spent in a satellite city, is a
@@ -26,8 +23,6 @@ import { getActiveTrip, legForDate, type TripConfig } from '@/core/trips';
  * Active trip is captured at module load, like lib/leg-label.ts: a trip switch is a full reload.
  */
 
-// Leg 1 mirrors --jp-a/--jp-b in app/globals.css (a unit test pins it). Leg 0 does not — see
-// the module comment above.
 // KNOWN CEILING: HUES[0] (225-237deg) and HUES[2] (185-262deg) overlap in hue, so a 3+-leg
 // custom trip could show two legs in near-identical blue. Unexercised today (no pack has
 // 3+ legs); widen HUES[2] away from blue if one ever does.

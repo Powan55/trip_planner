@@ -102,6 +102,28 @@
     --line-magenta: #F58CC6;
     --line-teal: #4CC7D3;
     --line-violet: #B7A2FF;
+    /* Land and sun are drawn only on a ground of their own line colour, --on-trip is the
+       lettering there. */
+    --land-vermilion: #8E2411;
+    --land-blue: #173F8F;
+    --land-green: #0F5A38;
+    --land-ochre: #7A4A06;
+    --land-magenta: #86195B;
+    --land-teal: #0B5560;
+    --land-violet: #42289B;
+    --sun-vermilion: #FFE48F;
+    --sun-blue: #FFE08A;
+    --sun-green: #FFF0A8;
+    --sun-ochre: #FFF3C4;
+    --sun-magenta: #FFE48F;
+    --sun-teal: #FFF0A8;
+    --sun-violet: #FFE48F;
+    --on-trip: #10242B;
+
+    /* The open trip's colour. A neutral grey until data-trip-colour is set on <html>. */
+    --trip: var(--border-ui);
+    --trip-land: transparent;
+    --trip-sun: transparent;
 
     /* ---- Fixed status and page accents ---- */
     --marigold: var(--line-ochre);    /* celebration                    */
@@ -117,14 +139,6 @@
     /* The names stay because components read them. */
     --hero-wash: none;
     --map-wash: none;
-
-    /* ---- Country identity (content colours, not chrome) ----
-       Nepal orange to gold, Japan pink to violet. Every stop passes 4.5:1 alone, so the
-       gradients are legal as text fills. */
-    --np-a: #FF8A3D;
-    --np-b: #FFC43D;
-    --jp-a: #FF8FC7;
-    --jp-b: #C08CFF;
 
     /* ---- Photo grading ----
        The duotone's darken layer caps every channel at --duo-*-high, so the brightest
@@ -183,14 +197,8 @@
     --n-xl: 4.25rem;       /* 72.25px — the T-minus below 400px                         */
     --n-2xl: 6.25rem;      /* 106.25px — the T-minus numeral                            */
 
-    /* ---- Leg colour ----
-       --now is the current leg's colour, set from data-leg. Content only, never chrome.
-       Tint screens cap at 14%.
-       Japan uses --jp-a; --jp-b is too close in hue to the field to show. */
-    --now: var(--np-a);
+    /* The strongest tint of --now allowed, on a panel only. Text on it is hi or mid. */
     --now-screen: 14%;
-    --np-screen: 14%;
-    --jp-screen: 14%;
 
     /* Same colour as --primary and --accent. */
     --accent-scroll: 192 31.3% 93.7%;
@@ -239,17 +247,51 @@
     }
   }
 
-  /* --now from data-leg; it inherits. The bare [data-leg] rule resets to Nepal so a
-     nested non-Japan block doesn't keep a Japan ancestor's colour ('main' lands there too).
-     Both 'japan' and 'jp' spellings are in use. */
-  [data-leg] {
-    --now: var(--np-a);
-    --now-screen: var(--np-screen);
+  /* ---- Trip colour ----
+     Content only, never controls. The last rule names both selectors because a variable is
+     worked out where it is declared: a nested trip needs its own --now, not the page's. */
+  [data-trip-colour='vermilion'] {
+    --trip: var(--line-vermilion);
+    --trip-land: var(--land-vermilion);
+    --trip-sun: var(--sun-vermilion);
   }
-  [data-leg='japan'],
-  [data-leg='jp'] {
-    --now: var(--jp-a);
-    --now-screen: var(--jp-screen);
+  [data-trip-colour='blue'] {
+    --trip: var(--line-blue);
+    --trip-land: var(--land-blue);
+    --trip-sun: var(--sun-blue);
+  }
+  [data-trip-colour='green'] {
+    --trip: var(--line-green);
+    --trip-land: var(--land-green);
+    --trip-sun: var(--sun-green);
+  }
+  [data-trip-colour='ochre'] {
+    --trip: var(--line-ochre);
+    --trip-land: var(--land-ochre);
+    --trip-sun: var(--sun-ochre);
+  }
+  [data-trip-colour='magenta'] {
+    --trip: var(--line-magenta);
+    --trip-land: var(--land-magenta);
+    --trip-sun: var(--sun-magenta);
+  }
+  [data-trip-colour='teal'] {
+    --trip: var(--line-teal);
+    --trip-land: var(--land-teal);
+    --trip-sun: var(--sun-teal);
+  }
+  [data-trip-colour='violet'] {
+    --trip: var(--line-violet);
+    --trip-land: var(--land-violet);
+    --trip-sun: var(--sun-violet);
+  }
+  :root,
+  [data-trip-colour] {
+    --now: var(--trip);
+    --np-a: var(--trip);
+    --np-b: var(--trip);
+    --jp-a: var(--trip);
+    --jp-b: var(--trip);
   }
 
   /* ---- Travel Mode high legibility ----
@@ -670,8 +712,7 @@ html:has(:focus-visible) {
   color: hsl(var(--accent-foreground));
 }
 
-/* Country gradients clipped to text (sakura = Japan, himalaya = Nepal). Each stop passes
-   4.5:1 alone, since a glyph can land on any stop. */
+/* Title treatment of the two country pages. Every stop is the trip's colour now. */
 .text-gradient-sakura {
   background: linear-gradient(135deg, var(--jp-a) 0%, var(--jp-b) 100%);
   -webkit-background-clip: text;
@@ -1603,15 +1644,9 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
   }
   .dens .b {
     background: rgb(var(--surface-raised));
-    background: color-mix(in srgb, var(--np-a) var(--np-screen), rgb(var(--surface-raised)));
+    background: color-mix(in srgb, var(--np-a) var(--now-screen), rgb(var(--surface-raised)));
     border: 1px solid var(--np-a);
     border-bottom: 0;
-  }
-  .dens .b[data-leg='jp'],
-  .dens .b[data-leg='japan'] {
-    background: rgb(var(--surface-raised));
-    background: color-mix(in srgb, var(--jp-a) var(--jp-screen), rgb(var(--surface-raised)));
-    border-color: var(--jp-a);
   }
   /* An empty day is HOLLOW, not short: drawn at the height it will occupy. */
   .dens .b[data-empty] {
@@ -1622,15 +1657,7 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
   .dens .b[data-thin] {
     background: repeating-linear-gradient(
       45deg,
-      color-mix(in srgb, var(--np-a) var(--np-screen), rgb(var(--surface-raised))) 0 3px,
-      transparent 3px 6px
-    );
-  }
-  .dens .b[data-leg='jp'][data-thin],
-  .dens .b[data-leg='japan'][data-thin] {
-    background: repeating-linear-gradient(
-      45deg,
-      color-mix(in srgb, var(--jp-a) var(--jp-screen), rgb(var(--surface-raised))) 0 3px,
+      color-mix(in srgb, var(--np-a) var(--now-screen), rgb(var(--surface-raised))) 0 3px,
       transparent 3px 6px
     );
   }
@@ -1712,11 +1739,6 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
     background: var(--np-a);
     border: 2px solid rgb(var(--surface));
     box-shadow: 0 0 0 1px var(--np-a);
-  }
-  .strip .s[data-leg='jp']::before,
-  .strip .s[data-leg='japan']::before {
-    background: var(--jp-a);
-    box-shadow: 0 0 0 1px var(--jp-a);
   }
   .strip .s[data-open]::before {
     background: transparent;

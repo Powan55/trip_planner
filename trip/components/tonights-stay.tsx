@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useItineraryContext } from '@/components/itinerary-provider';
+import { usePlacePins } from '@/hooks/use-my-places';
 import { TRIP_DATES } from '@/lib/trip-data';
 import { selectTonightsStay, stayName } from '@/lib/tonights-stay';
 import { buildMapsPlaceUrl } from '@/lib/maps-link';
@@ -12,6 +13,7 @@ const ACTION =
 /** Where you sleep on `date` (a trip day), from the itinerary's hotel items. Null renders nothing. */
 export default function TonightsStay({ date, className = '' }: { date: string; className?: string }) {
   const { getDayPlan, hydrated } = useItineraryContext();
+  const pins = usePlacePins();
   const [copied, setCopied] = useState(false);
   if (!hydrated) return null;
 
@@ -20,7 +22,9 @@ export default function TonightsStay({ date, className = '' }: { date: string; c
 
   const name = stayName(stay);
   const address = stay.location?.trim() || null;
-  const mapsUrl = buildMapsPlaceUrl(name, stay.lat, stay.lng, address ?? undefined);
+  const ownPin = stay.lat !== undefined && stay.lng !== undefined;
+  const at = ownPin ? stay : pins.get(stay.sourceId ?? '');
+  const mapsUrl = buildMapsPlaceUrl(name, at?.lat, at?.lng, address ?? undefined);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(address ? `${name}, ${address}` : name);

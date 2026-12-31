@@ -163,14 +163,14 @@ describe('ImportPlaceSheet — manual flow', () => {
   });
 });
 
-describe('ImportPlaceSheet — resolved coordinates reach the plan item (the actual pin-drop bug)', () => {
+describe('ImportPlaceSheet — resolved coordinates stay on the place, and the plan item links to it', () => {
   beforeEach(() => {
     localStorage.clear();
     addItemSpy.mockReset();
     resolvePlaceLinkMock.mockReset();
   });
 
-  it('a resolve that returns lat/lng carries lat/lng on the addItem() payload', async () => {
+  it('a resolve that returns lat/lng stores them on the place only', async () => {
     resolvePlaceLinkMock.mockResolvedValueOnce({
       finalUrl: 'https://www.google.com/maps/place/Fushimi+Inari/@34.9671,135.7727,17z',
       name: 'Fushimi Inari',
@@ -190,10 +190,11 @@ describe('ImportPlaceSheet — resolved coordinates reach the plan item (the act
 
     expect(addItemSpy).toHaveBeenCalledTimes(1);
     const [, item] = addItemSpy.mock.calls[0];
-    // This is the pin-drop bug: before the fix, lat/lng were resolved into local state but never
-    // reached this payload, so stopMarkerFor() had nothing to plot.
-    expect(item.lat).toBe(34.9671);
-    expect(item.lng).toBe(135.7727);
+    const [stored] = JSON.parse(localStorage.getItem(MY_PLACES_KEY) as string);
+    expect(stored).toMatchObject({ lat: 34.9671, lng: 135.7727 });
+    expect(item.sourceId).toBe(`myplace-${stored.id}`);
+    expect(item).not.toHaveProperty('lat');
+    expect(item).not.toHaveProperty('lng');
     h.unmount();
   });
 

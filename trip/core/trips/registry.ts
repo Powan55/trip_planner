@@ -56,6 +56,8 @@ export type TripConfigBlock = {
     lat?: number;
     lng?: number;
   }[];
+  /** A name from core/trips/colour.ts, or one a newer version added. Kept as stored, never defaulted. */
+  colour?: string;
   /** Roughly when a finished trip was: '2014' or '2014-07'. Only without start and end. */
   when?: string;
   /** How long it was, in days, if the person said. Only with `when`. */
@@ -103,7 +105,8 @@ function isoDayMs(iso: string): number {
     : NaN;
 }
 
-const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'legs', 'stops', 'when', 'days', 'updatedAt'];
+const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'legs', 'stops', 'colour', 'when', 'days', 'updatedAt'];
+const COLOUR_MAX = 40;
 const WHEN = /^\d{4}(-(0[1-9]|1[0-2]))?$/;
 const LEG_KEYS = ['id', 'name', 'currency'];
 const STOP_KEYS = ['date', 'city', 'legId', 'tz', 'countryCode', 'lat', 'lng'];
@@ -169,6 +172,7 @@ export function sanitizeTripConfig(raw: unknown): TripConfigBlock | undefined {
   if (legs) out.legs = legs;
   const stops = sanitizeStops(c.stops, destinations, legs, span !== undefined);
   if (stops) out.stops = stops;
+  if (typeof c.colour === 'string' && c.colour && c.colour.length <= COLOUR_MAX) out.colour = c.colour;
   if (!span && typeof c.when === 'string' && WHEN.test(c.when)) {
     out.when = c.when;
     const days = c.days;

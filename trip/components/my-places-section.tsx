@@ -8,7 +8,7 @@ import AddedBadge from '@/components/added-badge';
 import AddToItineraryDialog from '@/components/add-to-itinerary-dialog';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import { useMyPlaces } from '@/hooks/use-my-places';
-import type { MyPlace } from '@/core/places/model';
+import { placeSourceId, type MyPlace } from '@/core/places/model';
 import type { ItineraryDraft } from '@/lib/itinerary-adapter';
 import { showUndoToast } from '@/lib/undo-toast';
 import { isSafeHref } from '@/lib/safe-href';
@@ -27,9 +27,7 @@ import { isSafeHref } from '@/lib/safe-href';
  * deletes with the shared undo toast (`lib/undo-toast`).
  */
 
-// The banner is a SCREENED FIELD, not a three-stop gradient: one custom property resolved
-// from `data-leg`, mixed at the --now-screen ceiling. A custom trip's leg id is 'main',
-// which lands on the Nepal default by construction rather than needing a third branch.
+// The banner is a screened field, not a gradient: the trip's colour at the --now-screen ceiling.
 // Declared as the `background` shorthand so an engine without color-mix drops it whole and
 // inherits the flat fill underneath — the same fallback order globals.css uses for `.dens`.
 const SCREEN = {
@@ -44,7 +42,7 @@ function toDraft(place: MyPlace): ItineraryDraft {
     category: 'sightseeing',
     duration: undefined,
     time: undefined,
-    sourceId: `myplace-${place.id}`,
+    sourceId: placeSourceId(place.id),
     sourceType: 'recommendation',
   };
 }
@@ -55,7 +53,7 @@ function MyPlaceCard({ place, onDelete }: { place: MyPlace; onDelete: () => void
   const [dialogOpen, setDialogOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const sourceId = `myplace-${place.id}`;
+  const sourceId = placeSourceId(place.id);
   const placements = findPlacements(sourceId);
   // The LAST boundary, and the one that has to hold: a row already in storage — written by an
   // older client, or synced in from the other member's device — carries whatever it carries, so

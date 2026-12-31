@@ -5458,17 +5458,17 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 ### D-919 · Replaces D-009, D-072, D-291, D-334, and D-235 section 2; will end D-294; amends D-245, D-606, D-676; keeps D-100, D-246, D-515 · Light and dark themes, and a colour for each trip (issue #1238, 2026-12-31)
 
-**Decision.** The app will have a light and a dark theme; only the dark one is built. Controls are neutral: a button is the text colour with page-coloured text, and focus is a blue ring with a gap. Colour belongs to trips. Each trip will get one of seven named colours for its line, stations and cover, in place of country colours. There are two text tones instead of three, and one typeface, Archivo.
+**Decision.** The app will have a light and a dark theme; only the dark one is built. Controls are neutral: a button is the text colour with page-coloured text, and focus is a blue ring with a gap. Colour belongs to trips. Each trip has one of seven named colours, shown where the two country colours were. The colours of days and cities in the calendar stay. There are two text tones instead of three, and one typeface, Archivo.
 
 **Which theme people get.** Dark, until every screen is converted. The switch then opens and follows the phone unless the person chooses. Dark is also what a missing or damaged value gives.
 
-**Trip colour (not built yet).** The name is stored on the trip as `colour`, never the colour value. A trip without one, or with a name this version does not know, shows a colour worked out from its id: the same on every device, and never written back. An unknown name is kept as it is. The order of the seven names and that calculation do not change, because old trips depend on them. Colour is never the only label.
+**Trip colour.** Nothing writes one yet, so every trip shows the calculated colour. The name is stored on the trip as `colour`, never the colour value. A trip without one, or with a name this version does not know, shows a colour worked out from its id: the same on every device, and never written back. An unknown name is kept as it is. The order of the seven names and that calculation do not change, because old trips depend on them. Colour is never the only label.
 
 **First paint.** The theme is set by the inline script `next-themes` already adds, before the page is drawn. The content policy does not change.
 
 **Why.** The dark-only rule was made for one trip and one look. The planner is now for any trip, read outdoors and indoors. Two country colours cannot describe a trip to a third country, and a coloured button competes with the colour that says which trip you are in.
 
-**Contrast.** The floors of D-100 and D-246 must hold in each theme that ships. `scripts/contrast-tokens.mjs` holds one palette per theme and checks every pair in it; the light palette and the trip colours join it when they ship. The month-tinted background is removed, so the pixel is the token. Four map greys are lighter than before, because the old ones fell under the map's minimums on the new page colour.
+**Contrast.** The floors of D-100 and D-246 must hold in each theme that ships. `scripts/contrast-tokens.mjs` holds one palette per theme and checks every pair in it; all seven trip colours are checked on each dark ground they are drawn on. The light palette joins when it ships. The month-tinted background is removed, so the pixel is the token. Four map greys are lighter than before, because the old ones fell under the map's minimums on the new page colour.
 
 **Limits.**
 - The focus ring and some trip colours are close or equal, so the ring always needs its gap.
@@ -5478,19 +5478,25 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - v7.10.3 drops the colour when it renames a trip; the trip then shows the calculated one.
 - The passport page keeps its paper look until it is restyled.
 
-**Shipped so far.** The dark palette, neutral controls and Archivo.
+**Shipped so far.** The dark palette, neutral controls and Archivo; a colour for each trip.
 
 **Changes if:** the last screen is converted, which opens the switch; or a trip needs more than one colour.
 
-### D-923 · Amends D-278, D-279 · Only the built-in trip loads the built-in place list (issue #1228, 2026-12-31)
+### D-923 · Amends D-278, D-279, D-403; cites D-374, D-671 · A plan item takes its pin from the saved place it links to, and only the built-in trip loads the built-in place list (issue #1228, 2026-12-31)
 
-**Decision.** Plan, Map and Travel fetch the built-in place list only when the built-in trip is open, before the screen first renders. On any other trip an item is no longer matched to a built-in place by its id either.
+**Saved places.** An item added from a saved place already stores `sourceId: 'myplace-' + id`. The maps now read it. An item's own pin comes first, then the saved place, then the built-in trip's place list, then the day's city. The coordinate is no longer copied onto the item, so the pin follows the place, and a coordinate on an item means it was set there.
+
+**Deleting a place** writes nothing to the plan. On a synced trip the deleted row keeps its coordinate for a year, so linked items keep their pin.
+
+**Amends D-403.** A saved place keeps fields this version does not know in local storage and in backups too, not only on the server. Expenses and documents stay strict.
+
+**Built-in place list.** Plan, Map and Travel fetch the built-in place list only when the built-in trip is open, before the screen first renders. On any other trip an item is no longer matched to a built-in place by its id either.
 
 **Offline.** The offline files still include the list on every trip, so the built-in trip keeps its pins without a connection. The build fails if anything else loads the list, if it is missing from the offline files, or if the check can no longer find it.
 
-**Limits.** An item that was added to another trip from a built-in place now shows at its city on Map and no longer on the day maps in Plan and Travel, which draw exact spots only. A day anchored to such a place shows no distances.
+**Limits.** An item that was added to another trip from a built-in place now shows at its city on Map and no longer on the day maps in Plan and Travel, which draw exact spots only. A day anchored to such a place shows no distances. Items added from the import sheet before this keep their copied pin. When a 201st place is saved the oldest drops out, and items linked to it lose the exact pin.
 
-**Changes if:** the built-in trip's content leaves the app.
+**Changes if:** the built-in trip's content leaves the app, an item needs more than one place, or places get ids from an outside service.
 
 ### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
 

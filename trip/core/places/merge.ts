@@ -75,7 +75,7 @@ function newestFirst(a: MyPlace, b: MyPlace): number {
  *
  * @param nowPt injected ms-since-epoch, the anchor for the tombstone GC horizon.
  * @param opts threaded to the closing `sanitizePlaces`; absent ⇒ STRICT, the declared-field
- * rebuild every LOCAL caller must keep (D-376). `lib/places-remote.ts` passes
+ * rebuild. `lib/places-remote.ts` passes
  * `{ keepUnknownKeys: true }` at both of its call sites, because the result of THIS merge is what
  * `pushPlacesMerged` writes straight back to Firestore — at the strict default the rebuild here
  * re-stripped the forward keys `docToPlaceRows` had just retained, so an older client still erased
