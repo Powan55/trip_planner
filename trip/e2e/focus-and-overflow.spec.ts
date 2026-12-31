@@ -18,7 +18,7 @@ async function gotoAsTraveler(page: Page, path: string, token = 'Alex') {
 }
 
 test.describe('#593 — scroll-padding clears the fixed header and tab bar', () => {
-  test('/packing/ at 360: every Tab stop lands clear of the header and tab bar', async ({ browser }) => {
+  test('/lists/ at 360: every Tab stop lands clear of the header and tab bar', async ({ browser }) => {
     // reducedMotion: the navbar's mount entrance (`animate={{ y: 0 }}`) would otherwise
     // still be mid-transition while this races through Tab presses, reading a false negative.
     const context = await browser.newContext({
@@ -28,7 +28,7 @@ test.describe('#593 — scroll-padding clears the fixed header and tab bar', () 
     await pinClock(context);
     await stubRates(context);
     const page = await context.newPage();
-    await gotoAsTraveler(page, '/packing/');
+    await gotoAsTraveler(page, '/lists/');
     await expect(page.getByTestId('packing-checklist')).toBeVisible();
 
     const navbarBox = (await page.getByTestId('navbar').boundingBox())!;
@@ -62,9 +62,9 @@ test.describe('#593 — scroll-padding clears the fixed header and tab bar', () 
 });
 
 test.describe('#595 — long visited-city chip wraps instead of overflowing', () => {
-  test('/profile/ at 360: a long city name does not widen the page', async ({ page }) => {
+  test('/log/ at 360: a long city name does not widen the page', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    await gotoAsTraveler(page, '/profile/');
+    await gotoAsTraveler(page, '/log/');
     await expect(page.getByTestId('visited-city-form')).toBeVisible();
 
     await page.getByTestId('visited-city-input').fill('Ciudad Autónoma de Buenos Aires');
@@ -79,9 +79,9 @@ test.describe('#595 — long visited-city chip wraps instead of overflowing', ()
   // A multi-word name wraps at a space even without break-words; a single unbroken word only
   // wraps if break-words is actually doing something. This is the case that would still fail
   // if the fix only added whitespace-normal.
-  test('/profile/ at 360: a long single-word city name does not widen the page', async ({ page }) => {
+  test('/log/ at 360: a long single-word city name does not widen the page', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    await gotoAsTraveler(page, '/profile/');
+    await gotoAsTraveler(page, '/log/');
     await expect(page.getByTestId('visited-city-form')).toBeVisible();
 
     await page.getByTestId('visited-city-input').fill('Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch');

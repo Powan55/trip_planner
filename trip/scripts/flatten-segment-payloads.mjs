@@ -11,9 +11,10 @@
  *     out/__next.__PAGE__.txt          <- the "/" page segment, requested as
  *                                         /__next.__PAGE__.txt          200
  *
- * For every other route the segment path is two names deep ("plan" then
- * "__PAGE__"), and there the exporter writes a DIRECTORY where the client
- * expects a dot-joined filename:
+ * For every other route the segment path is two or more names deep ("plan" then
+ * "__PAGE__"), and there the exporter writes DIRECTORIES where the client
+ * expects a dot-joined filename (the router turns every slash into a dot, see
+ * convertSegmentPathToStaticExportFilename in Next's segment-value-encoding.js):
  *
  *     out/plan/__next.plan/__PAGE__.txt   <- what the export writes
  *     /plan/__next.plan.__PAGE__.txt      <- what the router actually requests
@@ -61,24 +62,18 @@ async function exists(p) {
   }
 }
 
-/** Flatten one `__next.<segment>/` directory into sibling `__next.<segment>.<file>` files. */
-async function flattenDir(parent, dirName) {
+/** Flatten one `__next.<segment>/` directory, at any depth, into sibling `__next.<segment>.<file>` files. */
+async function flattenDir(parent, dirName, flatName = dirName) {
   const dir = join(parent, dirName);
   const entries = await readdir(dir, { withFileTypes: true });
   let copied = 0;
 
   for (const entry of entries) {
-    if (!entry.isFile()) {
-      // Two levels of nesting would need a different join than the one measured.
-      // Guessing at it would ship prefetches that 404 exactly as they do today,
-      // under a green build.
-      throw new Error(
-        `flatten-segment-payloads: ${relative(OUT_DIR, join(dir, entry.name))} is not a file. ` +
-          'Next\'s segment-payload layout is deeper than this script has seen — re-derive the ' +
-          'URL scheme from a served build before shipping.'
-      );
+    if (entry.isDirectory()) {
+      copied += await flattenDir(parent, join(dirName, entry.name), `${flatName}.${entry.name}`);
+      continue;
     }
-    const target = join(parent, `${dirName}.${entry.name}`);
+    const target = join(parent, `${flatName}.${entry.name}`);
     if (await exists(target)) {
       throw new Error(
         `flatten-segment-payloads: ${relative(OUT_DIR, target)} already exists, so the export is ` +

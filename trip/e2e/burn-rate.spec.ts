@@ -25,7 +25,7 @@ import type { Page } from '@playwright/test';
  * days, projection, the under/on/over band.
  *
  * ── SETTLE DISCIPLINE (mirrors expenses.spec.ts / today.spec.ts) ────────────────────────────
- * `/plan` lazy-mounts the budget panel + calendar as `ssr:false` islands that hydrate from
+ * `/money` lazy-mounts the budget panel as an `ssr:false` island that hydrates from
  * localStorage in mount effects, and resolves the `?today=` override once per load. Every
  * navigation/reload goes through `waitUntil:'domcontentloaded'` + a settle that blocks until the panel is
  * visible and hydration has resolved, so no assertion runs against a transient pre-hydrate frame.
@@ -36,11 +36,17 @@ const EXPENSES_KEY = 'nepal_japan_expenses';
 // Day 4 of the trip (Kathmandu / Nepal window) — the clock override we drive so burn-rate is mid-trip.
 const IN_TRIP_DAY = '2026-12-12';
 
-/** Navigate to /plan with the `?today=` override, reduced motion, and the FX rates all pinned. */
-async function gotoPlanWithClock(page: Page, todayParam: string) {
+/** Navigate to /money with reduced motion and the FX rates pinned. */
+async function gotoMoney(page: Page, query = '') {
   await seedPinnedRates(page); // see the header — the dollar figures are checked against these
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(`/plan/?today=${todayParam}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/money/${query}`, { waitUntil: 'domcontentloaded' });
+}
+
+/** The calendar reads the same expenses, on its own page. */
+async function gotoPlanner(page: Page) {
+  await page.goto('/plan/', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('calendar-toolbar')).toBeVisible({ timeout: 15_000 });
 }
 
 async function reloadSettled(page: Page) {
@@ -53,7 +59,7 @@ async function settleBudget(page: Page) {
   // used to cushion). The panel genuinely mounts under load; a real regression still fails, at 15s.
   await expect(page.getByTestId('budget-panel')).toBeVisible({ timeout: 15_000 });
   // The home-currency toggle relocated to /settings, so the readiness signal is now the
-  // grand-total value (always rendered on /plan once the panel has mounted + hydrated).
+  // grand-total value (always rendered on /money once the panel has mounted + hydrated).
   await expect(page.getByTestId('budget-grand-total-value')).toBeVisible({ timeout: 15_000 });
 }
 
@@ -67,9 +73,8 @@ async function showView(page: Page, view: 'budget' | 'expenses' | 'burn' | 'sett
 }
 
 /**
- * Open the log dialog, fill amount + category, and Save. Under the `?today=2026-12-12` clock the host
- * presets the leg to Nepal AND the date to 2026-12-12 (the in-trip day), so the logged expense is
- * attributed to that day with no extra taps — which is what the calendar overlay reads.
+ * Open the log dialog, fill amount + category, and Save. The host presets the leg and the date, so
+ * the logged expense is attributed to a day with no extra taps, which is what the calendar reads.
  */
 async function logExpense(page: Page, amount: string, category: string) {
   await showView(page, 'expenses'); // the log trigger lives on the Expenses view
@@ -94,7 +99,7 @@ test.describe('Burn-rate vs plan — pace figures over the live budget + clock',
   test('mid-trip: setting a budget + logging spend shows elapsed days, spent, pace, and a projected total', async ({
     page,
   }) => {
-    await gotoPlanWithClock(page, IN_TRIP_DAY);
+    await gotoMoney(page, `?today=${IN_TRIP_DAY}`);
     await settleBudget(page);
 
     // Set the Nepal leg budget to 27,600 NPR (= 200 USD at the NPR rate THIS fixture pins, 138) so
@@ -137,7 +142,7 @@ test.describe('Burn-rate vs plan — pace figures over the live budget + clock',
   });
 
   test('pace reads UNDER when spending slowly against a generous budget', async ({ page }) => {
-    await gotoPlanWithClock(page, IN_TRIP_DAY);
+    await gotoMoney(page, `?today=${IN_TRIP_DAY}`);
     await settleBudget(page);
 
     // A large budget: 138,000 NPR (= 1000 USD at the pinned 138) → daily budget $31.25.
@@ -156,14 +161,17 @@ test.describe('Burn-rate vs plan — pace figures over the live budget + clock',
 });
 
 test.describe('Calendar cost overlay — read-only per-day spend (D-018 preserved)', () => {
+  // A new expense never takes its day from `?today=` (#790), so these move the browser's clock.
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date(`${IN_TRIP_DAY}T06:00:00Z`));
+  });
+
   test('a day with logged spend shows the single-day readout + a month-grid marker, and persists', async ({
     page,
   }) => {
-    await gotoPlanWithClock(page, IN_TRIP_DAY);
+    await gotoMoney(page);
     await settleBudget(page);
 
-    // The calendar's travel-mode default selects today (2026-12-12) under the override, so the
-    // single-day view is already on the day we'll log against.
     const nepal = page.getByTestId('budget-leg-nepal-input');
     await nepal.fill('27600');
     await nepal.blur();
@@ -177,7 +185,9 @@ test.describe('Calendar cost overlay — read-only per-day spend (D-018 preserve
     expect(stored![0].date).toBe(IN_TRIP_DAY);
     expect(stored![0].amount).toBe(5000);
 
-    // The single-day spend readout appears in the calendar day-detail (leg-local NPR).
+    // The single-day spend readout appears in the calendar day-detail (leg-local NPR). The
+    // planner opens on today, the day we logged against.
+    await gotoPlanner(page);
     const dayReadout = page.getByTestId('calendar-day-spend-total');
     await expect(dayReadout).toBeVisible();
     await expect(dayReadout).toContainText('Rs 5,000');
@@ -195,7 +205,6 @@ test.describe('Calendar cost overlay — read-only per-day spend (D-018 preserve
 
     // RELOAD — the persisted expense still drives the single-day readout + the marker.
     await reloadSettled(page);
-    await settleBudget(page);
     await expect(page.getByTestId('calendar-day-spend-total')).toContainText('Rs 5,000');
     await expect(page.getByTestId(`calendar-day-${IN_TRIP_DAY}-spend`)).toHaveCount(1);
   });
@@ -203,13 +212,14 @@ test.describe('Calendar cost overlay — read-only per-day spend (D-018 preserve
   test('selecting a no-spend day hides the single-day readout (only spend days show it)', async ({
     page,
   }) => {
-    await gotoPlanWithClock(page, IN_TRIP_DAY);
+    await gotoMoney(page);
     await settleBudget(page);
 
     const nepal = page.getByTestId('budget-leg-nepal-input');
     await nepal.fill('27600');
     await nepal.blur();
     await logExpense(page, '5000', 'food'); // logged to 2026-12-12
+    await gotoPlanner(page);
     await expect(page.getByTestId('calendar-day-spend-total')).toBeVisible();
 
     // Select a different day (Day 6, no spend) — the readout disappears (it's per selected day).

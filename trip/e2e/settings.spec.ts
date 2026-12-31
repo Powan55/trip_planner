@@ -14,8 +14,8 @@ import AxeBuilder from '@axe-core/playwright';
  * `lib/__tests__/settings-clear-all.test.ts`):
  *   1. The three groups render; Export/Import is discoverable here (D-156).
  *   2. Sign out clears the Trip Token → the front-door gate returns.
- *   3. The RELOCATED currency toggle + rate override live here and re-express the /plan grand total
- *      (the write path is unchanged `use-budget`, so /plan reads the same store on its next mount).
+ *   3. The RELOCATED currency toggle + rate override live here and re-express the /money grand total
+ *      (the write path is unchanged `use-budget`, so /money reads the same store on its next mount).
  *   4. Each per-domain clear wipes its localStorage slot and STAYS cleared on reload (D-018).
  *   5. Zero serious/critical axe violations.
  */
@@ -441,8 +441,8 @@ test.describe('sign-out is a full local teardown, not just an identity clear', (
   });
 });
 
-test.describe('settings — relocated currency & rates re-express the /plan grand total', () => {
-  test('home-currency toggle persists and re-expresses the /plan grand total', async ({ page }) => {
+test.describe('settings — relocated currency & rates re-express the /money grand total', () => {
+  test('home-currency toggle persists and re-expresses the /money grand total', async ({ page }) => {
     await gotoSettings(page, { budget: BUDGET_100_300 });
 
     await expandGroup(page, 'settings-group-currency');
@@ -454,12 +454,12 @@ test.describe('settings — relocated currency & rates re-express the /plan gran
       .poll(async () => (await readKey(page, BUDGET_KEY) as { homeCurrency: string }).homeCurrency)
       .toBe('JPY');
 
-    // /plan reads the same store on its next mount → grand total re-expressed: 300 USD × 155 = ¥46,500.
-    await page.goto('/plan/', { waitUntil: 'domcontentloaded' });
+    // /money reads the same store on its next mount → grand total re-expressed: 300 USD × 155 = ¥46,500.
+    await page.goto('/money/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('budget-grand-total-value')).toHaveText('¥46,500', { timeout: 15_000 });
   });
 
-  test('rate override persists and re-expresses the /plan grand total', async ({ page }) => {
+  test('rate override persists and re-expresses the /money grand total', async ({ page }) => {
     await gotoSettings(page, {
       budget: { ...BUDGET_100_300, legBudgets: { nepal: 13800, japan: 0 } }, // just Nepal = 100 USD at seed
     });
@@ -473,7 +473,7 @@ test.describe('settings — relocated currency & rates re-express the /plan gran
       .poll(async () => (await readKey(page, BUDGET_KEY) as { rates: { NPR: number } }).rates.NPR)
       .toBe(100);
 
-    await page.goto('/plan/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/money/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('budget-grand-total-value')).toHaveText('$138', { timeout: 15_000 });
   });
 });

@@ -7,8 +7,8 @@ import AxeBuilder from '@axe-core/playwright';
  *
  * D-231: the desktop top row consolidated to 4 primaries (Today·Plan·Map·
  * Guides); the "More ▾" disclosure after them lists the companion routes
- * (navItemsForActiveTrip() minus the primary seats — now 9 on the default trip:
- * Flights/Journal/Safety/Recap/Packing/Documents/Shared Links/Trips/Settings) plus
+ * (navItemsForActiveTrip() minus the primary seats — now 10 on the default trip:
+ * Flights/Journal/Safety/Recap/Lists/Money/Shared Links/Trips/Log/Settings) plus
  * a divider and a "Search ⌘K/Ctrl+K" row that opens the command palette via a
  * `palette:open` window CustomEvent.
  *
@@ -50,16 +50,17 @@ test.describe('desktop "More" disclosure', () => {
     await expect(menu).toBeVisible();
 
     // D-231: default trip companions = NAV_ITEMS minus the 4 primary seats →
-    // Flights, Journal, Safety, Recap, Packing, Documents, Shared Links, Trips, Settings.
+    // Flights, Journal, Safety, Recap, Lists, Money, Shared Links, Trips, Log, Settings.
     for (const slug of [
       'flights',
       'journal',
       'safety',
       'recap',
-      'packing',
-      'documents',
+      'lists',
+      'money',
       'shared links',
       'trips',
+      'log',
       'settings',
     ]) {
       await expect(page.getByTestId(`navbar-more-link-${slug}`)).toBeVisible();

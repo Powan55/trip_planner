@@ -29,7 +29,7 @@ async function gotoSettled(page: Page, path: string) {
   await expect(page.getByTestId('quick-add-fab')).toBeVisible();
 }
 
-for (const path of ['/', '/checklist/']) {
+for (const path of ['/', '/guides/']) {
   test.describe(`quick-add FAB focus return on ${path}`, () => {
     test('Escape returns focus to the FAB', async ({ page }) => {
       await gotoSettled(page, path);

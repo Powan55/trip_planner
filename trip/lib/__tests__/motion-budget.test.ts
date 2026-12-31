@@ -110,10 +110,6 @@ describe('the tier gate — every route is tiered, and an untiered one fails her
   it('an unknown route is Tier 3, not Tier 1', () => {
     // The direction of the default is the point: a screen nobody designed gets silence, not
     // the loudest permissions in the product.
-    //
-    // This used to name `/passport` as its example of an untiered route. Issue #5 built that
-    // route and tiered it, so the example moved rather than the rule — and the route-coverage
-    // test above is what caught the stale example, exactly as designed.
     expect(tierForPath('/atlas')).toBe(3);
     expect(tierForPath('/some-route-added-next-year')).toBe(3);
   });
@@ -128,16 +124,16 @@ describe('the tier gate — every route is tiered, and an untiered one fails her
     expect(tierForPath('/')).toBe(1);
     expect(tierForPath('/recap/')).toBe(1);
     expect(tierForPath('/trips/')).toBe(1);
-    // Issue #5 — the passport is a keepsake surface, tiered with /recap and /trips. What it
+    // Issue #5 — the log is a keepsake surface, tiered with /recap and /trips. What it
     // spends the tier on is the entrance; the stamp unlock is a one-shot completion and does
     // not depend on it.
-    expect(tierForPath('/passport/')).toBe(1);
-    expect(isMotionAllowed('entrance', tierForPath('/passport/'))).toBe(true);
+    expect(tierForPath('/log/')).toBe(1);
+    expect(isMotionAllowed('entrance', tierForPath('/log/'))).toBe(true);
     expect(tierForPath('/nepal/')).toBe(2);
     expect(tierForPath('/map/')).toBe(2);
     expect(tierForPath('/plan/')).toBe(3);
     expect(tierForPath('/travel/')).toBe(3);
-    expect(tierForPath('/checklist/')).toBe(3);
+    expect(tierForPath('/lists/documents/')).toBe(3);
   });
 });
 
@@ -386,13 +382,13 @@ describe('prerenderEntranceFor — what the static export actually contains', ()
   });
 
   it('is pathname-only — the ledger and the preference cannot move it', () => {
-    expect(prerenderEntranceFor('/passport/')).toBe('animate');
-    entranceLedger.markGreeted('/passport');
+    expect(prerenderEntranceFor('/log/')).toBe('animate');
+    entranceLedger.markGreeted('/log');
     setReducedMotion(true);
-    expect(prerenderEntranceFor('/passport/'), 'still the export answer').toBe('animate');
+    expect(prerenderEntranceFor('/log/'), 'still the export answer').toBe('animate');
     // ...while the live decision has moved. That gap is what a prerendered reveal would
     // mismatch on, and why reconciling it would have to happen before paint.
-    expect(entranceFor('/passport/')).toBe('present');
+    expect(entranceFor('/log/')).toBe('present');
   });
 
   it('an unrouted render is present on both sides', () => {

@@ -27,16 +27,9 @@ import { useDialogOpenFlag } from '@/hooks/use-dialog-open-flag';
  * DESIGN CHOICE, stated deliberately: a CENTERED STEPPER dialog ("1 of 5",
  * Back/Next, always-visible Skip) — not a pixel-anchored spotlight overlay on live nav
  * elements. A spotlight would need per-breakpoint element geometry (desktop top row vs.
- * mobile tab bar/hamburger have DIFFERENT DOM for the same destination, and Budget has NO
- * nav element at all — it's a section on `/plan`, see below) — brittle for a one-time,
+ * mobile tab bar/hamburger have DIFFERENT DOM for the same destination) — brittle for a one-time,
  * low-stakes intro. A centered card is simpler, robust across breakpoints, and still
  * teaches the five destinations. Deliberately minimal: no tour framework, no spotlight engine.
- *
- * BUDGET HAS NO NAV ROUTE: `lib/nav-items.ts` has no "Budget" entry — the budget panel
- * lives INSIDE `/plan` (`components/budget-panel.tsx`, mounted below the calendar). The
- * Budget stop's href therefore points at the same `/plan/` route as the Plan stop (taken from
- * NAV_ITEMS rather than written out here), with copy that says so ("on the Plan page") rather
- * than implying a separate destination.
  *
  * THE NAV LOOKUP'S FALLBACK IS TOTAL BUT NO LONGER PLAUSIBLE (#244). `hrefFor` must not throw
  * — this module is in the app-wide chunk, so a module-load throw takes every route to the error
@@ -119,10 +112,10 @@ export function stopsForActiveTrip(): TourStop[] {
     {
       key: 'budget',
       label: 'Budget',
-      href: hrefFor('Plan'),
+      href: hrefFor('Money'),
       Icon: Wallet,
       blurb:
-        'Set a budget per leg and category, log expenses on the go, and track your pace against plan — right on the Plan page, below the calendar.',
+        'Set a budget per leg and category, log expenses on the go, and track your pace against plan — all on the Money page.',
     },
     {
       key: 'journal',

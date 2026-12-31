@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 /**
- * Axe accessibility scan for the new `/packing` route (mirrors
+ * Axe accessibility scan for the new `/lists` route (mirrors
  * `e2e/journal-browse-a11y.spec.ts` pack exactly, incl. the serious/critical-only hard
  * gate + advisory logging), scanned TWICE in one run to prove the result is deterministic (no
  * test-order/flake dependency), not a one-shot pass. Signs in with a real Trip Token (mirrors
@@ -51,25 +51,25 @@ async function assertNoSeriousCritical(page: Page, label: string, testInfo: impo
   ).toEqual([]);
 }
 
-test.describe('axe — /packing template state (run twice for determinism)', () => {
+test.describe('axe — /lists template state (run twice for determinism)', () => {
   for (const run of [1, 2] as const) {
-    test(`axe run ${run}: /packing template state has zero serious/critical`, async ({ page }, testInfo) => {
-      await gotoAsTraveler(page, '/packing/');
+    test(`axe run ${run}: /lists template state has zero serious/critical`, async ({ page }, testInfo) => {
+      await gotoAsTraveler(page, '/lists/');
       await expect(page.getByTestId('packing-checklist')).toBeVisible();
-      await assertNoSeriousCritical(page, `/packing template (run ${run})`, testInfo);
+      await assertNoSeriousCritical(page, `/lists template (run ${run})`, testInfo);
     });
   }
 });
 
-test.describe('axe — /packing partially checked', () => {
+test.describe('axe — /lists partially checked', () => {
   test('a few checked items introduces zero serious/critical', async ({ page }, testInfo) => {
-    await gotoAsTraveler(page, '/packing/');
+    await gotoAsTraveler(page, '/lists/');
     await expect(page.getByTestId('packing-checklist')).toBeVisible();
 
     await page.getByTestId('packing-item-nepal-trekking-boots').check();
     await page.getByTestId('packing-item-japan-winter-coat').check();
     await page.getByTestId('packing-item-universal-passport-copies').check();
 
-    await assertNoSeriousCritical(page, '/packing partially checked', testInfo);
+    await assertNoSeriousCritical(page, '/lists partially checked', testInfo);
   });
 });

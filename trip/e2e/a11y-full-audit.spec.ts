@@ -10,8 +10,8 @@ import AxeBuilder from '@axe-core/playwright';
  * ── Current coverage BEFORE this pack (enumerated so the gap is explicit) ───────────────
  *   - a11y.spec.ts:                   /, /plan, /nepal, /japan, /map, /flights   — serious/critical/MODERATE
  *   - a11y-intrip.spec.ts (F19b):     / + /plan in-trip panels          — serious/critical
- *   - packing-a11y.spec.ts:           /packing                          — serious/critical
- *   - docs-checklist-a11y:            /checklist                        — serious/critical
+ *   - packing-a11y.spec.ts:           /lists                            — serious/critical
+ *   - docs-checklist-a11y:            /lists/documents                  — serious/critical
  *   - journal-browse-a11y:            /journal                          — serious/critical
  *   - tm-acceptance TM-12:            /travel legibility OFF/ON (iPhone)— serious/critical
  *   - a11y-close-targets:             calendar-editor / add-item / expense / place-detail /
@@ -91,23 +91,23 @@ async function expectAxeClean(page: Page, label: string, testInfo: TestInfo) {
 }
 
 // ── The previously-ungated content routes (traveler state) ──────────────────────────────
-// Issue #5 adds `/passport/`, and it is the one entry here that is not merely "another route
-// nobody scanned yet": it is the app's ONLY light surface (D-294's parchment exception to
+// Issue #5 adds `/log/`, and it is the one entry here that is not merely "another route
+// nobody scanned yet": its passport sheet is the app's ONLY light surface (D-294's parchment exception to
 // dark-only), so every contrast assumption the dark chrome was measured against is inverted on
 // it. scripts/contrast-tokens.mjs measures the pairs from the token values; this scans what the
 // browser actually composited.
 //
-// `/profile/` (issue #4) joins the list rather than getting its own pack: it is a form, and a
+// The form under the sheet (issue #4) is scanned with it, and a
 // form is the shape axe has the most to say about — labels, names, the invalid state.
 //
-// `/plan/` carries a viewport because a11y.spec.ts already scans it at desktop width, where
-// the expense ledger's table fits and its scroller does not exist to be scanned.
+// `/plan/` carries a viewport because a11y.spec.ts already scans it at desktop width. `/money/`
+// is scanned at desktop width too, and at phone widths, where the expense ledger scrolls.
 //
 // `/guides/`, `/more/` and `/trips/` (issue #351) are live nav routes that no pack scanned.
 // Two of them need a `ready` for the same reason `/plan/` needs a viewport — their real
 // surface is behind a client gate, and the server-rendered <h1> is up long before it:
 // MoreList holds an `aria-busy` placeholder until mounted, and TripsHub is an `ssr:false`
-// island. `/profile/` gets one too (it had none): its VisitedPlaces island renders an
+// island. `/log/` gets one too (it had none): its VisitedPlaces island renders an
 // aria-hidden skeleton, then a "Loading…" branch that carries the panel's own testid, so the
 // form is the first state worth scanning. `/guides/` is server-rendered static content
 // (DefaultTripOnly renders children pre-mount), so the <h1> wait is enough.
@@ -121,18 +121,20 @@ const UNGATED_ROUTES: {
   { path: '/recap/' },
   { path: '/settings/' },
   { path: '/share/' },
-  { path: '/passport/' },
-  { path: '/profile/', ready: 'visited-country-form' },
+  { path: '/log/', ready: 'visited-country-form' },
   { path: '/guides/' },
   { path: '/more/', ready: 'more-link-settings' },
   { path: '/trips/', ready: 'trips-hub' },
-  { path: '/plan/', viewport: { width: 390, height: 844 }, ready: 'budget-ledger' },
+  { path: '/plan/', viewport: { width: 390, height: 844 }, ready: 'calendar-toolbar' },
+  { path: '/money/', ready: 'budget-ledger' },
+  { path: '/money/', viewport: { width: 390, height: 844 }, ready: 'budget-ledger' },
   // #365 — the `.head` running heads overflow only in a narrow band (~440-510px): at 390 they
   // fit, and at desktop width they fit again, so scanning either end of the range proved
   // nothing and a serious `scrollable-region-focusable` shipped between them. 480px is inside
   // the band for both, and is the width that measured the violation.
   { path: '/flights/', viewport: { width: 480, height: 844 } },
-  { path: '/plan/', viewport: { width: 480, height: 844 }, ready: 'budget-ledger' },
+  { path: '/plan/', viewport: { width: 480, height: 844 }, ready: 'calendar-toolbar' },
+  { path: '/money/', viewport: { width: 480, height: 844 }, ready: 'budget-ledger' },
 ];
 
 for (const { path, viewport, ready } of UNGATED_ROUTES) {
@@ -149,7 +151,7 @@ for (const { path, viewport, ready } of UNGATED_ROUTES) {
 // axe only proves something in that region is focusable, not that the node which scrolls is.
 test('the expense ledger scroller is keyboard-reachable and named @390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await gotoSettled(page, '/plan/');
+  await gotoSettled(page, '/money/');
   const scroller = page.getByTestId('budget-ledger-scroll');
   await expect(scroller).toBeVisible({ timeout: 15_000 });
 
@@ -283,7 +285,7 @@ test.describe('axe: key dialogs open (full page)', () => {
   });
 
   test('expense log dialog', async ({ page }, testInfo) => {
-    await page.goto('/plan/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/money/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('budget-panel')).toBeVisible({ timeout: 15_000 });
     await page.getByTestId('budget-view-tab-expenses').click(); // log trigger is on the Expenses view
     await page.getByTestId('expense-log-open').click();

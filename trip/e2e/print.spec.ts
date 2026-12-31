@@ -13,7 +13,7 @@ import type { Page } from '@playwright/test';
  * `.sr-only`, whose `clip: rect(0,0,0,0)` is a PAINT clip rather than a layout one. Nothing
  * invisible then prints, but the document lays out far wider than the page, which makes the
  * print dialog silently shrink-to-fit everything. It measured 1905px against a 794px A4 page
- * on /checklist before the `.sr-only` carve-out went in. A blank-looking page and a
+ * on /lists/documents before the `.sr-only` carve-out went in. A blank-looking page and a
  * shrunk-to-illegible one are both failures nobody notices until they are holding the paper.
  */
 
@@ -67,9 +67,9 @@ test.describe('#223 the print stylesheet', () => {
     }
   });
 
-  // Runs on the two routes most likely to be printed, and on /checklist specifically because
+  // Runs on the two routes most likely to be printed, and on /lists/documents specifically because
   // that is where the sr-only regression showed up.
-  for (const path of ['/plan/', '/checklist/', '/safety/']) {
+  for (const path of ['/plan/', '/lists/documents/', '/safety/']) {
     test(`${path} lays out within the page width in print media`, async ({ page }) => {
       await gotoPrint(page, path);
       const { scrollWidth, clientWidth } = await page.evaluate(() => ({

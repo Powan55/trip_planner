@@ -2,10 +2,10 @@ import { anonTest as test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 
 /**
- * The packing checklist (`/packing`, `components/packing-checklist.tsx`) E2E pack.
+ * The packing checklist (`/lists`, `components/packing-checklist.tsx`) E2E pack.
  *
  * Signs in with a real Trip Token EXPLICITLY (mirrors `e2e/journal-browse.spec.ts`) rather than
- * riding any pack default — every route, `/packing` included, sits behind the single front-door
+ * riding any pack default — every route, `/lists` included, sits behind the single front-door
  * wall (D-241) — the signed-in token passes it.
  *
  * Proves, on real rendered output against the served static `out/` build (never `next dev`):
@@ -37,7 +37,7 @@ async function gotoAsTraveler(page: Page, path: string, token = 'Alex') {
 
 test.describe('packing checklist — the built-in template renders, no empty state', () => {
   test('Nepal / Japan / Universal groups render with 30 items total, progress starts 0/30', async ({ page }) => {
-    await gotoAsTraveler(page, '/packing/');
+    await gotoAsTraveler(page, '/lists/');
     await expect(page.getByTestId('packing-checklist')).toBeVisible();
     await expect(page.getByTestId('packing-progress')).toHaveText('0/30 packed');
 
@@ -56,7 +56,7 @@ test.describe('packing checklist — the built-in template renders, no empty sta
 
 test.describe('packing checklist — check/uncheck updates progress live', () => {
   test('checking an item flips it and increments the progress count', async ({ page }) => {
-    await gotoAsTraveler(page, '/packing/');
+    await gotoAsTraveler(page, '/lists/');
     await expect(page.getByTestId('packing-checklist')).toBeVisible();
 
     await page.getByTestId('packing-item-nepal-trekking-boots').check();
@@ -73,7 +73,7 @@ test.describe('packing checklist — check/uncheck updates progress live', () =>
 
 test.describe('packing checklist — check -> reload -> persists (the hard guarantee)', () => {
   test('a checked item survives a full page reload', async ({ page }) => {
-    await gotoAsTraveler(page, '/packing/');
+    await gotoAsTraveler(page, '/lists/');
     await expect(page.getByTestId('packing-checklist')).toBeVisible();
 
     await page.getByTestId('packing-item-universal-passport-copies').check();
@@ -90,7 +90,7 @@ test.describe('packing checklist — check -> reload -> persists (the hard guara
   });
 
   test('an unchecked item (after a check/uncheck round trip) also survives a reload', async ({ page }) => {
-    await gotoAsTraveler(page, '/packing/');
+    await gotoAsTraveler(page, '/lists/');
     await expect(page.getByTestId('packing-checklist')).toBeVisible();
 
     await page.getByTestId('packing-item-nepal-sunscreen').check();
@@ -127,7 +127,7 @@ async function seedTwoItems(page: Page) {
 test.describe('packing checklist — an emptied list stays empty across a reload (#328)', () => {
   test('removing every row persists [] — the template is never written back', async ({ page }) => {
     await seedTwoItems(page);
-    await gotoAsTraveler(page, '/packing/');
+    await gotoAsTraveler(page, '/lists/');
     await expect(page.getByTestId('packing-progress')).toHaveText('0/2 packed');
 
     await page.getByTestId('packing-remove-universal-passport-copies').click();
@@ -145,7 +145,7 @@ test.describe('packing checklist — an emptied list stays empty across a reload
 
   test('the empty state restores the built-in checklist and that survives a reload', async ({ page }) => {
     await seedTwoItems(page);
-    await gotoAsTraveler(page, '/packing/');
+    await gotoAsTraveler(page, '/lists/');
     await page.getByTestId('packing-remove-universal-passport-copies').click();
     await page.getByTestId('packing-remove-universal-toiletries').click();
     await expect(page.getByTestId('packing-empty')).toBeVisible();

@@ -6,6 +6,8 @@
 import dynamic from 'next/dynamic';
 import SectionSkeleton from '@/components/section-skeleton';
 
+export const IceCard = dynamic(() => import('@/components/ice-card'), { ssr: false });
+
 export const Settings = dynamic(() => import('@/components/settings-panel'), {
   ssr: false,
   loading: () => <SectionSkeleton height="40rem" count={3} contentClassName="max-w-5xl" />,

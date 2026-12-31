@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 /**
- * Axe accessibility scan for the `/checklist` route. The moderate-or-higher gate catches
+ * Axe accessibility scan for the `/lists/documents` route. The moderate-or-higher gate catches
  * duplicate landmark names (#708); lower-impact findings remain advisory. Signs in with a real
  * Trip Token. Scanned in BOTH states: the freshly-seeded template (all unchecked) and a
  * partially-checked-with-note state
@@ -46,19 +46,19 @@ async function assertNoModerateOrHigher(page: Page, label: string, testInfo: imp
   ).toEqual([]);
 }
 
-test.describe('axe — /checklist template state (run twice for determinism)', () => {
+test.describe('axe — /lists/documents template state (run twice for determinism)', () => {
   for (const run of [1, 2] as const) {
-    test(`axe run ${run}: /checklist template state has zero moderate-or-higher violations`, async ({ page }, testInfo) => {
-      await gotoAsTraveler(page, '/checklist/');
+    test(`axe run ${run}: /lists/documents template state has zero moderate-or-higher violations`, async ({ page }, testInfo) => {
+      await gotoAsTraveler(page, '/lists/documents/');
       await expect(page.getByTestId('docs-checklist')).toBeVisible();
-      await assertNoModerateOrHigher(page, `/checklist template (run ${run})`, testInfo);
+      await assertNoModerateOrHigher(page, `/lists/documents template (run ${run})`, testInfo);
     });
   }
 });
 
-test.describe('axe — /checklist partially checked with a note', () => {
+test.describe('axe — /lists/documents partially checked with a note', () => {
   test('checked items + a filled note introduce zero moderate-or-higher violations', async ({ page }, testInfo) => {
-    await gotoAsTraveler(page, '/checklist/');
+    await gotoAsTraveler(page, '/lists/documents/');
     await expect(page.getByTestId('docs-checklist')).toBeVisible();
 
     await page.getByTestId('docs-item-passport-validity').check();
@@ -68,6 +68,6 @@ test.describe('axe — /checklist partially checked with a note', () => {
     await note.fill('Policy #A-4471');
     await note.blur();
 
-    await assertNoModerateOrHigher(page, '/checklist partially checked + note', testInfo);
+    await assertNoModerateOrHigher(page, '/lists/documents partially checked + note', testInfo);
   });
 });

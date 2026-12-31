@@ -5,7 +5,7 @@
 // Component page exports metadata. Reached via the companion nav (mobile hamburger + command
 // palette, split) or a direct URL.
 import PageHeader from '@/components/page-header';
-import { Settings } from './sections';
+import { IceCard, Settings } from './sections';
 
 export const metadata = {
   title: 'Settings · Trip Journey',
@@ -26,6 +26,11 @@ export default function SettingsPage() {
         description="Manage who your edits are attributed to, choose your display currency and exchange rates, and back up, restore, or clear your on-device trip data."
         className="max-w-5xl"
       />
+      {/* The id is on a plain wrapper so `/settings/#emergency-card` lands before the card loads, and
+          the height is the empty card's, so the panel below stays put when it does. */}
+      <div id="emergency-card" className="min-h-[14rem] sm:min-h-[11rem]">
+        <IceCard />
+      </div>
       <Settings />
     </main>
   );

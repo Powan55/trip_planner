@@ -129,9 +129,9 @@ async function createPackViaSettings(page: Page): Promise<string> {
   return id;
 }
 
-/** Load /packing and wait for the (ssr:false) checklist island to mount. */
+/** Load /lists and wait for the (ssr:false) checklist island to mount. */
 async function gotoPacking(page: Page) {
-  await page.goto('/packing/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/lists/', { waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('packing-checklist')).toBeVisible({ timeout: 15_000 });
 }
 

@@ -136,12 +136,11 @@ describe('#244 — every tour href resolves against NAV_ITEMS', () => {
     expect(today.href).toBe(NAV_ITEMS.find((i) => i.label === 'Today')!.href);
   });
 
-  it('Budget borrows the Plan route, since the budget panel has no route of its own', () => {
+  it('Budget opens the Money page', () => {
     setActiveTripId(DEFAULT_TRIP_ID);
     const stops = stopsForActiveTrip();
     const plan = NAV_ITEMS.find((i) => i.label === 'Plan')!.href;
-    expect(NAV_ITEMS.some((i) => i.label === 'Budget')).toBe(false);
-    expect(stops.find((s) => s.key === 'budget')!.href).toBe(plan);
+    expect(stops.find((s) => s.key === 'budget')!.href).toBe('/money/');
     expect(stops.find((s) => s.key === 'plan')!.href).toBe(plan);
   });
 });

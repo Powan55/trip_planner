@@ -68,7 +68,7 @@ above the grid reads "Countdown to day one".
 
 | testid | element | notes |
 |---|---|---|
-| `quick-add-fab` | the floating action `<button>` | `md:hidden`. Hides itself while `document.body.dataset.dialogOpen === '1'` (i.e. while any dialog/sheet is open); that is existing behavior, unchanged. It is route-suppressed (absent from the DOM, not merely hidden) under `/travel` (D-164) and under `/plan`, which has its own sticky composer. So a spec that needs the FAB must host itself on a route where it renders (`/` is the canonical choice); `/plan/` is no longer such a route. |
+| `quick-add-fab` | the floating action `<button>` | `md:hidden`. Hides itself while `document.body.dataset.dialogOpen === '1'` (i.e. while any dialog/sheet is open); that is existing behavior, unchanged. It is route-suppressed (absent from the DOM, not merely hidden) under `/travel` (D-164), under `/plan`, which has its own sticky composer, and on every route in `NON_ADD_ROUTES`. So a spec that needs the FAB must host itself on a route where it renders (`/` is the canonical choice); `/plan/` is no longer such a route. |
 
 ## 6. Add-to-itinerary dialog: `components/add-to-itinerary-dialog.tsx` (portal, any route with a place card or the FAB)
 
@@ -320,22 +320,19 @@ reduced-motion-safe by construction: the parent Today panel owns the reveal anim
 reduced-motion gated, and the outlook's own chevron-rotate/hover transitions fall under the
 app-wide `prefers-reduced-motion` CSS collapse (`app/globals.css`), same as everywhere else.
 
-## 16. Trip Budget: `components/budget-panel.tsx` (route: `/plan`)
+## 16. Trip Budget: `components/budget-panel.tsx` (route: `/money`)
 
-The trip-budget panel (D-110), mounted on `/plan` between the calendar planner and
-Backup & Restore via `dynamic({ ssr:false })`. Lets the user set per-leg + per-category
+The trip-budget panel (D-110), mounted on `/money` via `dynamic({ ssr:false })`. Lets the user set per-leg + per-category
 budgets (Nepal in NPR, Japan in JPY), choose the home/display currency, and override the
 two exchange rates; per-leg + grand totals roll up into the home currency. All edits persist
 through the typed storage gateway (key 10, `budgetStore`) so they survive a reload (D-018-class).
-Distinct `budget-*` surface prefix, so it never collides with the `calendar-*` / `backup-*`
-surfaces that also live on `/plan`.
+Distinct `budget-*` surface prefix.
 
 The four money sub-views (budget · expenses · burn · settle) now sit behind a
 segmented control (a real WAI-ARIA `role="tablist"` with roving tabindex + arrow/Home/End keys).
-One view shows at a time, default Budget, so `/plan` stays calendar-first. The inactive views stay
+One view shows at a time, default Budget. The inactive views stay
 mounted but `hidden` (`display:none`): visibility and `.click()` assertions must select the view's
-tab first, while `toHaveText`/`toHaveCount`/`toHaveValue` read the hidden panels fine. Backup &
-Restore is no longer on `/plan`; it moved into the Settings Data group (sections 31 and 13).
+tab first, while `toHaveText`/`toHaveCount`/`toHaveValue` read the hidden panels fine.
 
 | testid | element | notes |
 |---|---|---|
@@ -360,15 +357,14 @@ subtitles are `aria-hidden` decorative sub-elements and were not tagged. The pan
 animation is reduced-motion gated (framer `useReducedMotion`); the inputs themselves have no
 motion-only affordance.
 
-## 17. Expense logging: `components/budget-panel.tsx` + `components/expense-dialog.tsx` (route: `/plan`)
+## 17. Expense logging: `components/budget-panel.tsx` + `components/expense-dialog.tsx` (route: `/money`)
 
 The fast expense-log flow (D-111). The log trigger and list live inside the budget
 panel (`budget-panel.tsx`); the dialog is a global portal (`expense-dialog.tsx`) opened via the
 `expense:open` event + `ExpenseLogHost` (mounted in `app/layout.tsx` beside `QuickAddHost`). That
 is a parallel trigger to the itinerary quick-add FAB, which stays single-purpose (D-071).
 Logged expenses feed the budget `rollUp` `spent` seam, so the panel's spent/remaining update live.
-Distinct `expense-*` surface prefix, so it never collides with `budget-*` / `calendar-*` /
-`backup-*` on `/plan`.
+Distinct `expense-*` surface prefix, so it never collides with `budget-*`.
 
 | testid | element | notes |
 |---|---|---|
@@ -396,7 +392,7 @@ budget set), and `budget-grand-total-spent` / `budget-grand-total-remaining` (on
 anything is spent). The over-budget cue is a color/copy change (red "Over by …"), reduced-motion
 safe (CSS only). The receipt / edit / delete / plus icons are `aria-hidden` decorative.
 
-## 18. Burn-rate vs plan: `components/burn-rate-view.tsx` (route: `/plan`)
+## 18. Burn-rate vs plan: `components/burn-rate-view.tsx` (route: `/money`)
 
 The spending-pace view (D-112), rendered inside the budget panel
 (`components/budget-panel.tsx`) between the grand total and the expense log. It is fed the panel's
@@ -601,7 +597,7 @@ and carries no motion (reduced-motion-safe by construction, D-007).
 A dedicated route listing every persisted journal entry (the journal's localStorage-only
 per-day text journal, `useJournal().entries`), newest-first, readable and editable. Mounted on
 `app/journal/page.tsx` via `dynamic({ ssr:false })` (localStorage-only, no meaningful server
-render, mirroring `BudgetPanel`/`BackupRestore` on `/plan`). Reached via a direct URL, the
+render, mirroring `BudgetPanel` on `/money`). Reached via a direct URL, the
 "View all entries" link on `journal-card.tsx`, the `/more/` page (mobile) or the desktop "More" dropdown, or the command
 palette (nav/tab/palette wiring landed later). Editing reuses the real `JournalCard` primitive: exactly
 one instance is ever mounted at a time (its internal ids are not date-keyed, so more than one
@@ -974,7 +970,7 @@ section-entrance slide-in used by `SectionHeading` and ~12 content-route consume
 flights, trip-timeline, trip-dashboard, trip-recap, trip-story-recap). That is the original
 list and is kept as the record of the change's reach; `trip-timeline` and `trip-dashboard` have
 since been deleted (issues #94 and #106), and `<Reveal>` is today imported by
-`components/section-heading.tsx`, `components/wrapped-story.tsx` and `app/passport/page.tsx`
+`components/section-heading.tsx`, `components/wrapped-story.tsx` and `app/log/page.tsx`
 only — everything else reaches it through `SectionHeading`. This is internals
 only: `<Reveal>`'s external API (`children`, `className`) and visual output are unchanged.
 
@@ -1093,7 +1089,7 @@ primary seats) plus a Search row that dispatches the `palette:open` window Custo
 |---|---|---|
 | `navbar-more-toggle` | the "More ▾" trigger `<button>` | `aria-expanded`/`aria-controls="navbar-more-menu"`/`aria-haspopup`. Escape/outside-click close returns focus here (D-021). Hidden below `md` (its whole cluster is `hidden md:flex`). |
 | `navbar-more-menu` | the dropdown panel `<div role="menu">` | Mounted only while open. Plain tab order inside (no roving tabindex, matching the mobile panel). |
-| `navbar-more-link-{label}` | each companion `<Link role="menuitem">` | `{label}` = `item.label.toLowerCase()` (default trip: `journal`/`safety`/`recap`/`packing`/`trips`/`settings`). Active route gets `aria-current="page"`. |
+| `navbar-more-link-{label}` | each companion `<Link role="menuitem">` | `{label}` = `item.label.toLowerCase()` (default trip: `flights`/`journal`/`safety`/`recap`/`lists`/`money`/`shared links`/`trips`/`log`/`settings`). Active route gets `aria-current="page"`. |
 | `navbar-more-search` | the "Search ⌘K / Ctrl+K" row `<button role="menuitem">` | Closes the menu (focus → toggle) then dispatches `palette:open`; the palette opens as a second, clean action. |
 
 ## 39. Flights, Flighty-anatomy journey card + "Check live status" rail: `components/flight-journey-card.tsx` (route: `/flights`)
@@ -1239,12 +1235,12 @@ it shares that island's chunk, issue #31):
 
 ---
 
-## 43. Passport stamps: `components/passport-stamps.tsx` (route: `/passport`), issue #5
+## 43. Passport stamps: `components/passport-stamps.tsx` (route: `/log`), issue #5
 
-The `ssr:false` island on the parchment page. The sheet, the `<h1>` and the intro copy are
-static markup in `app/passport/page.tsx`, so they are in the cached HTML; everything in this
-table appears only after hydration, which is what makes `passport-stamps` a valid body anchor
-for `e2e/pwa.spec.ts` (`ROUTE_BODY_ANCHOR['/passport/']`).
+The `ssr:false` island on the parchment sheet. The sheet, its heading and the intro copy are
+static markup in `app/log/page.tsx`, so they are in the cached HTML; everything in this
+table appears only after hydration, which is what makes `passport-stamps` part of the body anchor
+in `e2e/pwa.spec.ts` (`ROUTE_BODY_ANCHOR['/log/']`).
 
 The per-stamp id carries the country's own display string, matching the `calendar-day-${date}` /
 `author-filter-author-${name}` convention: the value is stable (the lifetime visit set keeps the
@@ -1278,11 +1274,11 @@ whole signal, which is the point of them being text.
 
 ---
 
-## 44. Profile — places you have already been: `components/visited-places-panel.tsx` (route: `/profile`), issue #4
+## 44. Places you have already been: `components/visited-places-panel.tsx` (route: `/log`), issue #4
 
 The write surface for the lifetime visit set (gateway key 32, D-314). Namespaced `visited-*`.
 The island is `ssr:false`, so every id below is absent from the route's cached HTML and present
-once it hydrates — which is why `visited-places-panel` is also this route's
+once it hydrates — which is why `visited-places-panel` is also in this route's
 `ROUTE_BODY_ANCHOR` entry in `e2e/pwa.spec.ts`.
 
 | testid | element | notes |
@@ -1299,3 +1295,22 @@ once it hydrates — which is why `visited-places-panel` is also this route's
 | `visited-country-empty` / `visited-city-empty` | the empty-state `<p>` | Mutually exclusive with the list above it. |
 | `visited-country-count` / `visited-city-count` | the "N recorded" `<span>` | |
 | `visited-country-remove-{name}` / `visited-city-remove-{name}` | the per-row remove `<button>` | The qualifier is the entry's own display name VERBATIM — spaces, accents and all (`visited-city-remove-New York`), following this file's per-item rule. Its accessible name is "Remove {name}". After a removal, focus moves to that group's add control, because the button holding focus has just been unmounted. |
+
+---
+
+## 45. Lists links: `components/lists-nav.tsx` (routes: `/lists`, `/lists/documents`)
+
+| testid | element | notes |
+|---|---|---|
+| `lists-nav-packing` / `lists-nav-documents` | the two `<Link>`s under the title | Inside `<nav aria-label="Lists">`, hidden in print. The current one has `aria-current="page"`. |
+
+## 46. Emergency card: `components/ice-card.tsx` (route: `/settings`)
+
+Above the settings panel, in a plain `<div id="emergency-card">` that `safety-ice-link` on `/safety` points at.
+
+| testid | element | notes |
+|---|---|---|
+| `ice-card` | the `<section>` | Absent from the cached HTML, present once its island has mounted. |
+| `ice-edit` | the Add details / Edit `<button>` | Opens `ice-sheet`. |
+| `ice-view` / `ice-empty` | the filled card / the empty text | Mutually exclusive. |
+| `ice-sheet` | the edit dialog | `ice-save`, `ice-clear` and `ice-clear-status` are inside. |
