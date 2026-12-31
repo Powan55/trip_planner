@@ -31,7 +31,7 @@ import {
   tidyPlaceName,
   type VisitConfirmation,
 } from '@/core/places/visited';
-import { SHARE_CAP, sanitizeItem as sanitizeLink, type ShareItem } from '@/core/share/model';
+import { sanitizeItems as sanitizeLinks, type ShareItem } from '@/core/share/model';
 import {
   DEFAULT_TRIP_ID,
   favoritesStore,
@@ -144,7 +144,7 @@ export interface BackupPreview {
   config: TripConfigBlock;
   ask: { place: boolean; currencies: { legId: string; name: string }[] };
   counts: BackupCounts;
-  /** Rows that cannot be read and are left out. `other`: parts only a newer version knows. */
+  /** Rows that cannot be read and are left out. `other`: parts this version does not take, a log of past trips among them. */
   unreadable: Partial<Record<UnreadablePart, number>>;
   photoBytes: number;
   /** Photos the file lists without a picture. */
@@ -321,17 +321,6 @@ function readBudget(raw: unknown, legOf: (id: string) => string): { budget?: Bud
   return { budget, lost: amounts - countTrip({ budget }, 0).budgets + rates + home };
 }
 
-/** Which day a link belongs to is left alone: the usual check knows only the dates of the open trip. */
-function cleanLinks(live: unknown[]): ShareItem[] {
-  const byId = new Map<string, ShareItem>();
-  for (const raw of live) {
-    const link = sanitizeLink(raw);
-    const { day } = Object(raw) as Raw;
-    if (link && !byId.has(link.id)) byId.set(link.id, isRealDay(day) ? { ...link, day } : link);
-  }
-  return [...byId.values()].slice(0, SHARE_CAP);
-}
-
 function readHistory(raw: unknown): { history: TravelHistory; lost: number } {
   const { countries, cities, confirmed } = Object(raw) as Raw;
   const tidy = (v: unknown) => {
@@ -435,6 +424,9 @@ async function hash(text: string): Promise<string> {
     .slice(0, 32);
 }
 
+/** What is read from beside the domains. The past trips in `log` are not. */
+const ENVELOPE_KEYS = ['format', 'version', 'exportedAt', 'tripId', 'remoteId', 'domains', 'photos', 'trip', 'history', 'ice'];
+
 const cannotRead = { error: 'Could not read that backup file. No changes were made to your trip.' };
 
 /** Read a chosen file. Writes nothing and never rejects. */
@@ -490,7 +482,8 @@ async function previewOf(file: Blob, read: { text: string }): Promise<BackupPrev
   const places = readRows(inFile('myPlaces'), DOMAINS.myPlaces.validate);
   const packing = readRows(inFile('packing'), DOMAINS.packing.validate);
   const favourites = readRows(inFile('favorites'), DOMAINS.favorites.validate);
-  const links = readRows(inFile('shareInbox'), cleanLinks);
+  // The usual check drops every day outside the dates of the open trip.
+  const links = readRows(inFile('shareInbox'), (rows) => sanitizeLinks(rows, isRealDay));
   const journal = readRows(inFile('journal'), DOMAINS.journal.validate);
   const anchors = inFile('dayAnchors');
   const dayAnchors = (DOMAINS.dayAnchors.validate(anchors) ?? undefined) as TripData['dayAnchors'];
@@ -517,7 +510,8 @@ async function previewOf(file: Blob, read: { text: string }): Promise<BackupPrev
 
   const listed = new Set(data.photos?.map((p) => p.id));
   const pictures = new Map<string, string>();
-  const unlisted = entriesOf(blobs).filter(([id]) => !listed.has(id)).length;
+  const named = new Set(Array.isArray(meta) ? meta.map((row) => (Object(row) as Raw).id) : []);
+  const unnamed = entriesOf(blobs).filter(([id]) => !named.has(id)).length;
   let photoBytes = 0;
   let badPictures = 0;
   for (const [id, url] of entriesOf(blobs)) {
@@ -561,13 +555,15 @@ async function previewOf(file: Blob, read: { text: string }): Promise<BackupPrev
     links: links.lost,
     anchors: isObject(anchors) ? Object.keys(anchors).length - Object.keys(dayAnchors ?? {}).length : isSet(anchors) ? 1 : 0,
     journal: journal.lost,
-    photos: Math.max(photos.lost, unlisted),
+    photos: unnamed + (unnamed === 0 || Array.isArray(meta) ? photos.lost : 0),
     pictures: badPictures,
     card: isObject(env.ice)
       ? Object.values(env.ice).filter(isSet).length - Object.keys(ice).length
       : isSet(env.ice) ? 1 : 0,
     visits: visitsLost,
-    other: Object.keys(domains).filter((key) => key !== 'itinerary' && !Object.keys(DOMAINS).includes(key)).length,
+    other:
+      Object.keys(domains).filter((key) => key !== 'itinerary' && !Object.keys(DOMAINS).includes(key)).length +
+      Object.keys(env).filter((key) => !ENVELOPE_KEYS.includes(key)).length,
   };
   return {
     name:
@@ -751,10 +747,8 @@ function slotsFor(data: TripData): Slots {
 
 interface ImportRecord {
   id: string;
-  name: string;
-  config: TripConfigBlock;
-  /** Photos of the file whose picture was on this device before. */
-  kept: string[];
+  /** The photos whose pictures were not on this device before. Undoing the import deletes those. */
+  photos: PhotoMeta[];
 }
 
 const readRecord = () => readJson<Partial<ImportRecord> | null>('local', STORAGE_KEYS.tripImport, null);
@@ -768,18 +762,18 @@ function finishListed(id: string): void {
   removeKey('local', STORAGE_KEYS.tripImport);
 }
 
-async function undoImport(id: string, kept: string[], metas: PhotoMeta[]): Promise<void> {
-  await wipeForgottenTripData(id, metas.filter((m) => !kept.includes(m.id)));
+async function undoImport(id: string, photos: PhotoMeta[]): Promise<void> {
+  await wipeForgottenTripData(id, photos);
   unmarkTripCreatedHere(id);
   if (readRecord()?.id === id) removeKey('local', STORAGE_KEYS.tripImport);
 }
 
 async function clearLeftover(): Promise<void> {
   if (!hasKey('local', STORAGE_KEYS.tripImport)) return;
-  const { id, kept } = readRecord() ?? {};
+  const { id, photos } = readRecord() ?? {};
   if (typeof id !== 'string' || !id || id === DEFAULT_TRIP_ID) return removeKey('local', STORAGE_KEYS.tripImport);
   if (getKnownTrip(id)) return finishListed(id);
-  await undoImport(id, Array.isArray(kept) ? kept : [], sanitizePhotos(readStored(id).photos));
+  await undoImport(id, sanitizePhotos(photos));
 }
 
 /** Finish or remove what an import that was stopped left behind. Does nothing while one is running. */
@@ -832,15 +826,15 @@ async function storeNewTrip(
   const data: TripData = answers.photos ? preview.data : { ...preview.data, photos: undefined };
   const metas = data.photos ?? [];
   const onDevice = new Set(await defaultBlobStore.list());
-  const kept = metas.map((m) => m.id).filter((id) => onDevice.has(id));
+  const added = metas.filter((m) => !onDevice.has(m.id));
 
   const id = crypto.randomUUID();
   const fail = async (reason: string): Promise<OpenResult> => {
-    await undoImport(id, kept, metas);
+    await undoImport(id, added);
     return nothing(reason);
   };
   try {
-    const record: ImportRecord = { id, name, config, kept };
+    const record: ImportRecord = { id, photos: added };
     if (!writeJson('local', STORAGE_KEYS.tripImport, record)) return await fail(NO_SPACE);
     for (const [slot, value] of Object.entries(slotsFor(data)) as [TripScopedSlot, unknown][]) {
       if (value !== undefined && !writeJson('local', keyForTrip(id, slot), value)) return await fail(NO_SPACE);
@@ -861,7 +855,7 @@ async function storeNewTrip(
     const total = pictures.size;
     for (const { id: photo } of metas) {
       const url = pictures.get(photo);
-      const there = kept.includes(photo) && !!(await defaultBlobStore.get(photo))?.size;
+      const there = onDevice.has(photo) && !!(await defaultBlobStore.get(photo))?.size;
       if (!there && url) {
         const put = await defaultBlobStore.putWithId(photo, dataUrlToBlob(url));
         if (!put.ok) return await fail(put.reason === 'quota' ? NO_SPACE : NO_PHOTO_STORE);
@@ -876,7 +870,7 @@ async function storeNewTrip(
     // No await from here on: another tab may sign out or change the list in between.
     const counts = countTrip(readStored(id), found);
     const same = JSON.stringify(counts) === JSON.stringify(countTrip(data, expected));
-    if (!same || account() !== who || readRecord()?.id !== id || !wasTripCreatedHere(id)) {
+    if (!same || account() !== who || readRecord()?.id !== id) {
       return await fail('Something else changed the data on this device.');
     }
     if (already()) return await fail('This file was just opened in another tab.');
@@ -895,7 +889,7 @@ export interface MyThingsResult {
   error?: string;
   /** What was added before it finished or stopped. */
   added: { photos: number; pictures: number; journal: number; packing: number; favourites: number; card: number };
-  /** Journal days where the file says something else than what stays here. */
+  /** Journal days where the file says something else than what stays, here or in the account. */
   journalKept: string[];
   /** Fields of the emergency card where the file says something else than what stays here. */
   cardKept: number;
@@ -928,12 +922,7 @@ export async function addMyThings(
   if (account() === null) return { ...result, error: SIGNED_OUT };
   const error = await alone(() => mergeMyThings(preview, answers, result, onPhoto).then((e) => e ?? ''));
   if (error === null) return { ...result, error: BUSY };
-  if (error) return { ...result, error };
-  if (isRemoteConfigured() && result.added.journal > 0) {
-    const sent = import('@/lib/journal-remote').then((m) => m.flushPendingJournal());
-    await settleWithin([sent], CREATE_PUSH_BUDGET_MS);
-  }
-  return { ...result, ok: true };
+  return error ? { ...result, error } : { ...result, ok: true };
 }
 
 /** Fills in `result`. Returns why it stopped, if it did. */
@@ -946,6 +935,7 @@ async function mergeMyThings(
   const { data } = preview;
   const { added } = result;
   const again = 'Open the file again to add the rest.';
+  const full = `${NO_SPACE} ${again}`;
   const trip = getActiveTripId();
   const who = account();
   const moved = () => getActiveTripId() !== trip || account() !== who;
@@ -959,7 +949,7 @@ async function mergeMyThings(
     const have = new Set(ours.map((p) => p.id));
     const more = data.photos.filter((p) => !have.has(p.id));
     // The list first: a photo listed without its picture is filled in by the next run.
-    if (more.length > 0 && !savePhotos([...ours, ...more])) return `${NO_SPACE} ${again}`;
+    if (more.length > 0 && !savePhotos([...ours, ...more])) return full;
     added.photos = more.length;
     const rows = new Set([...loadExpenses().filter((e) => !e.deleted), ...loadDocs()].map((row) => row.id));
     result.receiptsWithoutRow = data.photos.filter(
@@ -972,9 +962,10 @@ async function mergeMyThings(
     for (const { id } of data.photos) {
       const url = pictures.get(id);
       if (!url) continue;
+      if (moved()) return stopped;
       if (!(await defaultBlobStore.get(id))?.size) {
         const put = await defaultBlobStore.putWithId(id, dataUrlToBlob(url));
-        if (!put.ok) return `${put.reason === 'quota' ? NO_SPACE : NO_PHOTO_STORE} ${again}`;
+        if (!put.ok) return put.reason === 'quota' ? full : `${NO_PHOTO_STORE} ${again}`;
         added.pictures += 1;
       }
       pictures.delete(id);
@@ -997,9 +988,19 @@ async function mergeMyThings(
     return true;
   });
   if (days.length > 0) {
-    if (!saveJournal([...entries, ...days])) return `${NO_SPACE} ${again}`;
+    if (!saveJournal([...entries, ...days])) return full;
     added.journal = days.length;
-    if (isRemoteConfigured()) writeMeta({ ...marks, ...newMarks });
+    if (isRemoteConfigured()) {
+      writeMeta({ ...marks, ...newMarks });
+      const sent = import('@/lib/journal-remote').then((m) => m.flushPendingJournal());
+      await settleWithin([sent], CREATE_PUSH_BUDGET_MS);
+      if (moved()) return stopped;
+      // The account can hold a later text for the day, or its removal, that this device had not loaded.
+      const now = loadJournal();
+      const replaced = days.filter((day) => !now.some((e) => e.date === day.date && text(e) === text(day)));
+      result.journalKept.push(...replaced.map((day) => day.date));
+      added.journal -= replaced.length;
+    }
   }
 
   const list = loadPacking();
@@ -1009,7 +1010,7 @@ async function mergeMyThings(
   if (rows.length > 0) {
     const next = untouched ? rows : [...list, ...rows];
     if (JSON.stringify(next) !== JSON.stringify(list)) {
-      if (!packingStore.set(next)) return `${NO_SPACE} ${again}`;
+      if (!packingStore.set(next)) return full;
       added.packing = rows.length;
     }
   }
@@ -1017,7 +1018,7 @@ async function mergeMyThings(
   const stars = favoritesStore.get<unknown[]>([]);
   const newStars = [...new Set(data.favorites)].filter((star) => !stars.includes(star));
   if (newStars.length > 0) {
-    if (!favoritesStore.set([...stars, ...newStars])) return `${NO_SPACE} ${again}`;
+    if (!favoritesStore.set([...stars, ...newStars])) return full;
     added.favourites = newStars.length;
   }
 
@@ -1026,9 +1027,9 @@ async function mergeMyThings(
   const empty = fields.filter(([field]) => !card[field]);
   result.cardKept = fields.filter(([field, value]) => card[field] && card[field] !== value).length;
   if (empty.length > 0) {
-    if (!saveIce({ ...card, ...Object.fromEntries(empty) })) return `${NO_SPACE} ${again}`;
+    if (!saveIce({ ...card, ...Object.fromEntries(empty) })) return full;
     added.card = empty.length;
   }
 
-  if (!addHistory(preview.history, answers)) return `${NO_SPACE} ${again}`;
+  if (!addHistory(preview.history, answers)) return full;
 }

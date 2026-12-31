@@ -9,6 +9,7 @@ type Env = Record<string, unknown>;
 const h = vi.hoisted(() => ({
   sync: true,
   blobs: new Map<string, Blob>(),
+  beforeDelete: null as null | (() => void),
   /** Runs before a picture is stored. */
   beforePut: null as null | ((id: string) => void | Promise<unknown> | { ok: false; reason: 'quota' | 'unavailable' }),
 }));
@@ -24,7 +25,10 @@ vi.mock('@/core/photos/blob-store', async (orig) => ({
   defaultBlobStore: {
     get: async (id: string) => h.blobs.get(id) ?? null,
     list: async () => [...h.blobs.keys()],
-    delete: async (id: string) => void h.blobs.delete(id),
+    delete: async (id: string) => {
+      h.beforeDelete?.();
+      h.blobs.delete(id);
+    },
     putWithId: async (id: string, blob: Blob) => {
       const stop = await h.beforePut?.(id);
       if (stop) return stop;
@@ -158,6 +162,7 @@ beforeEach(async () => {
   h.sync = true;
   h.blobs.clear();
   h.beforePut = null;
+  h.beforeDelete = null;
   resetServer();
   localStorage.setItem('tripPlannerToken', 'Wren');
   localStorage.setItem('tripPlannerUserName', 'Wren');
@@ -476,9 +481,10 @@ describe('stopped half way', () => {
     raw.photos.blobs['ph-2'] = PICTURE;
     return raw;
   };
+  const open = { id: OPEN, name: 'Open', joinedAt: 1 };
   /** The open trip shares ph-1, and ph-3 is a picture no list names. */
   beforeEach(() => {
-    localStorage.setItem(LIST, JSON.stringify([{ id: OPEN, name: 'Open', joinedAt: 1 }]));
+    localStorage.setItem(LIST, JSON.stringify([open]));
     localStorage.setItem('tripPlannerActiveTrip', OPEN);
     localStorage.setItem(`trip:${OPEN}:photos`, JSON.stringify([photo('ph-1')]));
     h.blobs.set('ph-1', new Blob(['ours']));
@@ -536,6 +542,65 @@ describe('stopped half way', () => {
     }
     expect(seen.none).toBeGreaterThan(15);
     expect(seen.whole).toBeGreaterThan(1);
+  });
+
+  it('while it is being undone, the next visit removes the rest', async () => {
+    const raw = FILE();
+    raw.photos.meta.push(photo('ph-4'), photo('ph-5'));
+    Object.assign(raw.photos.blobs, { 'ph-4': PICTURE, 'ph-5': PICTURE });
+    const p = await preview(raw);
+    const moments: { storage: Record<string, string>; blobs: Map<string, Blob> }[] = [];
+    const note = () => void moments.push({ storage: image(), blobs: new Map(h.blobs) });
+    const { setItem, removeItem } = Storage.prototype;
+    h.beforePut = (id) => {
+      if (id !== 'ph-5') return;
+      Storage.prototype.setItem = function (k, v) {
+        setItem.call(this, k, v);
+        note();
+      };
+      Storage.prototype.removeItem = function (k) {
+        removeItem.call(this, k);
+        note();
+      };
+      h.beforeDelete = note;
+      note();
+      return { ok: false, reason: 'quota' };
+    };
+    const res = await app.openAsNewTrip(p, answers(p));
+    Object.assign(Storage.prototype, { setItem, removeItem });
+    h.beforePut = h.beforeDelete = null;
+    expect(res.ok).toBe(false);
+    const sizes = moments.map((m) => m.blobs.size);
+    expect(sizes.filter((n) => n === 4).length).toBeGreaterThan(10);
+    expect(sizes).toEqual(expect.arrayContaining([3, 2]));
+    for (const moment of moments) {
+      put(moment.storage);
+      h.blobs.clear();
+      moment.blobs.forEach((blob, id) => h.blobs.set(id, blob));
+      app = await load();
+      await app.clearStoppedImport();
+      expect([...h.blobs.keys()].sort()).toEqual(['ph-1', 'ph-3']);
+      expect([listed(), ownTrips(), localStorage.getItem(IMPORT)]).toEqual([[OPEN], [OPEN], null]);
+      expect(JSON.parse(localStorage.getItem('nepal_japan_trips_created_here') ?? '[]')).toEqual([]);
+    }
+  });
+
+  const CHANGED = 'Something else changed the data on this device.';
+  const newSlot = (name: string) => Object.keys(localStorage).find((k) => k.endsWith(`:${name}`) && !k.includes(OPEN))!;
+  it.each<[string, (twin: Env) => void, string]>([
+    ['signs in as someone else', () => localStorage.setItem('tripPlannerSyncCode', 'other-account'), CHANGED],
+    ['removes a part that was stored', () => localStorage.removeItem(newSlot('expenses')), CHANGED],
+    ['clears the import away', () => localStorage.removeItem(IMPORT), CHANGED],
+    ['opens the same file first', (twin) => localStorage.setItem(LIST, JSON.stringify([open, twin])), 'This file was just opened in another tab.'],
+  ])('when another tab %s meanwhile, the trip is not listed', async (_, change, error) => {
+    const p = await preview(FILE());
+    const other = { id: 'other', name: 'Other', joinedAt: 1 };
+    localStorage.setItem(LIST, JSON.stringify([open, other]));
+    h.beforePut = () => change({ ...other, config: { ...p.config, currency: 'EUR' } });
+    expect(await app.openAsNewTrip(p, answers(p))).toEqual({ ok: false, error: `${error} Nothing was added.` });
+    expect(listed()).toEqual([OPEN, 'other']);
+    expect(ownTrips()).toEqual([OPEN]);
+    expect(h.blobs.has('ph-2')).toBe(false);
   });
 
   it('by a refused write, at any of them, nothing is left and nothing is claimed', async () => {
@@ -724,7 +789,7 @@ describe('only my things', () => {
     expect(slot(OPEN, 'packing').map((r: Env) => r.id)).toEqual(['kite', 'rope']);
   });
 
-  it('an older entry does not beat a newer one in the account, nor bring back a deleted day', async () => {
+  it('a day whose newer text is only in the account keeps that text, is named, and is not called added', async () => {
     const newer = `${String(Date.parse('2026-12-01T00:00:00Z')).padStart(15, '0')}:000000:other`;
     docs.set(`trips/account-code/profile/journal_${OPEN}`, {
       entries: { '2031-05-03': { hlc: newer, text: 'Later, on the tablet', createdAt: at, updatedAt: '2026-12-01T00:00:00.000Z' } },
@@ -732,12 +797,64 @@ describe('only my things', () => {
     localStorage.setItem(`trip:${OPEN}:journalSync`, JSON.stringify({ '2030-01-01': { hlc: newer, deletedAt: '2026-12-01T00:00:00.000Z' } }));
     const p = await preview(MINE());
     const res = await app.addMyThings(p, answers(p));
-    expect(res.journalKept.sort()).toEqual(['2030-01-01', '2031-05-04']);
-    expect(res.added.journal).toBe(1);
+    expect(res).toMatchObject({ ok: true, added: { journal: 0 } });
+    expect(res.journalKept.sort()).toEqual(['2030-01-01', '2031-05-03', '2031-05-04']);
     expect(slot(OPEN, 'journal').map((e: Env) => e.date)).not.toContain('2030-01-01');
     const { entries } = docs.get(`trips/account-code/profile/journal_${OPEN}`) as { entries: Record<string, Env> };
     expect(entries['2031-05-03'].text).toBe('Later, on the tablet');
     expect(slot(OPEN, 'journal').find((e: Env) => e.date === '2031-05-03').text).toBe('Later, on the tablet');
+  });
+
+  it('a day deleted on another device is not called added either, also when a later part is refused', async () => {
+    const newer = `${String(Date.parse('2026-12-01T00:00:00Z')).padStart(15, '0')}:000000:other`;
+    docs.set(`trips/account-code/profile/journal_${OPEN}`, {
+      entries: { '2031-05-03': { hlc: newer, deletedAt: '2026-12-01T00:00:00.000Z' } },
+    });
+    const p = await preview(MINE());
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (k, v) {
+      if (k.endsWith(':packing')) throw new DOMException('full', 'QuotaExceededError');
+      setItem.call(this, k, v);
+    };
+    const res = await app.addMyThings(p, answers(p));
+    Object.assign(Storage.prototype, { setItem });
+    expect(res).toMatchObject({ ok: false, added: { journal: 1, packing: 0 }, journalKept: ['2031-05-04', '2031-05-03'] });
+    expect(slot(OPEN, 'journal').map((e: Env) => e.date)).toEqual(['2031-05-04', '2030-01-01']);
+  });
+
+  it.each([
+    ['tripPlannerSyncCode', 'other-account', 'p-2', 1],
+    ['tripPlannerSyncCode', 'other-account', 'p-4', 3],
+    ['tripPlannerActiveTrip', 'other-trip-0000-0000-00', 'p-2', 1],
+    ['tripPlannerActiveTrip', 'other-trip-0000-0000-00', 'p-4', 3],
+  ])('stops when %s becomes %s while %s is stored, and writes nothing for the other', async (key, value, during, tries) => {
+    const p = await preview(MINE());
+    const stored: string[] = [];
+    h.beforePut = (id) => {
+      stored.push(id);
+      if (id === during) localStorage.setItem(key, value);
+    };
+    const before = image();
+    expect(await app.addMyThings(p, answers(p))).toMatchObject({
+      ok: false,
+      error: 'The open trip changed in another tab. Open the file again to add the rest.',
+      added: { journal: 0 },
+    });
+    expect(stored).toHaveLength(tries);
+    const after = image();
+    const changed = Object.keys({ ...before, ...after }).filter((k) => before[k] !== after[k]);
+    expect(changed.sort()).toEqual([key, `trip:${OPEN}:photos`].sort());
+  });
+
+  it('stops when another trip is opened while the journal is sent', async () => {
+    const p = await preview(MINE());
+    const packing = localStorage.getItem(`trip:${OPEN}:packing`);
+    server.hold = wait().then(() => localStorage.setItem('tripPlannerActiveTrip', 'other-trip-0000-0000-00'));
+    const res = await app.addMyThings(p, answers(p));
+    server.hold = null;
+    expect(res).toMatchObject({ ok: false, added: { journal: 2, packing: 0 }, journalKept: ['2031-05-04'] });
+    expect(localStorage.getItem(`trip:${OPEN}:packing`)).toBe(packing);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('trip:other'))).toEqual([]);
   });
 
   it('stops at a refused write, says what is in, and a second run finishes', async () => {
@@ -794,11 +911,11 @@ describe('a file that is damaged or meant to harm', () => {
           shareInbox: [{ id: 's' }],
           journal: [entry('2031-05-03', 'one'), entry('2031-05-03', 'two'), entry('someday', 'x')],
         },
-        { photos: { meta: [photo('ok'), { id: 'bad' }, photo('text'), photo('none')], blobs: { ok: PICTURE, text: 'data:,%%%', stray: PICTURE } } },
+        { ideas: [1], photos: { meta: [photo('ok'), { id: 'bad' }, photo('text'), photo('none')], blobs: { ok: PICTURE, text: 'data:,%%%', stray: PICTURE } } },
       ),
     );
     expect(p.unreadable).toEqual({
-      plans: 6, expenses: 2, budgets: 3, documents: 1, places: 1, packing: 2, favourites: 1, anchors: 1, links: 1, journal: 2, photos: 1, pictures: 1, other: 1,
+      plans: 6, expenses: 2, budgets: 3, documents: 1, places: 1, packing: 2, favourites: 1, anchors: 1, links: 1, journal: 2, photos: 2, pictures: 1, other: 2,
     });
     expect(p.photosWithoutPicture).toBe(1);
     expect(p.counts).toMatchObject({ plans: 3, expenses: 3, budgets: 2, places: 1, journal: 1, photos: 3, pictures: 1 });
@@ -815,6 +932,16 @@ describe('a file that is damaged or meant to harm', () => {
     await firstLoad(id);
     expect(Object.values((await shown()).plans).flat()).toHaveLength(3);
     expect((await shown()).expenses).toHaveLength(3);
+  });
+
+  it.each<[string, unknown, string[], number]>([
+    ['a bad row and its own picture', [{ id: 'bad' }], ['bad'], 1],
+    ['a bad row and a picture no row names', [{ id: 'bad' }], ['stray'], 2],
+    ['no usable list, with pictures', { a: 1 }, ['x', 'y'], 2],
+    ['no usable list, without pictures', 7, [], 1],
+  ])('counts each lost photo once: %s', async (_, meta, ids, lost) => {
+    const blobs = Object.fromEntries(ids.map((id) => [id, PICTURE]));
+    expect((await preview(env({}, { photos: { meta, blobs } }))).unreadable).toEqual({ photos: lost });
   });
 
   it('takes ids no trip can have without losing the rows', async () => {
@@ -890,7 +1017,9 @@ describe('a file that is damaged or meant to harm', () => {
 
   it('opens the demo file and an old export of the plan alone', async () => {
     const demo = await preview(readFileSync(join(__dirname, '../../public/demo-trip.json'), 'utf8'));
-    expect(demo).toMatchObject({ name: 'Portugal by train', unreadable: {}, ask: { place: false, currencies: [] } });
+    // Its past trips are not part of the trip.
+    expect(demo.unreadable).toEqual({ other: 1 });
+    expect(demo).toMatchObject({ name: 'Portugal by train', ask: { place: false, currencies: [] } });
     const old = await preview([day('2031-05-03', 'Port Alder', 'main', item('a', { time: '9:00 AM' }))]);
     expect(old).toMatchObject({ counts: { plans: 1, expenses: 0 }, ask: { currencies: [{ legId: 'main' }] }, tripIds: [] });
     const { id } = await openTrip(old.file);

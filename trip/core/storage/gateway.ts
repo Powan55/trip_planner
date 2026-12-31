@@ -262,8 +262,8 @@ export const STORAGE_KEYS = {
   /** session (key 61): the demo trip is open in this tab. The value is its first day, YYYY-MM-DD. */
   demo: 'tripPlannerDemo',
   /**
-   * local, JSON { id, name, config, kept } (key 60): a backup is being written as a new trip that is
-   * not in the trip list yet. Removed once it is. App-scoped. lib/open-backup.ts.
+   * local, JSON { id, photos } (key 60): a backup is being written as a new trip that is not in the
+   * trip list yet; `photos` are the rows whose pictures go if it stops. Removed once it is listed. App-scoped. lib/open-backup.ts.
    */
   tripImport: 'tripPlannerImport',
 } as const;

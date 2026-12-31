@@ -73,8 +73,9 @@ function cleanStr(v: unknown): string | undefined {
  * `ShareItem`, or `null` when too malformed to salvage: no id, no receivedAt, or NO content at all
  * (an item with neither title, text, nor url is noise). An out-of-trip `day` is DROPPED (the item
  * survives as unassigned) rather than rejecting the whole item. TOTAL — never throws.
+ * `isDay` says which days to keep, for items of a trip that is not open.
  */
-export function sanitizeItem(value: unknown): ShareItem | null {
+export function sanitizeItem(value: unknown, isDay = isTripDay): ShareItem | null {
   const parsed = shareItemSchema.safeParse(value);
   if (!parsed.success) return null;
   const v = parsed.data;
@@ -93,7 +94,7 @@ export function sanitizeItem(value: unknown): ShareItem | null {
   if (title !== undefined) item.title = title;
   if (text !== undefined) item.text = text;
   if (url !== undefined) item.url = url;
-  if (isTripDay(v.day)) item.day = v.day;
+  if (isDay(v.day)) item.day = v.day;
   return item;
 }
 
@@ -103,11 +104,11 @@ export function sanitizeItem(value: unknown): ShareItem | null {
  * order, and capped to the newest `SHARE_CAP`. Returns `[]` for a non-array / all-corrupt input
  * (the empty inbox is the honest first-load state). TOTAL — never throws.
  */
-export function sanitizeItems(value: unknown): ShareItem[] {
+export function sanitizeItems(value: unknown, isDay = isTripDay): ShareItem[] {
   if (!Array.isArray(value)) return [];
   const byId = new Map<string, ShareItem>();
   for (const raw of value) {
-    const item = sanitizeItem(raw);
+    const item = sanitizeItem(raw, isDay);
     if (item !== null && !byId.has(item.id)) byId.set(item.id, item);
   }
   return Array.from(byId.values()).slice(0, SHARE_CAP);
