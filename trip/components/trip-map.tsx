@@ -673,7 +673,9 @@ const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
       try {
         map = new maplibregl.Map({
           container: containerRef.current,
-          style: buildMapStyle() as never,
+          style: buildMapStyle(
+            document.documentElement.classList.contains('light') ? 'light' : 'dark',
+          ) as never,
           bounds: boundsOf(startMarkersRef.current) ?? fallbackBounds(),
           fitBoundsOptions: { padding: 64, maxZoom: 12 },
           attributionControl: false, // added explicitly below (compact)
@@ -863,7 +865,7 @@ const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
           paint: {
             'line-color': trip,
             'line-width': 3,
-            'line-opacity': 0.7,
+            'line-opacity': 0.85,
             'line-dasharray': [1, 1.5],
           },
         });

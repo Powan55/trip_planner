@@ -52,7 +52,7 @@ afterEach(() => {
 
 describe('map glyphs — self-hosted, never a third-party host', () => {
   it('the glyphs template is same-origin and root-relative', () => {
-    const glyphs = buildMapStyle().glyphs as string;
+    const glyphs = buildMapStyle('dark').glyphs as string;
     expect(glyphs).not.toMatch(/^[a-z]+:\/\//i); // no scheme => no external host
     expect(glyphs).not.toContain('demotiles.maplibre.org');
     expect(glyphs).not.toContain('openmaptiles');
@@ -61,7 +61,7 @@ describe('map glyphs — self-hosted, never a third-party host', () => {
   });
 
   it('keeps both MapLibre tokens (a template missing one fails style validation)', () => {
-    const glyphs = buildMapStyle().glyphs as string;
+    const glyphs = buildMapStyle('dark').glyphs as string;
     expect(glyphs).toContain('{fontstack}');
     expect(glyphs).toContain('{range}');
   });
@@ -70,7 +70,7 @@ describe('map glyphs — self-hosted, never a third-party host', () => {
     vi.resetModules();
     vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '/trip_planner');
     const { buildMapStyle: rebuilt } = await import('@/lib/map-style');
-    expect(rebuilt().glyphs).toBe('/trip_planner/font/{fontstack}/{range}.pbf');
+    expect(rebuilt('dark').glyphs).toBe('/trip_planner/font/{fontstack}/{range}.pbf');
   });
 });
 
@@ -88,7 +88,7 @@ describe('map glyphs — the PBFs sit where MapLibre will ask for them', () => {
   });
 
   it('basemap labels read name:latin only, from Regular, whose Latin ranges are on disk', () => {
-    const style = buildMapStyle();
+    const style = buildMapStyle('dark');
     const labels = (style.layers as Array<{ type: string; layout?: Record<string, unknown> }>)
       .filter((l) => l.type === 'symbol');
     expect(labels.length).toBeGreaterThan(0);
@@ -109,7 +109,7 @@ describe('map glyphs — the PBFs sit where MapLibre will ask for them', () => {
   it.each(fontStacksFromSource())(
     '%s: the file exists at the path the template resolves to, and is that stack',
     (stack) => {
-      const template = buildMapStyle().glyphs as string;
+      const template = buildMapStyle('dark').glyphs as string;
       const rel = template.replace('{fontstack}', stack).replace('{range}', RANGE);
       const bytes = readFileSync(resolve(__dirname, '../../public', rel.replace(/^\//, '')));
       // A real glyph PBF, not an HTML error page or an empty placeholder.

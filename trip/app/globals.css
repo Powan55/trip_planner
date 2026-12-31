@@ -247,6 +247,72 @@
     }
   }
 
+  /* ---- Light ----
+     No screen offers it yet; lib/__tests__/theme-locked.test.ts keeps it that way. :root is
+     dark, so a missing or damaged value lands there. Only colours belong here: anything
+     declared as var(--x) in :root follows by itself. contrast-tokens.mjs fails if a colour is
+     in one block and not the other. */
+  html.light {
+    --background: 192 17.2% 94.3%;      /* #EEF2F3 */
+    --foreground: 195.6 45.8% 11.6%;    /* #10242B */
+    --card: 0 0% 100%;
+    --card-foreground: 195.6 45.8% 11.6%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 195.6 45.8% 11.6%;
+    --primary: 195.6 45.8% 11.6%;
+    --primary-foreground: 192 17.2% 94.3%;
+    --secondary: 0 0% 100%;
+    --secondary-foreground: 195.6 45.8% 11.6%;
+    --muted: 198 17.2% 88.6%;           /* #DDE4E7 */
+    --muted-foreground: 197.1 19.8% 34.7%;  /* #47606A */
+    --accent: 195.6 45.8% 11.6%;
+    --accent-foreground: 192 17.2% 94.3%;
+    --accent-scroll: 195.6 45.8% 11.6%;
+    --destructive: 352.6 67.4% 42.2%;   /* #B42335 */
+    --destructive-foreground: 0 0% 100%;
+    --border: 196 16.9% 82.5%;          /* #CBD6DA */
+    --input: 196.9 13% 48.2%;           /* #6B828B */
+    --border-ui: #6B828B;
+    --ring: 216.9 76.6% 45.3%;          /* #1B5FCC */
+    --tint: 16 36 43;
+
+    --navy-900: 238 242 243;
+    --navy-850: 255 255 255;
+    --navy-800: 255 255 255;
+    --navy-700: 221 228 231;
+
+    --text-hi: #10242B;
+    --text-mid: #47606A;
+    --text-lo: #47606A;
+    --on-accent: #FFFFFF;
+
+    --line-vermilion: #C4351A;
+    --line-blue: #1B5FCC;
+    --line-green: #1A7543;
+    --line-ochre: #8A6100;
+    --line-magenta: #B3257E;
+    --line-teal: #0B7480;
+    --line-violet: #6C4BC4;
+    --land-vermilion: #FFB53D;
+    --land-blue: #FFA48C;
+    --land-green: #A9DD8A;
+    --land-ochre: #F2BC3D;
+    --land-magenta: #FF9FC6;
+    --land-teal: #7FDCCB;
+    --land-violet: #C3B0FF;
+    --sun-vermilion: #FFE48F;
+    --sun-blue: #FFC928;
+    --sun-green: #FFC928;
+    --sun-ochre: #FFE9B0;
+    --sun-magenta: #FFC928;
+    --sun-teal: #FFB08A;
+    --sun-violet: #FFC928;
+    --on-trip: #FFFFFF;
+
+    /* Lower than dark: at 14% a trip colour no longer reads on its own tint. */
+    --now-screen: 10%;
+  }
+
   /* ---- Trip colour ----
      Content only, never controls. The last rule names both selectors because a variable is
      worked out where it is declared: a nested trip needs its own --now, not the page's. */
@@ -319,6 +385,19 @@
     /* rem is root-relative, so the type bump has to be on <html>. Safe: the attribute only
        exists on /travel. */
     font-size: 112.5%;
+  }
+  /* White surfaces are told apart by the edge, so it takes the text colour. */
+  html.light[data-tm-legibility='high'] {
+    --surface: 255 255 255;
+    --surface-low: 255 255 255;
+    --surface-raised: 255 255 255;
+    --surface-overlay: 238 242 243;
+    --foreground: 0 0% 0%;
+    --border: 195.6 45.8% 11.6%;
+    --muted-foreground: 196.6 35.8% 15.9%;
+    --text-hi: #000000;
+    --text-mid: #1A2F37;
+    --text-lo: #1A2F37;
   }
 }
 

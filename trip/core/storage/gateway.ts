@@ -240,6 +240,12 @@ export const STORAGE_KEYS = {
   conflicts: 'nepal_japan_sync_conflicts',
   /** local (key 58, D-880): trip renames and trip list awaiting push. App-scoped. lib/trips-remote.ts. */
   tripSyncQueue: 'nepal_japan_trip_sync_queue',
+  /**
+   * local, 'light' for the light theme, anything else or absent is dark (key 59, D-919). next-themes
+   * reads it in its inline script before the first paint. Nothing writes it yet. App-scoped device
+   * setting: sign-out leaves it, sync and the trip backup ignore it.
+   */
+  theme: 'tripPlannerTheme',
 } as const;
 
 function tripsCreatedHere(): unknown[] {
