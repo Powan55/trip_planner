@@ -5,7 +5,7 @@
  * to a valid list. Mirrors `core/journal/storage.ts` exactly. Blob BYTES are NOT here (IndexedDB).
  */
 
-import { photosStore, hasKey, keyFor, readString, STORAGE_KEYS } from '@/core/storage/gateway';
+import { photosStore, hasKey, keyFor, STORAGE_KEYS } from '@/core/storage/gateway';
 import type { StoragePort } from '@/core/ports';
 import { sanitizePhotos, type PhotoMeta } from '@/core/photos/model';
 import { defaultBlobStore, type BlobStorePort } from '@/core/photos/blob-store';
@@ -44,7 +44,8 @@ export function photoIndexKeys(): string[] {
 export function deletePhotoBlobs(meta: unknown, store: BlobStorePort = defaultBlobStore): Promise<void> {
   let indexes: string[];
   try {
-    indexes = photoIndexKeys().map((key) => readString('local', key) ?? '');
+    // Not the gateway's read: it returns null when storage is blocked, which would mean "unused".
+    indexes = photoIndexKeys().map((key) => window.localStorage.getItem(key) ?? '');
   } catch {
     return Promise.resolve(); // can't tell what is still in use
   }

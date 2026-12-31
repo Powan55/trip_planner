@@ -122,8 +122,8 @@ describe('two trips on one device naming the same photo', () => {
     await vi.waitFor(async () => expect(await stored()).toEqual(['ph-shared']));
   });
 
-  it('deletes nothing when the other indexes cannot be listed', async () => {
-    vi.spyOn(Storage.prototype, 'key').mockImplementation(() => {
+  it.each(['key', 'getItem'] as const)('deletes nothing when the other indexes cannot be read (%s)', async (method) => {
+    vi.spyOn(Storage.prototype, method).mockImplementation(() => {
       throw new DOMException('blocked', 'SecurityError');
     });
     await deletePhotoBlobs([meta('ph-own')]);
@@ -138,6 +138,7 @@ describe('the type of a photo read from a backup file', () => {
     ['data:text/html;base64,AAEC', 'image/jpeg'],
     ['data:image/svg+xml;base64,AAEC', 'image/jpeg'],
     ['data:image/webp;base64,AAEC', 'image/webp'],
+    ['data:image/heic;base64,AAEC', 'image/heic'],
     ['data:IMAGE/PNG;base64,AAEC', 'image/png'],
   ])('%s is stored as %s', async (dataUrl, type) => {
     const res = await restoreInTrip('one', ['ph-file'], { 'ph-file': dataUrl });
