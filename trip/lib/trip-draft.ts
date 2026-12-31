@@ -115,7 +115,7 @@ function draftSections(draft: TripDraft, money: ReadonlySet<string>) {
   if (stored && !stored.legs) {
     const before = [...stops.flatMap(({ place }) => (isKept(place) ? [place.stop] : [])), ...(stored.stops ?? [])];
     const code = before.find((s) => s.countryCode)?.countryCode;
-    const name = code ? (countryName(code) ?? code) : stored.destinations.join(' × ');
+    const name = code ? (countryName(code) ?? (code === 'XK' ? 'Kosovo' : code)) : stored.destinations.join(' × ');
     main = { key: 'leg-main', id: 'main', code, name, currency: stored.currency ?? 'USD' };
     all.push(main);
   }

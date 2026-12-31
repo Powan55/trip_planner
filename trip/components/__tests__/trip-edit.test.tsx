@@ -473,7 +473,8 @@ describe('new places and currencies', { timeout: 30_000 }, () => {
     await edit(trip, { rows: [expense('old', 'main', 37)], legBudgets: { main: 1000 } });
     const before = JSON.stringify([config(), now.loadExpenses(), now.loadBudget()]);
     await choose(FIRST, 'EUR');
-    const refusal = 'There is no rate between PEN and EUR. Type one in Settings, or clear this country’s budget first.';
+    const refusal =
+      'There is no rate between PEN and EUR yet. Go online and try again, or clear this country’s budget first.';
     await until(() => expect(text(`${FIRST}-note`)).toBe(refusal));
     await save();
     expect(problem()).toBe(refusal);
@@ -488,6 +489,81 @@ describe('new places and currencies', { timeout: 30_000 }, () => {
     });
     expect((await saved()).currency).toBe('EUR');
     expect(now.loadExpenses()[0].currency).toBe('PEN');
+  });
+
+  describe('while the money of the trip has not loaded', () => {
+    const NOT_LOADED = 'The money of this trip has not loaded yet. Go online and try again.';
+    const arrive = () => {
+      now.saveExpenses([expense('old', 'main', 37)] as never);
+      now.saveBudget(now.normalizeModel({ legBudgets: { main: 1000 } }));
+      window.dispatchEvent(new CustomEvent('expenses:changed'));
+      window.dispatchEvent(new CustomEvent('budget:changed'));
+    };
+
+    it('a new currency is refused, also on the device that made the trip, and goes through once it has', async () => {
+      await open(await made('Lima', 'La Paz'));
+      now.gateway.markTripCreatedHere(ID);
+      const before = [config(), [now.expensesStoragePort.has(), now.budgetStoragePort.has()]];
+      expect(before[1]).toEqual([false, false]);
+      await click('trips-hub-edit-dates');
+      await choose(FIRST, 'USD');
+      expect(text(`${FIRST}-note`)).toBe(NOT_LOADED);
+      await save();
+      expect(problem()).toBe(NOT_LOADED);
+      expect(document.activeElement).toBe(at(FIRST));
+      expect([config(), [now.expensesStoragePort.has(), now.budgetStoragePort.has()]]).toEqual(before);
+      expect(remote.pushed).toEqual([]);
+
+      // Only the expenses are not enough.
+      await act(async () => {
+        now.saveExpenses([]);
+        window.dispatchEvent(new CustomEvent('expenses:changed'));
+      });
+      await save();
+      expect(problem()).toBe(NOT_LOADED);
+
+      await act(async () => arrive());
+      await choose(FIRST, 'USD');
+      await until(() => expect(text(`${FIRST}-note`)).toContain('becomes 270.27 USD'));
+      expect((await saved()).currency).toBe('USD');
+      expect(now.loadExpenses()[0].currency).toBe('PEN');
+      expect(now.loadBudget().legBudgets.main).toBe(270.27);
+    });
+
+    it('is judged when it is saved, not when it was shown', async () => {
+      await open(await made('Lima', 'La Paz'));
+      await click('trips-hub-edit-dates');
+      await fill('trips-hub-create-end', '2027-05-10');
+      await remove('La Paz');
+      expect(text('trip-edit-stays')).toContain('Bolivia stays in Money');
+      remote.meta = async () => arrive();
+      expect((await saved()).legs!.map((l) => l.name)).toEqual(['Peru']);
+    });
+
+    it('a country that is removed keeps its section, with sections or without', async () => {
+      const trip = await made('Lima', 'La Paz');
+      await open(trip);
+      await click('trips-hub-edit-dates');
+      await remove('La Paz');
+      expect((await saved()).legs).toEqual(trip.legs);
+
+      act(() => root!.unmount());
+      loc.assign.mockClear();
+      localStorage.removeItem('tripPlannerKnownTrips');
+      await open(await made('Lima'));
+      await click('trips-hub-edit-dates');
+      await remove('Lima');
+      await pick('Santiago');
+      expect((await saved()).legs!.map((l) => [l.name, l.currency])).toEqual([['Peru', 'PEN'], ['Chile', 'CLP']]);
+    });
+
+    it('a trip that does not sync has nothing to wait for', async () => {
+      remote.on = false;
+      await open(await made('Lima'));
+      await click('trips-hub-edit-dates');
+      await choose(FIRST, 'USD');
+      expect((await saved()).currency).toBe('USD');
+    });
   });
 
   it.each(['expenses', 'budget'])('storage has no room for the %s: the trip keeps its currency', async (slot) => {

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { legsWithMoney } from '@/core/budget/expenses';
 import { convertLegBudget, currencyDigits, type CurrencyCode } from '@/core/budget/model';
-import { loadBudget, loadExpenses } from '@/core/budget/storage';
+import { budgetStoragePort, expensesStoragePort, loadBudget, loadExpenses } from '@/core/budget/storage';
 import { formatDate } from '@/core/dates/trip-dates';
 import { dayAnchorStore, shareInboxStore } from '@/core/storage/gateway';
 import { PLACEHOLDER_DATE } from '@/core/trips/custom';
@@ -21,7 +21,7 @@ import TripFields from '@/components/trip-fields';
 import { useBudget } from '@/hooks/use-budget';
 import { useExpenses } from '@/hooks/use-expenses';
 import { rateDateText, useRates } from '@/hooks/use-rates';
-import { isRemoteConfigured } from '@/lib/firebase-config';
+import { isRemoteConfigured, isTripRemoteConfigured } from '@/lib/firebase-config';
 import { loadPlans } from '@/lib/itinerary-storage';
 import { selectTripBookings } from '@/lib/trip-bookings';
 import {
@@ -65,6 +65,14 @@ function moveDeviceDays(newDay: (day: string) => string): void {
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const amountIn = (n: number, cur: CurrencyCode) =>
   `${n.toLocaleString('en-US', { maximumFractionDigits: currencyDigits(cur) })} ${cur}`;
+
+const NOT_LOADED = 'The money of this trip has not loaded yet. Go online and try again.';
+/** The first server snapshot stores both, also when they are empty. */
+const moneyLoaded = () => !isTripRemoteConfigured() || (expensesStoragePort.has() && budgetStoragePort.has());
+
+/** The legs that hold money. Until it has loaded, every one may. */
+const moneyIn = (config: TripConfigBlock, ...stored: Parameters<typeof legsWithMoney>) =>
+  moneyLoaded() ? legsWithMoney(...stored) : new Set((config.legs ?? [{ id: 'main' }]).map((l) => l.id));
 
 /** The last place shows no number of days, so one that is added after it shares them instead of getting none. */
 const withPlaces = <D extends TripDraft>(draft: D, places: ChosenPlace[]): D => ({
@@ -118,7 +126,7 @@ export default function TripEdit({
     .map(newDay)
     .filter((day) => (undated ? day !== PLACEHOLDER_DATE : dated && (day < start || day > end))).length;
 
-  const money = useMemo(() => legsWithMoney(expenses, budget), [expenses, budget]);
+  const money = useMemo(() => moneyIn(stored, expenses, budget), [stored, expenses, budget]);
   const { rates, asOf, loading } = useRates(
     budget.rates,
     draftCountries(draft, money).flatMap((c) => (c.id && c.was && money.has(c.id) ? [c.was, c.currency] : [])),
@@ -126,9 +134,10 @@ export default function TripEdit({
   const noRate = (c: DraftCountry) =>
     loading
       ? 'Getting the rate. Try again in a moment.'
-      : `There is no rate between ${c.was} and ${c.currency}. Type one in Settings, or clear this country’s budget first.`;
+      : `There is no rate between ${c.was} and ${c.currency} yet. Go online and try again, or clear this country’s budget first.`;
   const currencyNote = (c: DraftCountry): string => {
     if (!c.id || !c.was) return '';
+    if (!moneyLoaded()) return NOT_LOADED;
     const next = convertLegBudget(budget, c.id, c.was, c.currency, rates);
     if (next === budget) return '';
     if (!next) return loading ? 'Getting the rate…' : noRate(c);
@@ -192,12 +201,14 @@ export default function TripEdit({
 
     // From here to the last write without a wait, so that no money can arrive in between.
     const failed = () => refuse('form', 'Could not save. Please try again.');
+    if (!now) return failed();
     const budgetNow = loadBudget();
-    const moneyNow = legsWithMoney(loadExpenses(), budgetNow);
+    const moneyNow = moneyIn(now, loadExpenses(), budgetNow);
     const next = editedConfig(ready, now, moneyNow);
-    if (!now || !next) return failed();
+    if (!next) return failed();
     if (next === stored) return close();
     const changed = draftCountries(onLatest(ready, now), moneyNow).filter((c) => c.id && c.was);
+    if (changed.length > 0 && !moneyLoaded()) return refuse(`currency-${changed[0].key}`, NOT_LOADED);
     const converted = (model: typeof budget, c: DraftCountry) => convertLegBudget(model, c.id!, c.was!, c.currency, rates);
     const refused = changed.find((c) => !converted(budgetNow, c));
     if (refused) return refuse(`currency-${refused.key}`, noRate(refused));

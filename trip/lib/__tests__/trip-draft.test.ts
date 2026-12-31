@@ -451,6 +451,11 @@ describe('changing the places of a stored trip', () => {
       expect(edited(ONE, [SANTIAGO, LA_PAZ]).legs!.map((l) => [l.id === 'main', l.name])).toEqual([[false, 'Chile'], [false, 'Bolivia']]);
     });
 
+    it('calls Kosovo, which has no ISO code, by its name', () => {
+      const kosovo = sanitizeTripConfig(config(draft([place('Pristina', 'XK', 42.67, 21.17, 'Kosovo')])))!;
+      expect(edited(kosovo, [...places(kosovo), LIMA]).legs!.map((l) => l.name)).toEqual(['Kosovo', 'Peru']);
+    });
+
     it('keeps the old country next to the new one when it holds money', () => {
       const out = edited(ONE, [SANTIAGO], { money: ['main'] });
       const chile = out.legs![1].id;
