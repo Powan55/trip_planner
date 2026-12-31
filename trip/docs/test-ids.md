@@ -1160,6 +1160,14 @@ The wall has two paths and one extra state; the claim step is a state of the wal
 | `<currency select id>-note` | `role="status"` line under each currency select of `trip-edit`: what the budget becomes, or that there is no rate | Always mounted in the edit form, empty when no budget is converted. Not in the create form. |
 | `trip-edit-stays` | `role="status"` line naming each country that has no place left and stays for its money | Always mounted, empty when there is none. |
 | `trip-edit-save` / `trip-edit-cancel` | the form's buttons | Save has `aria-busy` while it runs, then loads `/plan/`. |
+| `trips-hub-log` | "Add an old trip" `<button>` beside "Your trips" | Opens `log-trip` and gets focus back on cancel. |
+| `trips-hub-status` | `role="status"` line under the heading: "Added Peru, 2014.", "Saved Peru.", "Deleted Peru." | Always mounted, empty when there is nothing to say. |
+| `trips-hub-note-{i}` | "Note" `<button>` on a trip that is over | Opens `log-trip` without the places. Not on an old trip that was never opened: there the row's main button opens the form, and its delete button keeps `trips-hub-forget-{i}`. |
+| `trips-hub-note-text-{i}` | the private note under a row | Only when the trip has one. |
+| `log-trip` | the form for an old trip (`log-trip-form.tsx`) | Takes the place of the create and add forms while it is open. The place box, its rows and the one problem message keep the `trips-hub-create-destinations` / `destination-*` / `trips-hub-create-date-error` ids. |
+| `log-trip-year` / `log-trip-days` / `log-trip-note` | its text fields | Year and days are missing on a trip that has dates. |
+| `log-trip-save` / `log-trip-cancel` | "Add to log" or "Save", and "Cancel" | After adding, focus goes to the new row's main button. |
+| `log-trip-open` | "Open as a trip" `<button>` | Only on an old trip that was never opened. Saves the form, switches to the trip and loads Home. |
 
 Deleted by D-660: `token-gate-user-token`, `token-gate-use-saved`, `trips-hub-finish-account*`,
 `trips-hub-sync-link`, `settings-group-sync`, `settings-sync-card` / `-code` / `-reveal` / `-copy`
