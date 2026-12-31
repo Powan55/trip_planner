@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { TRIP_DATES, getCityForDate } from '@/core/dates';
 import { TRIP_PACKS } from '@/core/trips';
 import { setActiveTripId } from '@/core/storage/gateway';
@@ -196,13 +194,6 @@ describe('measured on the rendered ground', () => {
         }
       }
     }
-  });
-
-  it('hue 1 mirrors the --jp tokens; hue 0 deliberately does not mirror --np', () => {
-    const css = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8');
-    const tok = (n: string) => new RegExp(`${n}:\\s*(#[0-9A-Fa-f]{6})`).exec(css)![1].toUpperCase();
-    expect([tok('--jp-a'), tok('--jp-b')]).toEqual([...HUES[1]]);
-    expect([tok('--np-a'), tok('--np-b')]).not.toEqual([...HUES[0]]);
   });
 
   it('hue 0 (calendar Nepal blue) reads well against a dark ground and stays apart from hue 1', () => {

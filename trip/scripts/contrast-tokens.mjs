@@ -38,7 +38,9 @@ const hsl = h => {
   return `${+(H * 60).toFixed(1)} ${+(S * 100).toFixed(1)}% ${+(Li * 100).toFixed(1)}%`;
 };
 
-const LINES = ['vermilion', 'blue', 'green', 'ochre', 'magenta', 'teal', 'violet'];
+// The names a trip can have, read from the app so a new one cannot ship without tokens.
+const NAMES = readFileSync(resolve(APP_ROOT, 'core/trips/colour.ts'), 'utf8')
+  .match(/TRIP_COLOURS = \[([^\]]*)\]/)?.[1].match(/[\w-]+/g) ?? [];
 
 // One palette per theme. themePairs, tmPairs and the token mirror below run over every entry.
 const THEMES = {
@@ -54,6 +56,14 @@ const THEMES = {
       destructive: '#F4717A', onDestructive: '#0E1B20',
       vermilion: '#FF8A6B', blue: '#7FB0FF', green: '#5CCB8C', ochre: '#E3B341',
       magenta: '#F58CC6', teal: '#4CC7D3', violet: '#B7A2FF',
+      // Drawn only on their own line colour.
+      'land-vermilion': '#8E2411', 'land-blue': '#173F8F', 'land-green': '#0F5A38',
+      'land-ochre': '#7A4A06', 'land-magenta': '#86195B', 'land-teal': '#0B5560', 'land-violet': '#42289B',
+      'sun-vermilion': '#FFE48F', 'sun-blue': '#FFE08A', 'sun-green': '#FFF0A8',
+      'sun-ochre': '#FFF3C4', 'sun-magenta': '#FFE48F', 'sun-teal': '#FFF0A8', 'sun-violet': '#FFE48F',
+      onTrip: '#10242B',
+      // lib/map-style.ts. The map's land is the page colour.
+      mapWater: '#04030C', mapPark: '#0F0D20', mapBuilding: '#1F1C3D',
       // Travel Mode high legibility: darker surfaces, brighter text.
       tmSurface: '#050B0D', tmLow: '#0A1418', tmRaised: '#0E1B20', tmOverlay: '#16282F',
       tmHi: '#FFFFFF', tmMid: '#E3ECEF',
@@ -61,12 +71,16 @@ const THEMES = {
   },
 };
 
+const hasPins = n => Object.values(THEMES).every(({ c }) => c[n] && c[`land-${n}`] && c[`sun-${n}`]);
+// A name without pins is reported below; leaving it out here keeps the rest of the run readable.
+const LINES = NAMES.filter(hasPins);
+// components/trip-map.tsx draws the route at this opacity.
+const ROUTE_OPACITY = 0.7;
+
 // Colours that belong to no theme: photo grading, the parchment page, and fixed content colours.
 const F = {
-  npA: '#FF8A3D', npB: '#FFC43D',            // Nepal: orange -> gold
-  jpA: '#FF8FC7', jpB: '#C08CFF',            // Japan: pink -> violet
-  gold400: '#FFC43D', gold500: '#d4a843', sakura300: '#FFB1D8', sakura500: '#e88fa2',
-  himalaya500: '#e67635',
+  gold400: '#FFC43D', gold500: '#d4a843', sakura300: '#FFB1D8', sakura400: '#FF8FC7', sakura500: '#e88fa2',
+  himalaya400: '#FF8A3D', himalaya500: '#e67635',
   // paperLo binds first if --paper changes; re-measure it then.
   paper: '#DCCDAE', onPaper: '#2A2036', paperMid: '#3E334D', paperLo: '#524563',
   inkNepal: '#8E0E30', inkJapan: '#223C7C', inkGreen: '#0C5849',
@@ -78,6 +92,7 @@ const F = {
 
 // [label, fg, bg, target]  4.5 = body · 3 = large (>=24px, or >=18.66px bold) / UI edge
 function themePairs({ c, lineTint }) {
+  const mapGrounds = [['land', c.page], ['water', c.mapWater], ['park', c.mapPark], ['building', c.mapBuilding]];
   const hover = over(c.tint, c.panel, 0.05);
   const pressed = over(c.tint, c.panel, 0.09);
   const selected = over(c.tint, c.panel, 0.10);
@@ -116,14 +131,26 @@ function themePairs({ c, lineTint }) {
     ['text on the error fill', c.onDestructive, c.destructive, 4.5],
 
     // The six status accents (--marigold and friends) are aliases of these.
-    ['-- THE SEVEN LINE COLOURS --'],
-    ...LINES.flatMap(n => [
-      [`${n} on page`, c[n], c.page, 4.5],
-      [`${n} on panel`, c[n], c.panel, 4.5],
-      [`${n} on its own ${lineTint * 100}% tint, panel`, c[n], over(c[n], c.panel, lineTint), 4.5],
-      [`${n} on overlay, 1.4.11`, c[n], c.overlay, 3],
-      [`on-accent on ${n}`, c.onAccent, c[n], 4.5],
-    ]),
+    ['-- THE TRIP COLOURS --'],
+    ...LINES.flatMap(n => {
+      const ownTint = over(c[n], c.panel, lineTint);
+      return [
+        [`${n} on page`, c[n], c.page, 4.5],
+        [`${n} on panel`, c[n], c.panel, 4.5],
+        [`${n} on hover wash 5%`, c[n], hover, 4.5],
+        [`${n} on its own ${Math.round(lineTint * 100)}% tint, panel`, c[n], ownTint, 4.5],
+        [`text-mid on ${n} ${Math.round(lineTint * 100)}% tint, panel`, c.mid, ownTint, 4.5],
+        [`${n} on overlay, 1.4.11`, c[n], c.overlay, 3],
+        [`${n} on the divider colour (world map land)`, c[n], c.border, 3],
+        [`on-accent on ${n}`, c.onAccent, c[n], 4.5],
+        [`on-trip lettering on ${n}`, c.onTrip, c[n], 4.5],
+        [`${n}: its land shape on it`, c[`land-${n}`], c[n], 3],
+      ];
+    }),
+
+    ['-- THE ROUTE ON THE MAP --'],
+    ...LINES.flatMap(n => mapGrounds.map(([g, ground]) =>
+      [`${n} route on map ${g}`, over(c[n], ground, ROUTE_OPACITY), ground, 3])),
   ];
 }
 
@@ -179,10 +206,6 @@ const [doorAlpha] = stopsOf('.door-wall-scrim');
 const doorWall = grain(over(F.scrimInk, F.duoNpHigh, doorAlpha));
 const doorWallLo = grain(over(F.scrimInk, F.duoNpShadow, doorAlpha));
 
-// Screened country tint: color-mix(country 14%, panel).
-const npScreen = grain(over(F.npA, D.panel, 0.14));
-const jpScreen = grain(over(F.jpA, D.panel, 0.14));
-
 // Passport sheet mid-entrance: the fade darkens the paper too, so both sides move.
 const paperFading = over(F.paper, D.page, 0.95);
 const inkGreenFading = over(F.inkGreen, D.page, 0.95);
@@ -200,24 +223,14 @@ const darkOnlyPairs = [
   ['subtitle (mid) at the JP header rest position', D.mid, jpHdrRest, 4.5],
   ['navbar link (white/70) over NP header', over(D.ink, npHdrMin, 0.7), npHdrMin, 4.5],
   ['navbar link (white/70) over JP header', over(D.ink, jpHdrMin, 0.7), jpHdrMin, 4.5],
-  // The two country <h1>s paint their gradient through the glyphs, so every stop passes alone.
-  ['h1 stop A on NP header', F.npA, npHdrMin, 4.5],
-  ['h1 stop B on NP header', F.npB, npHdrMin, 4.5],
-  ['h1 stop A on JP header', F.jpA, jpHdrMin, 4.5],
-  ['h1 stop B on JP header', F.jpB, jpHdrMin, 4.5],
-  // Per-route eyebrows, each over the grade its own photo carries.
-  ['/guides eyebrow (coral) on JP header', D.vermilion, jpHdrMin, 4.5],
-  ['/map eyebrow (marigold) on JP header', D.ochre, jpHdrMin, 4.5],
-  ['/journal eyebrow (violet) on NP header', D.violet, npHdrMin, 4.5],
-  ['/flights eyebrow (mint) on NP header', D.green, npHdrMin, 4.5],
+  // The country <h1>s take the trip's colour, the eyebrows on the other pages a fixed one.
+  ...LINES.flatMap(n => [[`${n} on NP header`, D[n], npHdrMin, 4.5], [`${n} on JP header`, D[n], jpHdrMin, 4.5]]),
 
   ['-- THE PHOTOGRAPHIC PLATE (ramp alpha at the caption row top) --'],
   ['plate title (hi)', D.ink, plateRow, 4.5],
   ['plate blurb (mid)', D.mid, plateRow, 4.5],
   ['chapter 01 numeral (marigold), large', D.ochre, plateRow, 3],
   ['chapter 02 numeral (pink), large', D.magenta, plateRow, 3],
-  ['country chip (nepal A) on the chip ground', F.npA, plateChip, 4.5],
-  ['country chip (japan A) on the chip ground', F.jpA, plateChip, 4.5],
   ...LINES.map(n => [`${n} on the chip ground`, D[n], plateChip, 4.5]),
 
   ['-- THE FRONT DOOR --'],
@@ -240,20 +253,11 @@ const darkOnlyPairs = [
   ['hero title (hi), darkest reveal frame', over(D.ink, heroFloor, 0.95), heroFloor, 4.5],
   ['hero copy (mid), darkest reveal frame', over(D.mid, heroFloor, 0.95), heroFloor, 4.5],
   ['hero copy (mid) at the ramp top', D.mid, heroTop, 4.5],
-  ['live cell digits, japan stop A', F.jpA, D.panel, 4.5],
-  ['live cell digits, japan stop B', F.jpB, D.panel, 4.5],
 
   ['-- FIXED CONTENT COLOURS --'],
-  ['Must-See stamp (np-a) on .9 scrim, white px', F.npA, stampScrim, 4.5],
-  ['Must-See stamp (jp-a) on .9 scrim, white px', F.jpA, stampScrim, 4.5],
-  ...['npA', 'npB', 'jpA', 'jpB', 'sakura300'].flatMap(k =>
+  ...LINES.map(n => [`Must-See stamp (${n}) on .9 scrim, white px`, D[n], stampScrim, 4.5]),
+  ...['himalaya400', 'gold400', 'sakura400', 'sakura300'].flatMap(k =>
     [[`${k} on page`, F[k], D.page, 4.5], [`${k} on panel`, F[k], D.panel, 4.5]]),
-  ['on-accent on nepal stop A', D.onAccent, F.npA, 4.5],
-  ['on-accent on japan stop B', D.onAccent, F.jpB, 4.5],
-  ['text-mid on np-a 14% / panel', D.mid, npScreen, 4.5],
-  ['text-mid on jp-a 14% / panel', D.mid, jpScreen, 4.5],
-  ['np-a border on its own 14% tint, 1.4.11', F.npA, npScreen, 3],
-  ['jp-a border on its own 14% tint, 1.4.11', F.jpA, jpScreen, 3],
   ...PEOPLE.flatMap(p => [[`person ${p} on page`, p, D.page, 4.5], [`person ${p} on panel`, p, D.panel, 4.5]]),
 
   ['-- PASSPORT PARCHMENT (D-294) --'],
@@ -288,6 +292,8 @@ const guards = [
   // Why every focus ring needs its offset gap.
   ...LINES.map(n => [`focus ring straight onto ${n}`, D.focus, D[n], 3]),
   ...LINES.map(n => [`text-hi on ${n} (=> --on-accent)`, D.ink, D[n], 4.5]),
+  // The sun is decoration: nothing may depend on seeing it.
+  ...LINES.map(n => [`${n}: its sun on it`, D[`sun-${n}`], D[n], 3]),
   ['text-hi on the error fill (=> --on-accent)', D.ink, D.destructive, 4.5],
   // --border must never be an edge over the photo, and the auth panel is not separated from the
   // cover by contrast, which is why its edge is --border-ui (D-332).
@@ -377,7 +383,8 @@ const THEME_MIRROR = [
   ['--destructive', 'destructive', 'hsl'], ['--destructive-foreground', 'onDestructive', 'hsl'],
   ['--border', 'border', 'hsl'], ['--input', 'borderUI', 'hsl'], ['--border-ui', 'borderUI', 'hex'],
   ['--ring', 'focus', 'hsl'],
-  ...LINES.map(n => [`--line-${n}`, n, 'hex']),
+  ...LINES.flatMap(n => [[`--line-${n}`, n, 'hex'], [`--land-${n}`, `land-${n}`, 'hex'], [`--sun-${n}`, `sun-${n}`, 'hex']]),
+  ['--on-trip', 'onTrip', 'hex'],
 ];
 const TM_MIRROR = [
   ['--surface', 'tmSurface', 'rgb'], ['--surface-low', 'tmLow', 'rgb'],
@@ -387,7 +394,6 @@ const TM_MIRROR = [
   ['--border', 'borderUI', 'hsl'],
 ];
 const FIXED_MIRROR = [
-  ['--np-a', 'npA', 'hex'], ['--np-b', 'npB', 'hex'], ['--jp-a', 'jpA', 'hex'], ['--jp-b', 'jpB', 'hex'],
   ['--paper', 'paper', 'hex'], ['--on-paper', 'onPaper', 'hex'],
   ['--paper-mid', 'paperMid', 'hex'], ['--paper-lo', 'paperLo', 'hex'],
   ['--ink-nepal', 'inkNepal', 'hex'], ['--ink-japan', 'inkJapan', 'hex'], ['--ink-green', 'inkGreen', 'hex'],
@@ -405,20 +411,28 @@ const MIRROR = [
   ...FIXED_MIRROR.map(([name, key, form]) => [':root', name, F[key], form]),
 ];
 
-// Measured through the token they point at: the surfaces components paint with, and the six
-// status accents.
-const ALIASES = {
-  '--surface': '--navy-900', '--surface-low': '--navy-850',
-  '--surface-raised': '--navy-800', '--surface-overlay': '--navy-700',
-  '--marigold': '--line-ochre', '--coral': '--line-vermilion', '--mint': '--line-green',
-  '--volt': '--line-blue', '--violet': '--line-violet', '--pink': '--line-magenta',
-};
+// Measured through the token they point at: the surfaces components paint with, the six status
+// accents, and the trip's colour under each name components read it by. [scope, name, value]
+const ALIASES = [
+  ...Object.entries({
+    '--surface': '--navy-900', '--surface-low': '--navy-850',
+    '--surface-raised': '--navy-800', '--surface-overlay': '--navy-700',
+    '--marigold': '--line-ochre', '--coral': '--line-vermilion', '--mint': '--line-green',
+    '--volt': '--line-blue', '--violet': '--line-violet', '--pink': '--line-magenta',
+    '--trip': '--border-ui',
+  }).map(([name, target]) => [':root', name, `var(${target})`]),
+  [':root', '--now-screen', `${Math.round(THEMES.dark.lineTint * 100)}%`],
+  ...NAMES.flatMap(n => [['--trip', 'line'], ['--trip-land', 'land'], ['--trip-sun', 'sun']]
+    .map(([name, part]) => [`[data-trip-colour='${n}']`, name, `var(--${part}-${n})`])),
+  ...[':root', '[data-trip-colour]'].flatMap(scope =>
+    ['--now', '--np-a', '--np-b', '--jp-a', '--jp-b'].map(name => [scope, name, 'var(--trip)'])),
+];
 
 // tailwind.config.ts is the other half of the mirror.
 const TW_MIRROR = [
   ['gold', 400, 'gold400'], ['gold', 500, 'gold500'],
-  ['sakura', 300, 'sakura300'], ['sakura', 400, 'jpA'], ['sakura', 500, 'sakura500'],
-  ['himalaya', 400, 'npA'], ['himalaya', 500, 'himalaya500'],
+  ['sakura', 300, 'sakura300'], ['sakura', 400, 'sakura400'], ['sakura', 500, 'sakura500'],
+  ['himalaya', 400, 'himalaya400'], ['himalaya', 500, 'himalaya500'],
 ];
 
 const mirrorProblems = [];
@@ -446,11 +460,25 @@ for (const [scope, name, pin, form] of MIRROR) {
   }
   mirrored++;
 }
-for (const [name, target] of Object.entries(ALIASES)) {
-  const declared = DECLS.get(':root')?.get(name);
-  if (declared?.length === 1 && declared[0] === `var(${target})`) mirrored++;
-  else mirrorProblems.push(`:root { ${name} } should be var(${target}), found ${declared?.join(' / ') ?? 'nothing'}`);
+for (const [scope, name, want] of ALIASES) {
+  const declared = DECLS.get(scope)?.get(name);
+  if (declared?.length === 1 && declared[0] === want) mirrored++;
+  else mirrorProblems.push(`${scope} { ${name} } should be ${want}, found ${declared?.join(' / ') ?? 'nothing'}`);
 }
+if (NAMES.length < 7) mirrorProblems.push(`read ${NAMES.length} trip colours from core/trips/colour.ts, expected at least 7`);
+for (const n of NAMES.filter(name => !hasPins(name))) {
+  mirrorProblems.push(`trip colour ${n} has no line, land and sun colours pinned in this script`);
+}
+const MAP_SRC = readFileSync(resolve(APP_ROOT, 'lib/map-style.ts'), 'utf8');
+for (const [name, key] of [['navy900', 'page'], ['water', 'mapWater'], ['park', 'mapPark'], ['building', 'mapBuilding']]) {
+  const declared = MAP_SRC.match(new RegExp(`^\\s*${name}: '(#[0-9a-fA-F]{6})'`, 'm'))?.[1];
+  if (declared?.toUpperCase() === D[key].toUpperCase()) mirrored++;
+  else mirrorProblems.push(`lib/map-style.ts ${name} is ${declared ?? 'gone'} but is pinned at ${D[key]}`);
+}
+const routeOpacity = readFileSync(resolve(APP_ROOT, 'components/trip-map.tsx'), 'utf8')
+  .match(/'line-color': trip,[^}]*?'line-opacity': ([\d.]+)/)?.[1];
+if (Number(routeOpacity) === ROUTE_OPACITY) mirrored++;
+else mirrorProblems.push(`the route line in components/trip-map.tsx has opacity ${routeOpacity ?? 'nothing'} but is pinned at ${ROUTE_OPACITY}`);
 for (const [selector, { ink, stops }] of Object.entries(SCRIMS)) {
   const rules = scrimRules(selector);
   const want = stops.map(a => `${ink}/${a}`).join(' ');

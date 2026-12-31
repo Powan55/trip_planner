@@ -222,16 +222,14 @@ const config: Config = {
         ink: { hi: 'var(--text-hi)', mid: 'var(--text-mid)', lo: 'var(--text-lo)' },
         // single scroll-driven accent.
         'accent-scroll': 'hsl(var(--accent-scroll))',
-        // THE LEG CHANNEL. One custom property, set on the shell from `data-leg`, so all 19
-        // routes become country-aware instead of 4 being repainted — for zero bytes. It is
-        // CONTENT wayfinding and may never become interactive chrome: the map-category hue
-        // gate reads only the four accent tokens, and the separation holds by construction
-        // exactly as long as --now stays out of them.
+        // The open trip's colour, set from `data-trip-colour` on <html>. --now is the same
+        // colour unless a surface sets it to a day's city shade. Content only, never controls.
         //
         // Plain `var()` and NOT `rgb(var(--now) / <alpha-value>)`, for the same reason the
         // ink tiers are: --now resolves to a hex, so Tailwind cannot attach an opacity
         // modifier to it and `text-now/50` emits nothing rather than a wrong colour.
         now: 'var(--now)',
+        trip: 'var(--trip)',
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {
