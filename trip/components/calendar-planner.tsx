@@ -215,16 +215,15 @@ function ItemEditor({ item, startDate, dayItems, onSave, onClose, hidden, picked
   }, [pickedPin]);
 
   // Span end options: trip days after the start day. The item stays owned by its start day;
-  // only rendering spreads it across days.
-  const spanDayOptions = TRIP_DATES.filter((d) => d > startDate);
+  // only rendering spreads it across days. A stored last day outside the trip dates stays on offer.
+  const spanDayOptions = [...new Set([...TRIP_DATES, item?.endDate ?? ''])].filter((d) => d > startDate).sort();
   const canSpan = spanDayOptions.length > 0;
   const [spanOpen, setSpanOpen] = useState(!!item?.endDate);
   const [endDate, setEndDate] = useState(item?.endDate ?? '');
-  // Saved only when the toggle is open AND a valid in-range day strictly after the start day is
+  // Saved only when the toggle is open AND an offered day strictly after the start day is
   // chosen (guarantees `endDate` on disk always means a genuine span — the invariant the clash-
   // exclusion in sort-items-by-time.ts relies on); otherwise cleared (undefined), same as the pin.
-  const effectiveEndDate =
-    spanOpen && endDate !== '' && endDate > startDate && TRIP_DATES.includes(endDate) ? endDate : undefined;
+  const effectiveEndDate = spanOpen && spanDayOptions.includes(endDate) ? endDate : undefined;
 
   // D-316: the refusal message for the last blocked save, or null. Rendered as a
   // `role="alert"` line above the save button; cleared as soon as the user moves either

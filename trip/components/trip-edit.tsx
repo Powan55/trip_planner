@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { formatDate } from '@/core/dates/trip-dates';
 import { dayAnchorStore, shareInboxStore } from '@/core/storage/gateway';
 import { PLACEHOLDER_DATE } from '@/core/trips/custom';
 import {
@@ -16,7 +17,15 @@ import TripFields from '@/components/trip-fields';
 import { isRemoteConfigured } from '@/lib/firebase-config';
 import { loadPlans } from '@/lib/itinerary-storage';
 import { selectTripBookings } from '@/lib/trip-bookings';
-import { addDaysIso, configToDraft, draftProblem, editedConfig, spanDays, type DraftProblem } from '@/lib/trip-draft';
+import {
+  addDaysIso,
+  configToDraft,
+  draftProblem,
+  editedConfig,
+  spanDays,
+  type DraftProblem,
+  type TripDraft,
+} from '@/lib/trip-draft';
 
 const READ_BUDGET_MS = 3000;
 
@@ -65,6 +74,7 @@ export default function TripEdit({
   const [problem, setProblem] = useState<DraftProblem | { field: 'form'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const changedElsewhere = useRef(false);
+  const endByHand = useRef(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => titleRef.current?.focus(), []);
 
@@ -72,7 +82,8 @@ export default function TripEdit({
   const length = spanDays(start, end);
   const dated = !undated && length >= 1 && length <= TRIP_DAYS_MAX;
   const shift = dated && stored.start ? spanDays(stored.start, start) - 1 : 0;
-  const moving = shift !== 0 && (move ?? length === spanDays(stored.start!, stored.end!));
+  const sameLength = shift !== 0 && length === spanDays(stored.start!, stored.end!);
+  const moving = shift !== 0 && (move ?? sameLength);
   const newDay = (day: string): string => {
     if (day === PLACEHOLDER_DATE) return dated && !stored.start ? start : day;
     return moving ? addDaysIso(day, shift) : day;
@@ -84,6 +95,17 @@ export default function TripEdit({
   const outside = planned
     .map(newDay)
     .filter((day) => (undated ? day !== PLACEHOLDER_DATE : dated && (day < start || day > end))).length;
+
+  const edit = (change: Partial<TripDraft>) => {
+    const next = { ...change };
+    if (change.end !== undefined) endByHand.current = true;
+    // The trip keeps its length until the end is set by hand. A half-typed date is empty or in year 2.
+    if (stored.start && !endByHand.current && change.start && change.start >= '1000') {
+      next.end = addDaysIso(change.start, spanDays(stored.start, stored.end!) - 1);
+    }
+    setDraft((d) => ({ ...d, ...next }));
+    setProblem(null);
+  };
 
   const close = () => {
     // The stored dates are no longer the ones this page loaded.
@@ -103,6 +125,7 @@ export default function TripEdit({
     const now = getKnownTrip(tripId)?.config;
     if (now && now.updatedAt !== stored.updatedAt) {
       changedElsewhere.current = true;
+      endByHand.current = false;
       setDraft(configToDraft(now));
       setMove(undefined);
       setSaving(false);
@@ -135,10 +158,7 @@ export default function TripEdit({
       <div className="mt-3 flex flex-col gap-3">
         <TripFields
           draft={draft}
-          onDraft={(change) => {
-            setDraft((d) => ({ ...d, ...change }));
-            setProblem(null);
-          }}
+          onDraft={edit}
           problem={problem}
           fixed
         >
@@ -166,6 +186,7 @@ export default function TripEdit({
               </>
             )}
             <p role="status" data-testid="trip-edit-outside" className="text-t-sm text-ink-mid">
+              {sameLength && `The trip now ends on ${formatDate(end)}. `}
               {outside === 0
                 ? ''
                 : undated

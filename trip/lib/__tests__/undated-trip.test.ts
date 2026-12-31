@@ -450,6 +450,33 @@ describe('screens of a trip without dates', () => {
       expect(byId('calendar-quick-add')).not.toBeNull();
     }, 30_000);
 
+    it.each([
+      ['that starts inside the dates of a trip', DATED, '2027-05-01'],
+      ['on a trip without dates', IDEA, '2027-05-06'],
+    ])('a stay %s keeps its last night when only its title is edited', async (_kind, config, date) => {
+      await open(config);
+      localStorage.setItem('nepal_japan_first_run_tour_seen', '1');
+      const { loadPlans, savePlans } = await import('@/lib/itinerary-storage');
+      savePlans([
+        ...loadPlans().filter((d) => d.date !== date),
+        { date, city: 'Lima', country: 'main', items: [{ id: 'stay', title: 'Night bus hotel', category: 'hotel', endDate: '2027-05-09' }] },
+      ]);
+      search = 'focus=stay';
+      Element.prototype.scrollIntoView = () => {};
+      await show(createElement((await import('@/components/calendar-planner')).default), /Night bus hotel/);
+      await act(async () => byId('calendar-item-edit-stay').click());
+      const input = document.querySelector<HTMLInputElement>('[data-testid="calendar-editor-title-input"]')!;
+      const nights = document.querySelector<HTMLSelectElement>('[data-testid="calendar-editor-span-select"]')!;
+      expect(nights.selectedOptions[0].textContent).toBe('Sunday, May 9, 2027');
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Hotel Sol');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => byId('calendar-editor-save').click());
+      const stored = loadPlans().find((d) => d.date === date)!.items;
+      expect(stored).toMatchObject([{ title: 'Hotel Sol', endDate: '2027-05-09' }]);
+    }, 30_000);
+
     it('are not listed while the trip is loading', async () => {
       await planner();
       expect(outside()).toBeNull();

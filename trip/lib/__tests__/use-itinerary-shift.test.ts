@@ -138,6 +138,8 @@ it('sync on: the old copies are deleted for everyone and the order survives a me
   const day = loadPlans().find((d) => d.date === '2027-03-27')!;
   const merged = mergeDay(day, { ...day, items: [...day.items].reverse() });
   expect(merged.items.filter((i) => !i.deleted).map((i) => i.title)).toEqual(['A', 'B', 'C']);
+  const stamps = day.items.filter((i) => !i.deleted).map((i) => i.hlc!);
+  expect([...new Set(stamps)].sort()).toEqual(stamps); // each later than the one before
   expect(merged.items.filter((i) => i.deleted).map((i) => i.id)).toEqual(['d']);
   expect(live().some((i) => 'abcde'.includes(i.id))).toBe(false);
 });

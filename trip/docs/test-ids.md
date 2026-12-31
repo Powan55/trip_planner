@@ -1182,7 +1182,7 @@ The wall has two paths and one extra state; the claim step is a state of the wal
 | `trips-hub-edit-dates` | "Edit dates" `<button>` | On the current trip's row only, never on the built-in trip or one whose dates are not known yet. Opens `trip-edit` and gets focus back on cancel. |
 | `trip-edit` | the form that changes a trip's dates (`trip-edit.tsx`) | Takes the place of the create and add forms while it is open. Its date fields, "No dates yet", place rows and the one problem message keep the `trips-hub-create-*` / `destination-*` ids of the shared `trip-fields.tsx`; the search box, Remove and the currency are not rendered. |
 | `trip-edit-move` | "Move the plans too, N days later" `<input type="checkbox">` | Only when the start changed on a trip that had dates and a day holds plans. |
-| `trip-edit-outside` | `role="status"` line: how many plans will be outside the dates | Always mounted, empty at 0. |
+| `trip-edit-outside` | `role="status"` line: the new end when the trip keeps its length, and how many plans will be outside the dates | Always mounted, empty when there is nothing to say. |
 | `trip-edit-save` / `trip-edit-cancel` | the form's buttons | Save has `aria-busy` while it runs, then loads `/plan/`. |
 
 Deleted by D-660: `token-gate-user-token`, `token-gate-use-saved`, `trips-hub-finish-account*`,

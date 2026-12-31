@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Changing the dates of the open trip on the trips page, with the real store and storage.
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import type { DayPlan } from '@/lib/trip-data';
@@ -111,7 +111,7 @@ async function saved(): Promise<TripConfigBlock> {
   return config()!;
 }
 const config = () => now.registry.getKnownTrip(ID)?.config;
-const outside = () => at('trip-edit-outside').textContent;
+const outside = () => at('trip-edit-outside').textContent!.trim();
 const problem = () => at('trips-hub-create-date-error')?.textContent;
 /** Live plans by day, as stored. */
 const plans = () =>
@@ -121,7 +121,9 @@ const plans = () =>
     .sort();
 const AS_SEEDED = ['05-01 Museum', '05-08 Hotel Sol', '05-08 Salt flats'];
 
+let listening: Mock<typeof window.addEventListener>;
 beforeEach(() => {
+  listening = vi.spyOn(window, 'addEventListener');
   vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   localStorage.clear();
@@ -140,6 +142,8 @@ afterEach(() => {
   root = undefined;
   document.body.replaceChildren();
   Object.defineProperty(window, 'location', { value: real, configurable: true, writable: true });
+  // A real page is gone after a save, and its listeners with it.
+  for (const call of listening.mock.calls) window.removeEventListener(...call);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -163,7 +167,7 @@ describe('new dates', { timeout: 30_000 }, () => {
     expect(document.getElementById(at('trip-edit-move').getAttribute('aria-describedby')!)!.textContent).toBe(
       '1 of them is a booking. This does not change the booking itself.',
     );
-    expect(outside()).toBe('');
+    expect(outside()).toBe('The trip now ends on Wed, May 19.');
 
     const stored = await saved();
     expect(stored).toEqual({
@@ -200,10 +204,52 @@ describe('new dates', { timeout: 30_000 }, () => {
     expect(remote.planPushes).toBe(0);
   });
 
+  it('the end follows the start while the trip keeps its length, so one change moves it a week', async () => {
+    await open(ANDES);
+    await click('trips-hub-edit-dates');
+    // What a date field gives while someone types over it.
+    for (const typed of ['', '0002-05-08', '0202-05-08']) await fill('trips-hub-create-start', typed);
+    expect(at('trips-hub-create-end').value).toBe('2027-05-09');
+    await fill('trips-hub-create-start', '2027-05-08');
+    expect(at('trips-hub-create-end').value).toBe('2027-05-16');
+    expect(at('trip-edit-move').checked).toBe(true);
+    expect(outside()).toBe('The trip now ends on Sun, May 16.');
+    await fill('trips-hub-create-end', '2027-05-15');
+    await fill('trips-hub-create-start', '2027-05-07');
+    expect(at('trips-hub-create-end').value).toBe('2027-05-15');
+    await fill('trips-hub-create-start', '2027-05-08');
+    await fill('trips-hub-create-end', '2027-05-16');
+    expect(await saved()).toMatchObject({ start: '2027-05-08', end: '2027-05-16' });
+    expect(plans()).toEqual(['05-08 Museum', '05-15 Hotel Sol', '05-15 Salt flats']);
+  });
+
+  it('an end set by hand stays, whatever start is passed on the way', async () => {
+    await open(ANDES);
+    await click('trips-hub-edit-dates');
+    await fill('trips-hub-create-end', '2027-05-16');
+    for (const start of ['2027-05-02', '2027-05-08', '2027-05-10']) await fill('trips-hub-create-start', start);
+    expect(at('trips-hub-create-end').value).toBe('2027-05-16');
+    expect(at('trip-edit-move').checked).toBe(false);
+  });
+
+  it('the page that saved says nothing about its own change', async () => {
+    await open(ANDES);
+    const notice = vi.fn();
+    window.addEventListener('trips:changed', notice);
+    window.dispatchEvent(new CustomEvent('trips:changed'));
+    expect(notice).toHaveBeenCalledTimes(1);
+    await click('trips-hub-edit-dates');
+    await fill('trips-hub-create-end', '2027-05-10');
+    await saved();
+    window.dispatchEvent(new CustomEvent('trips:changed'));
+    expect(notice).toHaveBeenCalledTimes(1);
+    window.removeEventListener('trips:changed', notice);
+  });
+
   it('the plans stay by default when the length changes, and a choice made by hand stays', async () => {
     await open(ANDES);
     await click('trips-hub-edit-dates');
-    await fill('trips-hub-create-start', '2027-05-02');
+    await dates('2027-05-02', '2027-05-09');
     expect(at('trip-edit-move').checked).toBe(false);
     expect(outside()).toBe('1 plan will be outside the dates. It is kept and listed on Plan.');
     await click('trip-edit-move');

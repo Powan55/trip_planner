@@ -32,6 +32,7 @@ import {
   getSyncCode,
   markTripCreatedHere,
 } from '@/core/storage/gateway';
+import { TRIPS_CHANGED_EVENT } from '@/core/storage/events';
 import { useActiveTraveler } from '@/hooks/use-active-traveler';
 import { withBasePath } from '@/lib/utils';
 import { isRemoteConfigured } from '@/lib/firebase-config';
@@ -335,6 +336,8 @@ export default function TripsHub() {
   };
 
   const finishEdit = async (config: TripConfigBlock) => {
+    // This page is about to leave: no notice about the change it made itself.
+    window.addEventListener(TRIPS_CHANGED_EVENT, (e) => e.stopImmediatePropagation(), { capture: true });
     if (isRemoteConfigured()) queueTripMeta(activeId);
     await settleWithin(
       [pushMetaFor(activeId, getKnownTrip(activeId)?.name ?? '', config), pushSyncList()],

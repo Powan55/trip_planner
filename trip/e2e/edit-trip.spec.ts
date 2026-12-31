@@ -99,8 +99,9 @@ test('cut a trip short and move a plan back in, with the keyboard at 320 px and 
 test('a trip that moves takes its plans along', async ({ page }) => {
   await page.goto('/trips/');
   await page.getByTestId('trips-hub-edit-dates').click();
-  await page.getByTestId('trips-hub-create-start').fill('2027-05-15');
-  await page.getByTestId('trips-hub-create-end').fill('2027-05-23');
+  await page.getByTestId('trips-hub-create-start').focus();
+  await page.keyboard.type('05152027');
+  await expect(page.getByTestId('trips-hub-create-end')).toHaveValue('2027-05-23');
   await expect(page.getByLabel('Move the plans too, 14 days later')).toBeChecked();
   await page.getByTestId('trip-edit-save').click();
   await page.waitForURL(/\/plan\/$/, { timeout: 15_000 });
