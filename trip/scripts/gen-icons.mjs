@@ -19,11 +19,9 @@
 // inner box and pad the rest with the brand background so no glyph pixels fall
 // in the mask-clipped border.
 //
-// Background = the page field (#0A0818), the colour the app's <body> actually paints
-// (the --navy-900 channel / --background token, app/globals.css). Same hex feeds the
-// manifest theme/background_color in gen-sw.mjs and `themeColor` in app/layout.tsx,
-// so the installed app, splash, and address bar all agree. Re-valued to the D-334
-// page field.
+// Background = the older page colour (#0A0818) the committed icons were made with. The page,
+// the manifest and the address bar are now #0E1B20, so the splash shows a slightly different
+// square until the icons are replaced.
 //
 // This script is not part of `npm run build` (which is `next build && gen-sw.mjs`), so
 // regenerating the icons is a deliberate, separate binary-asset commit.
@@ -38,7 +36,7 @@ const ROOT = join(__dirname, '..');
 const SVG_PATH = join(ROOT, 'public', 'favicon.svg');
 const OUT_DIR = join(ROOT, 'public', 'icons');
 
-// The app's page field #0A0818 (matches manifest background_color/theme_color).
+// #0A0818, not the current page colour; see the note at the top.
 const BG = { r: 0x0a, g: 0x08, b: 0x18, alpha: 1 };
 
 async function renderGlyph(svgBuffer, size) {

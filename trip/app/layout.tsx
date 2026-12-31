@@ -1,4 +1,4 @@
-import { Geist, IBM_Plex_Mono } from 'next/font/google'
+import { Archivo } from 'next/font/google'
 import type { Viewport } from 'next'
 import './globals.css'
 import { ThemeProvider } from '@/components/theme-provider'
@@ -12,7 +12,6 @@ import { ClockOverrideBanner } from '@/components/clock-override-banner'
 import { RouteFocus } from '@/components/route-focus'
 import TravelerOnly from '@/components/traveler-only'
 import { SyncStatusBadge } from '@/components/sync-status-badge'
-import SeasonAccentEngine from '@/components/season-accent-engine'
 import { withBasePath } from '@/lib/utils'
 import { buildCsp, REFERRER_POLICY } from '@/lib/csp'
 // Client islands live in chrome-islands.tsx: a Server Component layout can't use
@@ -28,17 +27,8 @@ import {
   CommandPalette,
 } from './chrome-islands'
 
-// Geist carries the UI; `font-mono` aliases it with `tnum` in tailwind.config, so no
-// monospace download is needed for aligned numerals.
-const geist = Geist({ subsets: ['latin'], variable: '--font-sans' })
-// Label face. Only weight 600 is loaded, so don't ask for 400 (it would render 600 anyway).
-// preload: false keeps it off the critical path.
-const plexMono = IBM_Plex_Mono({
-  weight: '600',
-  subsets: ['latin'],
-  preload: false,
-  variable: '--font-plex-mono',
-})
+// No `weight`: naming one swaps the variable file for static ones and drops the width axis.
+const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-sans' })
 
 export const metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
@@ -83,7 +73,7 @@ export const viewport: Viewport = {
   // instead of hiding inputs. Ignored where unsupported.
   interactiveWidget: 'resizes-content',
   // Hardcoded copy of --background; keep in step with it and gen-sw.mjs's manifest colours.
-  themeColor: '#0A0818',
+  themeColor: '#0E1B20',
 }
 
 export default function RootLayout({
@@ -99,7 +89,7 @@ export default function RootLayout({
       suppressHydrationWarning
       // Font variables must be on <html>, not <body>: globals.css reads them in :root
       // declarations, and custom properties only inherit downward.
-      className={`dark ${geist.variable} ${plexMono.variable}`}
+      className={`dark ${archivo.variable}`}
       // Kept and pointed at sans because the Tailwind `display` key still resolves through it.
       style={{ '--font-display': 'var(--font-sans)' } as React.CSSProperties}
       data-scroll-behavior="smooth"
@@ -118,8 +108,6 @@ export default function RootLayout({
           forcedTheme="dark"
           disableTransitionOnChange
         >
-          {/* Root-level so it survives route changes. */}
-          <SeasonAccentEngine />
           <ItineraryProvider>
             {/* Skip link. Inside the provider so it only exists when #main does. */}
             <a

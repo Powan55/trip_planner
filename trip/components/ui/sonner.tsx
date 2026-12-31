@@ -12,6 +12,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps['theme']}
       className="toaster group"
+      style={{ fontFamily: 'inherit' }}
       ///DEF-1: lift toasts above the mobile bottom tab bar so a toast never covers it.
       // This `offset` prop only reaches the DESKTOP (>600px) layout. Under 600px sonner sets
       // its own `bottom: var(--mobile-offset-bottom)`, which defaults to 16px — i.e. on top of

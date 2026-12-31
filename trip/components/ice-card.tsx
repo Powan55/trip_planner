@@ -76,7 +76,7 @@ export default function IceCard() {
           type="button"
           onClick={openEditor}
           data-testid="ice-edit"
-          className="btn btn--2 min-h-tap px-4"
+          className="btn btn--2 px-4"
         >
           <Pencil className="h-4 w-4" aria-hidden="true" />
           {filled.length ? 'Edit' : 'Add details'}
@@ -181,7 +181,7 @@ export default function IceCard() {
                 onClick={onClear}
                 onBlur={() => setConfirmClear(false)}
                 data-testid="ice-clear"
-                className="btn btn--2 w-full max-w-none min-h-tap px-4"
+                className="btn btn--2 w-full max-w-none px-4"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 {confirmClear ? 'Tap again to delete the card' : 'Delete card'}

@@ -77,7 +77,7 @@ const itemVariants = {
 
 // Opacity-only fallback for prefers-reduced-motion: no translate, quick settle.
 const itemVariantsReduced = {
-  hidden: { opacity: 0 },
+  hidden: { opacity: FADE_FLOOR },
   show: { opacity: 1, transition: { duration: 0.4 } },
 };
 
@@ -242,16 +242,16 @@ export default function HeroSection() {
               ramp by hand. Update them if the ramp moves. */}
           <defs>
             <linearGradient id="rangeFar" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#26235C" />
-              <stop offset="100%" stopColor="#1C1948" />
+              <stop offset="0%" stopColor="#22353D" />
+              <stop offset="100%" stopColor="#16282F" />
             </linearGradient>
             <linearGradient id="rangeMid" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#141033" />
-              <stop offset="100%" stopColor="#0F0C26" />
+              <stop offset="0%" stopColor="#16282F" />
+              <stop offset="100%" stopColor="#0E1B20" />
             </linearGradient>
             <linearGradient id="rangeNear" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#0A0818" />
-              <stop offset="100%" stopColor="#070510" />
+              <stop offset="0%" stopColor="#0E1B20" />
+              <stop offset="100%" stopColor="#050B0D" />
             </linearGradient>
           </defs>
 
@@ -334,7 +334,7 @@ export default function HeroSection() {
         <m.h1
           variants={reveal}
           id="hero-heading"
-          className="text-display-2xl max-[339px]:text-[2.4rem] text-ink-hi mb-4"
+          className="text-display-2xl max-[419px]:text-[2.6rem] max-[339px]:text-[2.4rem] text-ink-hi mb-4"
         >
           {custom ? (
             <span>{customName}</span>
@@ -438,8 +438,8 @@ export default function HeroSection() {
                   >
                     {padUnit(timeLeft[key] ?? 0)}
                   </div>
-                  {/* No tracking on mobile so MINUTES fits a 320px cell. */}
-                  <div className="text-t-label text-ink-lo uppercase tracking-normal sm:tracking-wider mt-1 font-bold">{label}</div>
+                  {/* No tracking on mobile, and narrower letters, so MINUTES fits a 320px cell. */}
+                  <div className="text-t-label text-ink-lo uppercase tracking-normal max-[339px]:[font-stretch:88%] sm:tracking-wider mt-1 font-bold">{label}</div>
                 </div>
                 );
               })}
