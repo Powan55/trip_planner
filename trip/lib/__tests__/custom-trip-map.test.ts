@@ -171,14 +171,14 @@ describe('placing items on a custom trip', () => {
 describe('the opening view with no markers', () => {
   const open = () => render(createElement(TripMap, { markers: [] }));
 
-  it('built-in trip: both countries, zoom floor 2', async () => {
+  it('built-in trip: both countries, free to zoom out to its whole route', async () => {
     setActiveTripId(DEFAULT_TRIP_ID);
     expect(await open()).toMatchObject({
       bounds: [
         [83, 27],
         [141, 36.5],
       ],
-      minZoom: 2,
+      minZoom: 0,
     });
   });
 

@@ -673,7 +673,7 @@ const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
           fitBoundsOptions: { padding: 64, maxZoom: 12 },
           attributionControl: false, // added explicitly below (compact)
           maxZoom: 17,
-          minZoom: isDefaultTrip() ? 2 : 0,
+          minZoom: 0,
         });
       } catch (err) {
         console.error(err);
