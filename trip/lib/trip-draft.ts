@@ -90,7 +90,14 @@ function draftStops(draft: TripDraft) {
 
 /** A place from the stored trip. One that was only a name there and is picked now counts as new. */
 const isKept = (p: ChosenPlace): p is ChosenPlace & { stop: Stop } => !!p.stop && !(p.match && p.stop.lat === undefined);
-const codeOf = (p: ChosenPlace) => p.match?.countryCode ?? (isKept(p) ? p.stop.countryCode : undefined);
+/** The country the person gave: by picking the place, or by typing the country itself. */
+const chosenCode = (p: ChosenPlace) => (p.match ? p.match.countryCode : p.countryCode);
+const codeOf = (p: ChosenPlace) => chosenCode(p) ?? (isKept(p) ? p.stop.countryCode : undefined);
+/** A picked place gets the rest from `withPlace`. */
+const newStop = ({ city, match, countryCode }: ChosenPlace): Stop => ({
+  city,
+  ...(!match && countryCode ? { countryCode } : {}),
+});
 
 /** A country's money section: a stored leg, or one that is new to the trip. */
 interface Section {
@@ -121,9 +128,9 @@ function draftSections(draft: TripDraft, money: ReadonlySet<string>) {
   }
   const sectionOf = (place: ChosenPlace): Section | undefined => {
     if (isKept(place)) return all.find((s) => s.id && s.id === place.stop.legId) ?? all[0];
-    const code = place.match?.countryCode;
+    const code = chosenCode(place);
     if (!code) return undefined;
-    const name = countryOf(place.match!) ?? code;
+    const name = countryOf(place.match ?? { countryCode: code }) ?? code;
     const known = all.find((s) => (s.code ? s.code === code : s.name === name));
     if (!known) all.push({ key: code, code, name, currency: currencyForCountry(code) });
     return known ?? all[all.length - 1];
@@ -229,7 +236,7 @@ export function draftConfig(draft: TripDraft, vibe: string): TripConfigBlock {
     ...(several ? { legs } : {}),
     stops: stops.map(({ place, from, section }) => ({
       ...(draft.undated ? {} : { date: addDaysIso(start, from) }),
-      city: place.city,
+      ...newStop(place),
       ...(several ? { legId: legs[section].id } : {}),
     })),
     updatedAt: 0, // not edited yet, so the first edit on any device is later
@@ -289,7 +296,7 @@ export function editedConfig(draft: EditDraft, latest = draft.stored, money = NO
     currency,
   }));
   const stops = route.map(({ place, from, section }) => {
-    const { date: _date, legId, ...stop }: Stop = place.stop ?? { city: place.city };
+    const { date: _date, legId, ...stop }: Stop = place.stop ?? newStop(place);
     if (place.stop && !isKept(place)) for (const key of ['tz', 'countryCode'] as const) delete stop[key];
     const leg = isKept(place) && latest.legs ? legId : legs[section].id;
     return { ...(undated ? {} : { date: addDaysIso(start, from) }), ...stop, ...(several && leg ? { legId: leg } : {}) };

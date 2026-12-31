@@ -364,11 +364,9 @@ after the blueprint was written.
 
 ```
 cd trip
-npm ci --legacy-peer-deps
+npm ci
 npm run dev
 ```
-
-The flag is required: a few dependencies still declare React 18 peers against React 19.
 
 Tests:
 
