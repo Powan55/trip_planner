@@ -17,7 +17,6 @@ import {
   packingStore,
   photosStore,
   shareInboxStore,
-  tourStore,
   legibilityPrefs,
   mapWakeLockPrefs,
   installHintStore,
@@ -610,60 +609,6 @@ describe('storage gateway (D-097)', () => {
     });
   });
 
-  // ── tourStore (key 17) — first-run tour, exactly-once presence flag ─
-  describe('tourStore (key 17)', () => {
-    it('the on-disk key string is exactly nepal_japan_first_run_tour_seen (additive, no migration)', () => {
-      expect(STORAGE_KEYS.firstRunTour).toBe('nepal_japan_first_run_tour_seen');
-      expect(STORAGE_KEYS.firstRunTour).not.toBe(STORAGE_KEYS.itinerary);
-    });
-
-    it('hasSeenTour is false when unset (fresh browser)', () => {
-      expect(tourStore.hasSeenTour()).toBe(false);
-    });
-
-    it('markTourSeen sets the presence flag and hasSeenTour reads it true', () => {
-      tourStore.markTourSeen();
-      expect(window.localStorage.getItem('nepal_japan_first_run_tour_seen')).toBe('1');
-      expect(tourStore.hasSeenTour()).toBe(true);
-    });
-
-    it('EXACTLY-ONCE: once marked, a fresh tourStore read (simulating reload / a new module instance) still reports seen', () => {
-      tourStore.markTourSeen();
-      // Simulate "reload": nothing but the persisted localStorage bytes carries state across a
-      // reload (no in-memory cache in this slot) — re-reading via the same accessor after the
-      // mark is the reload-proof, since the accessor has no module-level cache to reset.
-      expect(tourStore.hasSeenTour()).toBe(true);
-      expect(hasKey('local', STORAGE_KEYS.firstRunTour)).toBe(true);
-    });
-
-    it('is on the LOCAL store, not session (must survive a reload, unlike chunkReloadGuard)', () => {
-      tourStore.markTourSeen();
-      expect(window.sessionStorage.getItem('nepal_japan_first_run_tour_seen')).toBeNull();
-    });
-
-    it('SSR-safe: with no window, hasSeenTour returns false and markTourSeen is inert, never throws', () => {
-      const saved = globalThis.window;
-      // @ts-expect-error — intentionally remove window for the SSR path.
-      delete globalThis.window;
-      try {
-        expect(() => {
-          expect(tourStore.hasSeenTour()).toBe(false);
-          tourStore.markTourSeen(); // no-op
-        }).not.toThrow();
-      } finally {
-        globalThis.window = saved;
-      }
-    });
-
-    it('never throws when storage is disabled/throwing', () => {
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new Error('disabled');
-      });
-      expect(() => tourStore.hasSeenTour()).not.toThrow();
-      expect(tourStore.hasSeenTour()).toBe(false);
-    });
-  });
-
   // ── legibilityPrefs (key 18) — Travel Mode outdoor high-legibility toggle,
   //    mirrors uiPrefs (RISK 3 shape) exactly: String(boolean), NOT JSON ──────────
   describe('legibilityPrefs (key 18) — TM outdoor toggle, mirrors uiPrefs exactly', () => {
@@ -755,8 +700,7 @@ describe('storage gateway (D-097)', () => {
     });
   });
 
-  // ── installHintStore (key 30) — install-to-Home hint, exactly-once presence flag,
-  //    mirrors tourStore (key 17) exactly ─────────────────────────────────────
+  // ── installHintStore (key 30) — install-to-Home hint, exactly-once presence flag ─────────────────────────────────────
   describe('installHintStore (key 30)', () => {
     it('the on-disk key string is exactly nepal_japan_install_hint_dismissed (additive, no migration)', () => {
       expect(STORAGE_KEYS.installHintDismissed).toBe('nepal_japan_install_hint_dismissed');

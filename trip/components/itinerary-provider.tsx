@@ -35,7 +35,6 @@ import { toast } from 'sonner';
 import { readMs } from '@/lib/toast-duration';
 import TokenGate from '@/components/token-gate';
 import PresenceBar from '@/components/presence-bar';
-import FirstRunTour from '@/components/first-run-tour';
 import dynamic from 'next/dynamic';
 
 // the relaunch bounce + arrival toast + #30's visit autocount (combined in TravelModeMounts) ride
@@ -534,17 +533,9 @@ export function ItineraryProvider({ children }: { children: React.ReactNode }) {
           z-[70] sits above name-prompt's z-[60]. Dormant-safe:
           imports only pure modules, never firebase. */}
       <TokenGate />
-      {/* First-run guided tour. A sibling of <TokenGate />, so it is present on
-          every route behind the gate. Renders nothing until the gate has passed AND the
-          tour hasn't been seen yet (gateway key 17, `tourStore`) — post-mount gated
-          exactly like TokenGate so it never flashes during SSR/first paint. z-[65] sits
-          below the gate (z-[70], mutually exclusive with this dialog since the tour only
-          shows once the gate has resolved) and above the other z-[60] dialogs/scroll
-          progress bar. */}
-      <FirstRunTour />
       {/* PWA-relaunch re-enter (behavioral, renders null) + the on-trip arrival
           auto-suggest toast + #30's visit autocount (behavioral, renders null), behind one lazy
-          boundary. Siblings of the tour so they ride every route behind the gate; all three are
+          boundary. Mounted here so they ride every route behind the gate; all three are
           guest-blocked, and the first two self-suppress on /travel. */}
       <TravelModeMounts />
       {/* Active-traveler presence bar. Renders nothing — and pulls no

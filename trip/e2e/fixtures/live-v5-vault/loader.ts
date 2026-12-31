@@ -7,8 +7,8 @@ import type { Page } from '@playwright/test';
  * localStorage/sessionStorage dump — or, until the real capture lands, the
  * clearly-marked synthetic placeholder — into a fresh Playwright browser
  * context BEFORE any app script runs, via `page.addInitScript` (the same
- * seeding idiom `e2e/fixtures.ts` already uses for the default-traveler /
- * first-run-tour seeds).
+ * seeding idiom `e2e/fixtures.ts` already uses for the default-traveler
+ * seed).
  *
  * Dump file format (must match the DevTools capture snippet output):
  *   {

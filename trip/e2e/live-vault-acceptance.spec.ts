@@ -123,16 +123,9 @@ test.describe('live-vault acceptance — real dump, byte-for-byte', () => {
     await seedLiveVault(page, DUMP_PATH);
 
     // Boot: the dump's real tripPlannerToken/tripPlannerUserName must satisfy
-    // the Trip Token wall. The real capture has NO `nepal_japan_first_run_tour_seen`
-    // key, so the first-run tour opens — and per itinerary-provider.tsx the tour only
-    // shows ONCE THE GATE HAS RESOLVED, so its presence is itself proof the wall
-    // accepted the dump's identity keys. Skip it (the real user path; writes only the
-    // non-seeded tour key, so byte-identity of seeded keys is untouched) and then
-    // assert no dialog remains.
+    // the Trip Token wall, so no dialog is open.
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('h1').first()).toBeVisible();
-    await expect(page.getByTestId('tour-dialog')).toBeVisible();
-    await page.getByTestId('tour-skip').click();
     await expect(page.locator('[role="dialog"]')).toHaveCount(0);
 
     // Render the REAL data: /plan, select 2026-12-09, the real first item

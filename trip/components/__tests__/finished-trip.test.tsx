@@ -53,7 +53,6 @@ async function open(config?: TripConfigBlock) {
     registry.setTripConfig(ID, config);
     (await import('@/core/storage/gateway')).setActiveTripId(ID);
   }
-  (await import('@/core/storage/gateway')).tourStore.markTourSeen();
   (await import('@/lib/token-auth')).signIn('tok-finished');
 }
 

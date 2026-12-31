@@ -43,8 +43,7 @@ export async function startDemo(): Promise<boolean> {
       [STORAGE_KEYS.token]: VISITOR,
       [STORAGE_KEYS.activeTrip]: DEMO_ID,
       [STORAGE_KEYS.knownTrips]: JSON.stringify(trips),
-      // Seen already: the tour, the Travel Mode suggestion and the install hint.
-      [STORAGE_KEYS.firstRunTour]: '1',
+      // Seen already: the Travel Mode suggestion and the install hint.
       [STORAGE_KEYS.travelMode]: 'seen',
       [STORAGE_KEYS.installHintDismissed]: '1',
     });

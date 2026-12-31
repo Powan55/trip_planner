@@ -48,7 +48,6 @@ function seed(trip: SeededTrip, items: Record<string, ItineraryItem[]> = {}) {
   localStorage.clear();
   localStorage.setItem('tripPlannerToken', 'Alex');
   localStorage.setItem('tripPlannerUserName', 'Alex');
-  localStorage.setItem('nepal_japan_first_run_tour_seen', '1');
   const plans = trip.plans.map((d) => ({ ...d, items: items[d.date] ?? d.items }));
   for (const [key, value] of Object.entries(tripStorage({ ...trip, plans }))) localStorage.setItem(key, value);
 }

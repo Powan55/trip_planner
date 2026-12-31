@@ -66,8 +66,7 @@ test.describe('vault boot integrity (CI, placeholder dump) — #231', () => {
 
     await seedLiveVault(page, PLACEHOLDER_DUMP_PATH);
 
-    // Placeholder already seeds `nepal_japan_first_run_tour_seen`, so the
-    // Trip Token wall resolves straight through with no tour dialog.
+    // The Trip Token wall resolves straight through.
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('h1').first()).toBeVisible();
     await expect(page.locator('[role="dialog"]')).toHaveCount(0);

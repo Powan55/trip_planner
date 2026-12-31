@@ -33,7 +33,7 @@ import { getTodayInTrip } from '@/lib/trip-now';
  * - the launch URL carries a query (`?trip=` / `?title=` join handshake, share links) → leave it
  * alone, `replace('/travel/')` would strip it before its reader runs.
  * Clears any stale return route so the exit X after a relaunch re-enter falls back to `/`.
- * Renders null — a behavioral island, mounted beside FirstRunTour in the itinerary provider.
+ * Renders null — a behavioral island, mounted in the itinerary provider.
  */
 export default function TravelModeRelaunch() {
   const router = useRouter();

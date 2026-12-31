@@ -167,10 +167,6 @@ for (const vp of VIEWPORTS) {
       await ctx.addInitScript(() => {
         window.localStorage.setItem('tripPlannerToken', 'Alina');
         window.localStorage.setItem('tripPlannerUserName', 'Alina');
-        // This block owns its OWN context (not the shared fixtures.ts page), so it
-        // must ALSO pre-seed the first-run-tour "seen" flag — otherwise the tour's
-        // full-screen dialog fires on fresh storage and lands in every hero/footer baseline.
-        window.localStorage.setItem('nepal_japan_first_run_tour_seen', '1');
         window.localStorage.setItem('nepal_japan_install_hint_dismissed', '1'); // dismiss app-wide install toast (duration:Infinity poisons axe scans)
       });
       page = await ctx.newPage();

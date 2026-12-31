@@ -127,11 +127,14 @@ async function open(config?: object) {
   return day.date;
 }
 
-/** Each screen with words it shows only once its data has loaded. The journey bar is empty without dates, so it waits for the tour. */
+/** Each screen with words it shows only once its data has loaded. The journey bar is empty without dates, so it brings its own words. */
 const SCREENS: Record<string, [ready: RegExp, load: () => Promise<{ default: ComponentType }>]> = {
   'home hero': [/Open Planner/, () => import('@/components/hero-section')],
   'home stats': [/Cities visited/, () => import('@/components/home-stat-row')],
-  'home journey bar': [/Step 1 of 5/, () => import('@/components/home-journey-bar')],
+  'home journey bar': [/Bar loaded/, async () => {
+    const { default: JourneyBar } = await import('@/components/home-journey-bar');
+    return { default: () => createElement('div', null, 'Bar loaded', createElement(JourneyBar)) };
+  }],
   'home dashboard': [/Night bus/, () => import('@/components/home-bento')],
   'home readiness': [/of 4 ready/, () => import('@/components/home-readiness')],
   footer: [/No dates yet|not loaded yet|2027/, () => import('@/components/footer')],
@@ -412,7 +415,6 @@ describe('screens of a trip without dates', () => {
     const outside = () => document.querySelector('[data-testid="calendar-outside"]');
     async function planner(config?: object) {
       await open(config);
-      localStorage.setItem('nepal_japan_first_run_tour_seen', '1'); // the tour takes focus
       const { loadPlans, savePlans } = await import('@/lib/itinerary-storage');
       const plan = (id: string) => ({ id, title: id, category: 'free' as const });
       savePlans([
@@ -455,7 +457,6 @@ describe('screens of a trip without dates', () => {
       ['on a trip without dates', IDEA, '2027-05-06'],
     ])('a stay %s keeps its last night when only its title is edited', async (_kind, config, date) => {
       await open(config);
-      localStorage.setItem('nepal_japan_first_run_tour_seen', '1');
       const { loadPlans, savePlans } = await import('@/lib/itinerary-storage');
       savePlans([
         ...loadPlans().filter((d) => d.date !== date),

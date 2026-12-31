@@ -18,18 +18,10 @@ import { HARBOUR_LOOP, tripStorage } from '../lib/__tests__/__fixtures__/harbour
  * `page.addInitScript` (runs before any other script on every navigation in this
  * context) — the wall never has a chance to open, on any route.
  *
- * The default fixture ALSO pre-seeds the first-run-tour
- * "seen" flag (`nepal_japan_first_run_tour_seen`, gateway key 17) and the install-hint
- * "dismissed" flag (`nepal_japan_install_hint_dismissed`, key 30 — a standing app-wide
+ * The default fixture ALSO pre-seeds the install-hint "dismissed" flag
+ * (`nepal_japan_install_hint_dismissed`, key 30 — a standing app-wide
  * `duration: Infinity` Sonner toast that would otherwise trip axe's `list` rule on every
- * page). Every spec in this pack gets a FRESH storage context per test and the default
- * identity now passes the gate on first paint — without the tour flag,
- * `components/first-run-tour.tsx` would pop its centered dialog on literally every spec's
- * first navigation (covering the page, stealing focus into its Tab-trap) and break ~200
- * unrelated assertions pack-wide. Specs that actually want to exercise the tour
- * (`e2e/first-run-tour.spec.ts`) explicitly OMIT this flag via their own `addInitScript`
- * (fresh storage → tour shows), the same pattern `gotoSettings`-style per-spec helpers
- * already use to seed/omit other slots.
+ * page).
  */
 
 /** The default traveler identity every spec in the pack rides on (first of TRAVELERS). */
@@ -92,7 +84,6 @@ export const test = anonTest.extend({
     await page.addInitScript((token: string) => {
       window.localStorage.setItem('tripPlannerToken', token);
       window.localStorage.setItem('tripPlannerUserName', token);
-      window.localStorage.setItem('nepal_japan_first_run_tour_seen', '1'); // keep the tour dormant pack-wide
       window.localStorage.setItem('nepal_japan_install_hint_dismissed', '1'); // dismiss the app-wide install-to-Home toast (duration:Infinity would poison every axe scan)
     }, DEFAULT_TOKEN);
     /**
