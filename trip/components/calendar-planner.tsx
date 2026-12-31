@@ -1400,8 +1400,8 @@ export default function CalendarPlanner() {
             {/* Day Header */}
             <div className="flex items-center justify-between gap-1 mb-3 sm:mb-5">
               <button onClick={goToPrev} disabled={currentIdx <= 0} aria-label="Previous day" data-testid="calendar-prev-day" className="shrink-0 inline-flex min-h-tap min-w-tap items-center justify-center rounded-r1 hover:bg-white/5 text-ink-mid disabled:text-ink-lo disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"><ChevronLeft className="w-5 h-5" /></button>
-              <div className="text-center min-w-0 px-1">
-                <h3 ref={dayHeadingRef} tabIndex={-1} className="hyphens-auto break-words font-sans text-n-sm font-semibold text-ink-hi outline-none sm:text-n-md">{formatDateLong(selectedDate)}</h3>
+              <div className="text-center min-w-0">
+                <h3 ref={dayHeadingRef} tabIndex={-1} className="font-sans text-n-sm font-semibold text-ink-hi outline-none sm:text-n-md">{formatDateLong(selectedDate)}</h3>
                 <p className="pr pr--lo mt-0.5">
                   <span
                     aria-hidden="true"
