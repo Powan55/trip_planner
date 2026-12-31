@@ -96,7 +96,7 @@ export function CalendarDayPicker({ selectedDate, onSelectDate, viewMode, getDay
                   isSelected
                     ? 'bg-[rgb(62_216_255_/_0.10)] text-ink-hi border-[color:hsl(var(--accent))] shadow-[inset_0_-3px_0_hsl(var(--accent))]'
                     : hasItems
-                      ? 'hover:brightness-125'
+                      ? 'hover:underline'
                       : 'text-ink-lo border-dashed hover:bg-white/5'
                 }`}
               >

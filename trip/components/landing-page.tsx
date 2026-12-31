@@ -130,7 +130,7 @@ const SHOTS = [
 
 /**
  * Inverted button for the mint closing block. Keep the surface-coloured ring offset: without
- * the dark gap a volt ring on mint is 1.03:1 and invisible. contrast-tokens.mjs guards it.
+ * the dark gap the blue ring is invisible on the green. contrast-tokens.mjs guards it.
  */
 const CTA_INVERTED =
   'inline-flex min-h-tap items-center justify-center gap-2 rounded-r1 px-6 font-machine text-t-label font-semibold uppercase tracking-[0.14em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
@@ -432,7 +432,7 @@ export default function LandingPage({
           onClick={onCreate}
           data-testid="landing-cta-create-footer"
           className={CTA_INVERTED}
-          style={{ background: 'var(--on-accent)', color: 'var(--volt)' }}
+          style={{ background: 'var(--on-accent)', color: 'var(--text-hi)' }}
         >
           Create an account
         </button>
