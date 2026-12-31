@@ -2,8 +2,7 @@
 // pressed stamp per country in `core/places/visited.ts`'s lifetime set (key 32, D-314), with the
 // stamp landing on the visit that first counts a country.
 //
-// THE SHEET IS PARCHMENT, and that is a ruled, single-surface exception to dark-only (D-294), not
-// a light theme and not the start of one: `forcedTheme="dark"` stays, no toggle exists, and the
+// THE SHEET IS PARCHMENT in both themes (D-294, D-919): the
 // tokens live in one block in app/globals.css beside the recipes that paint them. Every pairing on
 // this page is measured in scripts/contrast-tokens.mjs — a light material dropped into a dark app
 // takes the chrome's contrast assumptions with it, so the focus ring on the sheet is INK, not the
@@ -21,7 +20,7 @@ import { PassportStamps } from './sections';
 export const metadata = {
   title: 'Passport · Trip Journey',
   description:
-    'Every country you have been to, stamped into one page — a lifetime record kept on this device.',
+    'Every country you have been to, stamped into one page.',
 };
 
 export default function PassportPage() {
@@ -49,7 +48,7 @@ export default function PassportPage() {
                 style={{ color: 'var(--on-paper)' }}
               >
                 One stamp for every country you have set foot in. Trip days stamp themselves as
-                they arrive, and the record is never synced.
+                they arrive. Trips you finished or added count too.
               </p>
               <PassportStamps />
             </div>

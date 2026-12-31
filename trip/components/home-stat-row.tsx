@@ -89,9 +89,13 @@ export function liveCell(now: Date, days: number): StatCell {
   if (today) {
     return { testId: 'home-stat-live', value: String(today.dayNumber), caption: 'Day on trip' };
   }
-  const phase = tripPhase(getActiveTrip(), getTripDayDate());
+  const trip = getActiveTrip();
+  const phase = tripPhase(trip, getTripDayDate());
   if (phase === 'idea') {
     return { testId: 'home-stat-live', value: '—', caption: 'Dates not set' };
+  }
+  if (trip.when) {
+    return { testId: 'home-stat-live', value: trip.when.slice(0, 4), caption: 'Year' };
   }
   if (phase === 'past') {
     return { testId: 'home-stat-live', value: String(days), caption: 'Days travelled' };

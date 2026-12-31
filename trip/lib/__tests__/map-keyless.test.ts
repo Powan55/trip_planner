@@ -25,7 +25,7 @@ const landingSrc = readFileSync(resolve(__dirname, '../../components/landing-pag
 
 /** Every URL-shaped string the style hands to MapLibre: TileJSON/tile endpoints + the glyph template. */
 function styleUrls(): string[] {
-  const style = buildMapStyle();
+  const style = buildMapStyle('dark');
   const sources = style.sources as Record<string, { tiles?: string[]; url?: string }>;
   return [
     style.glyphs as string,
@@ -49,7 +49,7 @@ describe('the map is keyless in both directions', () => {
   });
 
   it('ignores a map key in the environment (the key-PRESENT case: no keyed mode exists)', async () => {
-    const withoutKey = JSON.stringify(buildMapStyle());
+    const withoutKey = JSON.stringify(buildMapStyle('dark'));
 
     vi.resetModules();
     vi.stubEnv('NEXT_PUBLIC_MAP_KEY', 'pk.should-be-ignored');
@@ -59,7 +59,7 @@ describe('the map is keyless in both directions', () => {
 
     // Byte-identical with a key present => the map cannot branch on one => no secret to add,
     // and no "key missing" state to render.
-    expect(JSON.stringify(rebuilt())).toBe(withoutKey);
+    expect(JSON.stringify(rebuilt('dark'))).toBe(withoutKey);
   });
 
   it('reaches no keyed provider host', () => {

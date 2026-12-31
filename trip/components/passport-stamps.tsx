@@ -6,10 +6,14 @@ import { differenceInCalendarDays } from 'date-fns';
 import CelebrationBurst from '@/components/celebration-burst';
 import OptimizedImage from '@/components/optimized-image';
 import { claimStamps, type StampBoard } from '@/core/places/passport';
-import { TRIP_DATE_LABEL, TRIP_DATES, TRIP_DATES_PENDING, getCityForDate, getCountryForDate, formatDate } from '@/core/dates';
+import { TRIP_DATE_LABEL, TRIP_DATES, TRIP_DATES_PENDING, getCityForDate, getCountryForDate, formatDate, utcDayAtOffset } from '@/core/dates';
 import { elapsedTripDates } from '@/core/recap/model';
+import { getActiveTrip, tripPhase } from '@/core/trips';
+import { listKnownTrips } from '@/core/trips/registry';
 import { useTripDay } from '@/hooks/use-trip-day';
 import { journeyLegs } from '@/lib/journey-legs';
+import { travelRecord } from '@/lib/travel-log';
+import { getNow } from '@/lib/trip-now';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import { INSPIRATION_HIGHLIGHTS } from '@/lib/inspiration-data';
 
@@ -120,7 +124,10 @@ export default function PassportStamps() {
   useEffect(() => {
     if (claimedRef.current) return;
     claimedRef.current = true;
-    const claimed = claimStamps();
+    const now = getNow();
+    // The device's own day: the trips counted here are not only the open one.
+    const deviceDay = utcDayAtOffset(now, -now.getTimezoneOffset());
+    const claimed = claimStamps(travelRecord(listKnownTrips(), deviceDay).countries);
     setBoard(claimed);
     if (claimed.fresh.length > 0) setCelebrate(true);
   }, []);
@@ -151,6 +158,8 @@ export default function PassportStamps() {
   const flourishSet = new Set(fresh.slice(0, FLOURISH_CAP));
   const earned = new Set(countries.map((c) => c.trim().toLowerCase()));
   const elapsed = new Set(elapsedTripDates(today));
+  const trip = getActiveTrip();
+  const over = tripPhase(trip, today) === 'past';
 
   return (
     <div data-testid="passport-stamps" className="mt-8">
@@ -179,27 +188,24 @@ export default function PassportStamps() {
                 {leg.label}
               </span>
               <span className="num mt-0.5 block text-n-sm" style={{ color: ink }}>
-                {formatDate(leg.start)}
+                {trip.when ? TRIP_DATE_LABEL : formatDate(leg.start)}
               </span>
               {/* THE CONDITION IN WORDS. The dashed edge repeats it; it never carries it. */}
               <span className="pr mt-0.5 block" style={{ color: 'var(--paper-lo)' }}>
                 {isEarned
                   ? 'Stamped'
-                  : days === null
-                    ? 'Not yet valid'
-                    : `T−${Math.abs(days)} · not yet valid`}
+                  : over
+                    ? 'Trip over'
+                    : days === null
+                      ? 'Not yet valid'
+                      : days <= 0
+                        ? 'Arrived'
+                        : `T−${days} · not yet valid`}
               </span>
             </li>
           );
         })}
       </ul>
-      <p
-        className="mt-4 max-w-[46ch] text-t-body leading-relaxed"
-        style={{ color: 'var(--on-paper)' }}
-      >
-        Both stamps stay dry until the app sees you inside the country. There is no manual
-        unlock &mdash; an impression you can press yourself is not a record of anything.
-      </p>
 
       {/* ---- The lifetime stamps, once any exist ---- */}
       <div className="mt-8 flex items-baseline justify-between gap-3">
@@ -228,7 +234,7 @@ export default function PassportStamps() {
             className="mt-4 max-w-md text-t-body leading-relaxed"
             style={{ color: 'var(--on-paper)' }}
           >
-            No stamps yet. The first one lands the day your trip reaches {legs[0]?.label ?? 'its first country'}, and any country
+            No stamps yet. {over ? 'Any' : `The first one lands the day your trip reaches ${legs[0]?.label ?? 'its first country'}, and any`} country
             you have already been to takes its place on this page as soon as it is counted.
           </p>
         </div>
@@ -263,119 +269,123 @@ export default function PassportStamps() {
       )}
 
       {/* ---- The slots: every trip day, at the size it will be ---- */}
-      <div className="mt-10 flex items-baseline justify-between gap-3">
-        <p className="pr" style={{ color: 'var(--paper-lo)' }}>
-          The slots
-        </p>
-        <p className="pr" style={{ color: 'var(--paper-lo)' }}>
-          {TRIP_DATES_PENDING ? TRIP_DATE_LABEL : `${TRIP_DATES.length} days`} &middot; {elapsed.size} written
-        </p>
-      </div>
-      <p
-        className="mt-2 max-w-[52ch] text-t-body leading-relaxed"
-        style={{ color: 'var(--on-paper)' }}
-      >
-        Every place already saved is waiting in the row it will be logged into. The photographs
-        sit reserved until the day is written.
-      </p>
+      {!trip.when && (
+        <>
+          <div className="mt-10 flex items-baseline justify-between gap-3">
+            <p className="pr" style={{ color: 'var(--paper-lo)' }}>
+              The slots
+            </p>
+            <p className="pr" style={{ color: 'var(--paper-lo)' }}>
+              {TRIP_DATES_PENDING ? TRIP_DATE_LABEL : `${TRIP_DATES.length} days`} &middot; {elapsed.size} written
+            </p>
+          </div>
+          <p
+            className="mt-2 max-w-[52ch] text-t-body leading-relaxed"
+            style={{ color: 'var(--on-paper)' }}
+          >
+            Every place already saved is waiting in the row it will be logged into. The photographs
+            sit reserved until the day is written.
+          </p>
 
-      <ol data-testid="passport-slots" className="mt-4">
-        {TRIP_DATES.map((date, i) => {
-          const country = getCountryForDate(date);
-          // The pack's own human label, never the raw leg id printed at the reader.
-          const countryLabel = legs.find((l) => l.id === country)?.label ?? country;
-          const city = getCityForDate(date);
-          const count = getDayPlan(date).items.length;
-          const plate = count > 0 ? reservedPlate(country, i) : null;
-          const written = elapsed.has(date);
-          const isToday = today !== '' && date === today;
-          const ink = inkVar(country);
-          const days = tMinus(date, today);
+          <ol data-testid="passport-slots" className="mt-4">
+            {TRIP_DATES.map((date, i) => {
+              const country = getCountryForDate(date);
+              // The pack's own human label, never the raw leg id printed at the reader.
+              const countryLabel = legs.find((l) => l.id === country)?.label ?? country;
+              const city = getCityForDate(date);
+              const count = getDayPlan(date).items.length;
+              const plate = count > 0 ? reservedPlate(country, i) : null;
+              const written = elapsed.has(date);
+              const isToday = today !== '' && date === today;
+              const ink = inkVar(country);
+              const days = tMinus(date, today);
 
-          return (
-            <li
-              key={date}
-              data-testid={`passport-slot-${date}`}
-              data-mark={isToday ? 'stamp' : written ? 'struck' : 'hollow'}
-              className="grid grid-cols-[2.6rem_54px_1fr_auto] items-center gap-2 py-2 sm:gap-3"
-              style={{ borderBottom: '1px solid var(--bind-lo)' }}
-            >
-              <span className="num text-t-sm" style={{ color: 'var(--paper-lo)' }}>
-                {String(i + 1).padStart(3, '0')}
-              </span>
-
-              {plate ? (
-                <span
-                  className="block h-[40px] w-[54px] overflow-hidden"
-                  style={{
-                    border: `1px solid var(--bind-lo)`,
-                    // The reserved treatment: present, and visibly not yet earned. A written
-                    // day gets the photograph at full strength.
-                    filter: written || isToday ? 'none' : RESERVED_FILTER,
-                  }}
+              return (
+                <li
+                  key={date}
+                  data-testid={`passport-slot-${date}`}
+                  data-mark={isToday ? 'stamp' : written ? 'struck' : 'hollow'}
+                  className="grid grid-cols-[2.6rem_54px_1fr_auto] items-center gap-2 py-2 sm:gap-3"
+                  style={{ borderBottom: '1px solid var(--bind-lo)' }}
                 >
-                  <OptimizedImage
-                    src={plate.image}
-                    alt=""
-                    width={54}
-                    height={40}
-                    sizes="54px"
-                    className="h-full w-full object-cover"
-                  />
-                </span>
-              ) : (
-                // The genuinely open slot, drawn as a dashed box at thumbnail size.
-                <span
-                  aria-hidden="true"
-                  className="block h-[40px] w-[54px]"
-                  style={{ border: '1.5px dashed var(--paper-lo)' }}
-                />
-              )}
+                  <span className="num text-t-sm" style={{ color: 'var(--paper-lo)' }}>
+                    {String(i + 1).padStart(3, '0')}
+                  </span>
 
-              <span className="min-w-0">
-                <span
-                  className="block truncate text-t-body font-semibold leading-tight"
-                  style={{ color: written || isToday ? 'var(--on-paper)' : 'var(--paper-lo)' }}
-                >
-                  {city}
-                </span>
-                <span className="pr block" style={{ color: 'var(--paper-lo)' }}>
-                  {count > 0
-                    ? `${count} ${count === 1 ? 'item' : 'items'} · ${countryLabel}`
-                    : `Nothing planned · ${countryLabel}`}
-                </span>
-              </span>
+                  {plate ? (
+                    <span
+                      className="block h-[40px] w-[54px] overflow-hidden"
+                      style={{
+                        border: `1px solid var(--bind-lo)`,
+                        // The reserved treatment: present, and visibly not yet earned. A written
+                        // day gets the photograph at full strength.
+                        filter: written || isToday ? 'none' : RESERVED_FILTER,
+                      }}
+                    >
+                      <OptimizedImage
+                        src={plate.image}
+                        alt=""
+                        width={54}
+                        height={40}
+                        sizes="54px"
+                        className="h-full w-full object-cover"
+                      />
+                    </span>
+                  ) : (
+                    // The genuinely open slot, drawn as a dashed box at thumbnail size.
+                    <span
+                      aria-hidden="true"
+                      className="block h-[40px] w-[54px]"
+                      style={{ border: '1.5px dashed var(--paper-lo)' }}
+                    />
+                  )}
 
-              <span className="text-right">
-                <span className="num block text-t-sm" style={{ color: 'var(--on-paper)' }}>
-                  {formatDate(date)}
-                </span>
-                {isToday ? (
-                  // THE ONE STAMP ON THE SURFACE — what is true today, in the leg's own ink.
-                  <span
-                    className="pr mt-0.5 inline-block rounded-r1 px-1.5"
-                    style={{
-                      background: ink,
-                      color: 'var(--paper)',
-                      transform: 'rotate(-0.9deg)',
-                    }}
-                  >
-                    Today
+                  <span className="min-w-0">
+                    <span
+                      className="block truncate text-t-body font-semibold leading-tight"
+                      style={{ color: written || isToday ? 'var(--on-paper)' : 'var(--paper-lo)' }}
+                    >
+                      {city}
+                    </span>
+                    <span className="pr block" style={{ color: 'var(--paper-lo)' }}>
+                      {count > 0
+                        ? `${count} ${count === 1 ? 'item' : 'items'} · ${countryLabel}`
+                        : `Nothing planned · ${countryLabel}`}
+                    </span>
                   </span>
-                ) : written ? (
-                  <span className="pr mt-0.5 block" style={{ color: 'var(--on-paper)' }}>
-                    Written
+
+                  <span className="text-right">
+                    <span className="num block text-t-sm" style={{ color: 'var(--on-paper)' }}>
+                      {formatDate(date)}
+                    </span>
+                    {isToday ? (
+                      // THE ONE STAMP ON THE SURFACE — what is true today, in the leg's own ink.
+                      <span
+                        className="pr mt-0.5 inline-block rounded-r1 px-1.5"
+                        style={{
+                          background: ink,
+                          color: 'var(--paper)',
+                          transform: 'rotate(-0.9deg)',
+                        }}
+                      >
+                        Today
+                      </span>
+                    ) : written ? (
+                      <span className="pr mt-0.5 block" style={{ color: 'var(--on-paper)' }}>
+                        Written
+                      </span>
+                    ) : (
+                      <span className="pr mt-0.5 block" style={{ color: 'var(--paper-lo)' }}>
+                        {days === null ? 'Not yet' : `T−${Math.abs(days)}`}
+                      </span>
+                    )}
                   </span>
-                ) : (
-                  <span className="pr mt-0.5 block" style={{ color: 'var(--paper-lo)' }}>
-                    {days === null ? 'Not yet' : `T−${Math.abs(days)}`}
-                  </span>
-                )}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
     </div>
   );
 }

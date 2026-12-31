@@ -40,6 +40,8 @@ export interface TripConfig {
   end: string;
   /** The trip has no dates yet; `start` and `end` are the placeholder day. */
   undated?: true;
+  /** A finished trip without dates: '2014' or '2014-07'. Absent on a trip with dates. */
+  when?: string;
   /** ≥ 1 ordered legs. The DEFAULT pack has exactly the two legacy legs. */
   legs: TripLeg[];
   /** Content-bundle key resolved by core/content/registry.ts. Default: 'nepal-japan-2026'. */

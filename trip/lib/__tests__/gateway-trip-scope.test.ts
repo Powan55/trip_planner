@@ -282,10 +282,12 @@ describe('wipeAllTripData — the sign-out teardown clears BOTH trip-scoped name
     window.localStorage.setItem(STORAGE_KEYS.token, 'Alex');
     window.localStorage.setItem(STORAGE_KEYS.userName, 'Alex');
     window.localStorage.setItem(STORAGE_KEYS.firstRunTour, '1');
+    window.localStorage.setItem(STORAGE_KEYS.theme, 'light');
     wipeAllTripData();
     expect(window.localStorage.getItem(STORAGE_KEYS.token)).toBe('Alex');
     expect(window.localStorage.getItem(STORAGE_KEYS.userName)).toBe('Alex');
     expect(window.localStorage.getItem(STORAGE_KEYS.firstRunTour)).toBe('1');
+    expect(window.localStorage.getItem(STORAGE_KEYS.theme)).toBe('light');
   });
 
   it('is SSR-safe: with no window, wipeAllTripData is a silent no-op', () => {

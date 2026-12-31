@@ -62,20 +62,45 @@ const THEMES = {
       'sun-vermilion': '#FFE48F', 'sun-blue': '#FFE08A', 'sun-green': '#FFF0A8',
       'sun-ochre': '#FFF3C4', 'sun-magenta': '#FFE48F', 'sun-teal': '#FFF0A8', 'sun-violet': '#FFE48F',
       onTrip: '#10242B',
-      // lib/map-style.ts. The map's land is the page colour.
-      mapWater: '#04030C', mapPark: '#0F0D20', mapBuilding: '#1F1C3D',
+      // lib/map-style.ts, under the names MAP_MIRROR gives them. No token holds the world map's land yet.
+      mapLand: '#1A2D35', mapWater: '#0A1418', mapPark: '#1A332F', mapBuilding: '#2A3F48', mapLabel: '#A3B7BE',
+      worldLand: '#2B4049',
       // Travel Mode high legibility: darker surfaces, brighter text.
       tmSurface: '#050B0D', tmLow: '#0A1418', tmRaised: '#0E1B20', tmOverlay: '#16282F',
-      tmHi: '#FFFFFF', tmMid: '#E3ECEF',
+      tmHi: '#FFFFFF', tmMid: '#E3ECEF', tmBorder: '#7C949D',
+    },
+  },
+  light: {
+    scope: 'html.light',
+    tmScope: "html.light[data-tm-legibility='high']",
+    lineTint: 0.10,
+    c: {
+      page: '#EEF2F3', panel: '#FFFFFF', overlay: '#DDE4E7',
+      ink: '#10242B', mid: '#47606A',
+      border: '#CBD6DA', borderUI: '#6B828B', focus: '#1B5FCC',
+      onAccent: '#FFFFFF', tint: '#10242B',
+      destructive: '#B42335', onDestructive: '#FFFFFF',
+      vermilion: '#C4351A', blue: '#1B5FCC', green: '#1A7543', ochre: '#8A6100',
+      magenta: '#B3257E', teal: '#0B7480', violet: '#6C4BC4',
+      'land-vermilion': '#FFB53D', 'land-blue': '#FFA48C', 'land-green': '#A9DD8A',
+      'land-ochre': '#F2BC3D', 'land-magenta': '#FF9FC6', 'land-teal': '#7FDCCB', 'land-violet': '#C3B0FF',
+      'sun-vermilion': '#FFE48F', 'sun-blue': '#FFC928', 'sun-green': '#FFC928',
+      'sun-ochre': '#FFE9B0', 'sun-magenta': '#FFC928', 'sun-teal': '#FFB08A', 'sun-violet': '#FFC928',
+      onTrip: '#FFFFFF',
+      mapLand: '#F8FAFA', mapWater: '#CFDEE4', mapPark: '#E4ECE4', mapBuilding: '#D3DBDD', mapLabel: '#47606A',
+      worldLand: '#BCC9CE',
+      tmSurface: '#FFFFFF', tmLow: '#FFFFFF', tmRaised: '#FFFFFF', tmOverlay: '#EEF2F3',
+      tmHi: '#000000', tmMid: '#1A2F37', tmBorder: '#10242B',
     },
   },
 };
 
-const hasPins = n => Object.values(THEMES).every(({ c }) => c[n] && c[`land-${n}`] && c[`sun-${n}`]);
+const pinned = (c, n) => c[n] && c[`land-${n}`] && c[`sun-${n}`];
+const hasPins = n => Object.values(THEMES).every(({ c }) => pinned(c, n));
 // A name without pins is reported below; leaving it out here keeps the rest of the run readable.
 const LINES = NAMES.filter(hasPins);
 // components/trip-map.tsx draws the route at this opacity.
-const ROUTE_OPACITY = 0.7;
+const ROUTE_OPACITY = 0.85;
 
 // Colours that belong to no theme: photo grading, the parchment page, and fixed content colours.
 const F = {
@@ -92,7 +117,7 @@ const F = {
 
 // [label, fg, bg, target]  4.5 = body · 3 = large (>=24px, or >=18.66px bold) / UI edge
 function themePairs({ c, lineTint }) {
-  const mapGrounds = [['land', c.page], ['water', c.mapWater], ['park', c.mapPark], ['building', c.mapBuilding]];
+  const mapGrounds = [['land', c.mapLand], ['water', c.mapWater], ['park', c.mapPark], ['building', c.mapBuilding]];
   const hover = over(c.tint, c.panel, 0.05);
   const pressed = over(c.tint, c.panel, 0.09);
   const selected = over(c.tint, c.panel, 0.10);
@@ -141,7 +166,7 @@ function themePairs({ c, lineTint }) {
         [`${n} on its own ${Math.round(lineTint * 100)}% tint, panel`, c[n], ownTint, 4.5],
         [`text-mid on ${n} ${Math.round(lineTint * 100)}% tint, panel`, c.mid, ownTint, 4.5],
         [`${n} on overlay, 1.4.11`, c[n], c.overlay, 3],
-        [`${n} on the divider colour (world map land)`, c[n], c.border, 3],
+        [`${n} on world map land`, c[n], c.worldLand, 3],
         [`on-accent on ${n}`, c.onAccent, c[n], 4.5],
         [`on-trip lettering on ${n}`, c.onTrip, c[n], 4.5],
         [`${n}: its land shape on it`, c[`land-${n}`], c[n], 3],
@@ -151,6 +176,7 @@ function themePairs({ c, lineTint }) {
     ['-- THE ROUTE ON THE MAP --'],
     ...LINES.flatMap(n => mapGrounds.map(([g, ground]) =>
       [`${n} route on map ${g}`, over(c[n], ground, ROUTE_OPACITY), ground, 3])),
+    ...mapGrounds.map(([g, ground]) => [`map label on ${g}`, c.mapLabel, ground, 4.5]),
   ];
 }
 
@@ -286,15 +312,23 @@ const tmPairs = ({ c }) => [['hi', c.ink, c.tmHi], ['mid and -lo', c.mid, c.tmMi
 
 // These MUST FAIL: they encode the rules the system depends on. If one starts passing, a value
 // moved and the rule it backs should be revisited on purpose.
+const LT = THEMES.light.c;
 const guards = [
-  ['divider as a control edge, page (=> --border-ui)', D.border, D.page, 3],
-  ['divider as a control edge, panel (=> --border-ui)', D.border, D.panel, 3],
-  // Why every focus ring needs its offset gap.
-  ...LINES.map(n => [`focus ring straight onto ${n}`, D.focus, D[n], 3]),
-  ...LINES.map(n => [`text-hi on ${n} (=> --on-accent)`, D.ink, D[n], 4.5]),
+  ...Object.entries(THEMES).flatMap(([t, { c }]) => [
+    [`${t}: divider as a control edge, page (=> --border-ui)`, c.border, c.page, 3],
+    [`${t}: divider as a control edge, panel (=> --border-ui)`, c.border, c.panel, 3],
+    // Why every focus ring needs its offset gap.
+    ...LINES.map(n => [`${t}: focus ring straight onto ${n}`, c.focus, c[n], 3]),
+    ...LINES.map(n => [`${t}: text-hi on ${n} (=> --on-accent)`, c.ink, c[n], 4.5]),
+    [`${t}: text-hi on the error fill (=> --on-accent)`, c.ink, c.destructive, 4.5],
+  ]),
+  // Why --now-screen is lower in light. Vermilion binds first.
+  ['light: vermilion on its own 14% tint, panel', LT.vermilion, over(LT.vermilion, LT.panel, 0.14), 4.5],
+  // Why a focus ring is never drawn translucent.
+  ['light: focus ring at 60%, page', over(LT.focus, LT.page, 0.6), LT.page, 3],
+  ['light: focus ring at 60%, panel', over(LT.focus, LT.panel, 0.6), LT.panel, 3],
   // The sun is decoration: nothing may depend on seeing it.
-  ...LINES.map(n => [`${n}: its sun on it`, D[`sun-${n}`], D[n], 3]),
-  ['text-hi on the error fill (=> --on-accent)', D.ink, D.destructive, 4.5],
+  ...LINES.map(n => [`dark: ${n}: its sun on it`, D[`sun-${n}`], D[n], 3]),
   // --border must never be an edge over the photo, and the auth panel is not separated from the
   // cover by contrast, which is why its edge is --border-ui (D-332).
   ['divider as an edge over the cover', D.border, npHdrMin, 3],
@@ -391,7 +425,7 @@ const TM_MIRROR = [
   ['--surface-raised', 'tmRaised', 'rgb'], ['--surface-overlay', 'tmOverlay', 'rgb'],
   ['--foreground', 'tmHi', 'hsl'], ['--text-hi', 'tmHi', 'hex'],
   ['--text-mid', 'tmMid', 'hex'], ['--text-lo', 'tmMid', 'hex'], ['--muted-foreground', 'tmMid', 'hsl'],
-  ['--border', 'borderUI', 'hsl'],
+  ['--border', 'tmBorder', 'hsl'],
 ];
 const FIXED_MIRROR = [
   ['--paper', 'paper', 'hex'], ['--on-paper', 'onPaper', 'hex'],
@@ -421,7 +455,7 @@ const ALIASES = [
     '--volt': '--line-blue', '--violet': '--line-violet', '--pink': '--line-magenta',
     '--trip': '--border-ui',
   }).map(([name, target]) => [':root', name, `var(${target})`]),
-  [':root', '--now-screen', `${Math.round(THEMES.dark.lineTint * 100)}%`],
+  ...Object.values(THEMES).map(t => [t.scope, '--now-screen', `${Math.round(t.lineTint * 100)}%`]),
   ...NAMES.flatMap(n => [['--trip', 'line'], ['--trip-land', 'land'], ['--trip-sun', 'sun']]
     .map(([name, part]) => [`[data-trip-colour='${n}']`, name, `var(--${part}-${n})`])),
   ...[':root', '[data-trip-colour]'].flatMap(scope =>
@@ -437,6 +471,25 @@ const TW_MIRROR = [
 
 const mirrorProblems = [];
 let mirrored = 0;
+
+// Every colour must be declared in both themes: a forgotten one keeps its dark value on a light
+// page while every ratio above still passes. These belong to photographs and to the parchment.
+const ONE_THEME = new Set([...FIXED_MIRROR.map(([name]) => name), '--duo-jp-shadow', '--bind-hi', '--bind-lo']);
+const isColour = v => Object.values(FORM).some(parse => parse(v)) || /^(#|(rgb|hsl|hwb|lab|lch|oklab|oklch|color)a?\()/i.test(v);
+const colourTokens = scope => [...(DECLS.get(scope) ?? [])]
+  .filter(([name, values]) => values.some(isColour) && !ONE_THEME.has(name)).map(([name]) => name);
+let paired = 0;
+for (const key of ['scope', 'tmScope']) {
+  const [dark, light] = [THEMES.dark[key], THEMES.light[key]];
+  const [inDark, inLight] = [colourTokens(dark), colourTokens(light)];
+  for (const name of inDark) {
+    if (inLight.includes(name)) paired++;
+    else mirrorProblems.push(`${name} is a colour in ${dark} but not in ${light}, so it would stay dark in light`);
+  }
+  for (const name of (DECLS.get(light) ?? new Map()).keys()) {
+    if (!inDark.includes(name) && name !== '--now-screen') mirrorProblems.push(`${name} is set in ${light} but is not a colour in ${dark}`);
+  }
+}
 for (const [scope, name, pin, form] of MIRROR) {
   const declared = DECLS.get(scope)?.get(name);
   const want = ch(pin);
@@ -466,14 +519,21 @@ for (const [scope, name, want] of ALIASES) {
   else mirrorProblems.push(`${scope} { ${name} } should be ${want}, found ${declared?.join(' / ') ?? 'nothing'}`);
 }
 if (NAMES.length < 7) mirrorProblems.push(`read ${NAMES.length} trip colours from core/trips/colour.ts, expected at least 7`);
-for (const n of NAMES.filter(name => !hasPins(name))) {
-  mirrorProblems.push(`trip colour ${n} has no line, land and sun colours pinned in this script`);
+for (const [t, { c }] of Object.entries(THEMES)) for (const n of NAMES.filter(name => !pinned(c, name))) {
+  mirrorProblems.push(`trip colour ${n} has no ${t} line, land and sun colours pinned in this script`);
 }
 const MAP_SRC = readFileSync(resolve(APP_ROOT, 'lib/map-style.ts'), 'utf8');
-for (const [name, key] of [['navy900', 'page'], ['water', 'mapWater'], ['park', 'mapPark'], ['building', 'mapBuilding']]) {
-  const declared = MAP_SRC.match(new RegExp(`^\\s*${name}: '(#[0-9a-fA-F]{6})'`, 'm'))?.[1];
-  if (declared?.toUpperCase() === D[key].toUpperCase()) mirrored++;
-  else mirrorProblems.push(`lib/map-style.ts ${name} is ${declared ?? 'gone'} but is pinned at ${D[key]}`);
+const MAP_GROUNDS = MAP_SRC.slice(MAP_SRC.indexOf('const GROUNDS'));
+const MAP_MIRROR = [
+  ['BRAND', MAP_SRC.match(/BRAND = \{([^}]*)\}/)?.[1], [['navy900', D.page]]],
+  // Buildings take the minor road colour.
+  ...Object.entries(THEMES).map(([t, { c }]) => [`${t} map`, MAP_GROUNDS.match(new RegExp(`${t}: \\{([^}]*)\\}`))?.[1],
+    [['land', c.mapLand], ['water', c.mapWater], ['park', c.mapPark], ['roadMinor', c.mapBuilding], ['label', c.mapLabel]]]),
+];
+for (const [where, block, rows] of MAP_MIRROR) for (const [name, pin] of rows) {
+  const declared = block?.match(new RegExp(`\\b${name}: '(#[0-9a-fA-F]{6})'`))?.[1];
+  if (declared?.toUpperCase() === pin.toUpperCase()) mirrored++;
+  else mirrorProblems.push(`lib/map-style.ts ${where} ${name} is ${declared ?? 'gone'} but is pinned at ${pin}`);
 }
 const routeOpacity = readFileSync(resolve(APP_ROOT, 'components/trip-map.tsx'), 'utf8')
   .match(/'line-color': trip,[^}]*?'line-opacity': ([\d.]+)/)?.[1];
@@ -519,15 +579,17 @@ function runPairs(title, pairs) {
     console.log(label.padEnd(50), fg.padEnd(9), bg.padEnd(9),
       r.toFixed(2).padStart(6), '  ', String(target).padEnd(6), ok ? 'PASS' : '*** FAIL ***');
   }
+  return count;
 }
-for (const [name, theme] of Object.entries(THEMES)) runPairs(`${name} theme`, themePairs(theme));
+const counts = Object.entries(THEMES).map(([name, theme]) => runPairs(`${name} theme`, themePairs(theme)));
+if (new Set(counts).size !== 1) mirrorProblems.push(`the themes were checked on different numbers of pairs: ${counts.join(' and ')}`);
 runPairs('dark only', darkOnlyPairs);
 
 console.log('\nguards (each MUST stay below its threshold, proving the rule is load-bearing):');
 for (const [label, fg, bg, t] of guards) {
   const r = ratio(fg, bg), ok = r < t;
   if (!ok) fail++;
-  console.log(('  ' + label).padEnd(52), r.toFixed(2).padStart(6), ` <${t}  `, ok ? 'guard ok' : 'GUARD BROKEN');
+  console.log(('  ' + label).padEnd(58), r.toFixed(2).padStart(6), ` <${t}  `, ok ? 'guard ok' : 'GUARD BROKEN');
 }
 
 for (const [name, theme] of Object.entries(THEMES)) {
@@ -558,7 +620,7 @@ console.log(
   `\nmirror identity (every pin above must still be what app/globals.css and tailwind.config.ts declare, +/-${CHANNEL_TOLERANCE}/255):`,
 );
 if (mirrorProblems.length) for (const p of mirrorProblems) console.log('  *** MIRROR BROKEN *** ' + p);
-else console.log(`  ${mirrored} declaration(s) checked across ${DECLS.get(':root').size} :root properties — every mirrored token still matches`);
+else console.log(`  ${mirrored} declaration(s) checked across ${DECLS.get(':root').size} :root properties — every mirrored token still matches\n  ${paired} colour(s) declared in both themes`);
 
 console.log(fail ? `\n${fail} PROBLEM(S)` : '\nALL PAIRINGS PASS, ALL GUARDS HOLD, THE MIRROR IS INTACT');
 process.exit(fail ? 1 : 0);

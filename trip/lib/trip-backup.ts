@@ -102,7 +102,7 @@ export interface TripBackup {
   history?: { cities: string[]; countries: string[]; confirmed: VisitConfirmation[] };
   /** Only when the person ticked the box for this file. */
   ice?: IceCard;
-  /** Past trips. Reserved, not written yet. No trip ids: an id opens a trip. */
+  /** Past trips of the demo file. The app's own backups do not write it. No trip ids: an id opens a trip. */
   log?: { name: string; config?: TripConfigBlock; note?: string }[];
 }
 

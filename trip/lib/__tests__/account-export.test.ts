@@ -126,6 +126,18 @@ describe('buildAccountExport', () => {
     expect(out.trips['trip-b']['meta/info']).toEqual({ name: 'B' });
   });
 
+  it('a trip nobody opened is in the trip list and is not read on its own', async () => {
+    const unopened = { id: 'trip-c', name: 'C', joinedAt: 1, listOnly: true };
+    const openedHere = { id: 'trip-d', name: 'D', joinedAt: 1 };
+    localStorage.setItem(STORAGE_KEYS.knownTrips, JSON.stringify([unopened, openedHere]));
+    store[`trips/${ACCOUNT}/profile/tripList`] = { trips: [unopened, { ...openedHere, listOnly: true }, { id: 'trip-e', listOnly: true }] };
+    for (const id of ['trip-c', 'trip-e']) denied.add(`trips/${id}`).add(`trips/${id}/days`).add(`trips/${ACCOUNT}/profile/journal_${id}`);
+    const out = await buildAccountExport(handle(`${SHARED_TRIP_USERNAMES[0].toLowerCase()}@accounts.trip-planner.invalid`));
+    expect(Object.keys(out.trips)).toEqual(['trip-d']);
+    expect(out.errors).toEqual([]);
+    expect(out.profile.tripList).toMatchObject({ trips: [unopened, {}, {}] });
+  });
+
   it('an anonymous session falls back to this device’s key', async () => {
     setSyncCode(ACCOUNT);
     const out = await buildAccountExport(handle(null));

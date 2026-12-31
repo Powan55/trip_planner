@@ -6,11 +6,11 @@ import { Toaster as Sonner } from 'sonner';
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = 'system' } = useTheme();
+  const { resolvedTheme } = useTheme();
 
   return (
     <Sonner
-      theme={theme as ToasterProps['theme']}
+      theme={resolvedTheme === 'light' ? 'light' : 'dark'}
       className="toaster group"
       style={{ fontFamily: 'inherit' }}
       ///DEF-1: lift toasts above the mobile bottom tab bar so a toast never covers it.
