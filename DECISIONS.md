@@ -25,7 +25,7 @@ _Each has a one-line stub here at its original spot, so a grep for the D-number 
 
 ### D-008 · Superseded · moved to DECISIONS-older.md
 
-### D-009 · LOCKED · moved to DECISIONS-older.md
+### D-009 · Superseded by D-919 · moved to DECISIONS-older.md
 
 ### D-010 · LOCKED · moved to DECISIONS-older.md
 
@@ -180,7 +180,7 @@ The hero countdown's display fields (`months`/`weeks`/`days`/`hours`/`minutes`/`
 
 ### D-071 · LOCKED · moved to DECISIONS-older.md
 
-### D-072 · LOCKED · moved to DECISIONS-older.md
+### D-072 · Superseded by D-919 · moved to DECISIONS-older.md
 
 ### D-073 · LOCKED · moved to DECISIONS-older.md
 
@@ -522,7 +522,7 @@ The hero countdown's display fields (`months`/`weeks`/`days`/`hours`/`minutes`/`
 
 ### D-234 · moved to DECISIONS-older.md
 
-### D-235 · (S323 / Lane A "A5 token pass", proposed 2026-07-26 in the planning notes; **LOCKED 2026-07-26 via the A5 checkpoint**) · One gold chrome accent + country tints demoted to content-wayfinding; 17px body with a full overflow re-check; amends/retires D-058, D-072, D-178. **Section 1's hue is superseded by D-269: the chrome accent is cyan (S353), not gold. The one-accent rule and sections 2–3 stand.**
+### D-235 · Section 2 superseded by D-919 · (S323 / Lane A "A5 token pass", proposed 2026-07-26 in the planning notes; **LOCKED 2026-07-26 via the A5 checkpoint**) · One gold chrome accent + country tints demoted to content-wayfinding; 17px body with a full overflow re-check; amends/retires D-058, D-072, D-178. **Section 1's hue is superseded by D-269: the chrome accent is cyan (S353), not gold. The one-accent rule and sections 2–3 stand.**
 **Context.** The 2026-07-25 "iOS-like simplicity" directive drives A5, the token-layer visual pass and the last Lane-A slice. The plan's "one accent" target collided with three LOCKED accent decisions: D-058 (sakura interactive-fill), D-072 (route-driven accent) and D-178/FU-40 (palette). Shown the blueprint at the A5 checkpoint, we chose the middle path and the full 17px change. This entry records that sign-off so S323 executes without re-litigating the locked entries it changes.
 **Decision — LOCKED (sign-off 2026-07-26):**
 **1) One gold *chrome* accent.** All interactive chrome (buttons, focus rings, links, active states, the command-palette/cmdk composite) uses a single gold accent, everywhere, route-independent. This retires the accent-behavior clauses of **D-058** (sakura as interactive-fill), **D-072** (accent switches by route: himalaya on Nepal, sakura on Japan) and **D-178/FU-40** (the two-accent palette composite). Those three entries are amended: their accent *rules* no longer govern chrome. **[Superseded in part — S353, 2026-07-30. Authority: locked wave scope call #3, "Full visual overhaul, chosen over the researched 'evolve, your tokens are already good' recommendation." The word *gold* in this clause is dead: the single chrome accent is now cyan `189 90% 60%` (`--primary`/`--accent`/`--ring`/`--accent-scroll`), and gold is a warning colour only (`globals.css:98`). Everything else in this clause is unchanged and still binding: one accent, all interactive chrome, everywhere, route-independent, and the retirement of D-058/D-072/D-178's accent rules. See D-269. Don't "restore" gold chrome on the strength of this entry's LOCKED status.]**
@@ -1736,7 +1736,7 @@ With the search leg deleted (D-262 amendment), the `SheetDescription` claim *"th
 
 ---
 
-### D-291 · (S422, 2026-08-09, owner-ruled) · The chrome accent is route-aware; the single-cyan rule is superseded and the unconfirmed cyan dies unconfirmed
+### D-291 · Superseded by D-919 · (S422, 2026-08-09, owner-ruled) · The chrome accent is route-aware; the single-cyan rule is superseded and the unconfirmed cyan dies unconfirmed
 
 **Owner brief, 2026-08-09:** *"current prod version is boring and does not look good. its bland and boring. its a travel planner website it should be fun as traveling not boring… make it so they can change front end design to look fun that pops out and looks like wowww not boring. this is high priority since first look is all that takes for user to decide if they want to use our platform or not."*
 
@@ -2541,7 +2541,7 @@ Day count, item count, `duration`-string count and every id are unchanged (32 da
 **Changes if:** a future seed day genuinely needs a nested plan that cannot be told as two touching rows — then the honest fix is a container exemption argued as an amendment to D-316 (whose own `Changes if` already names that path), not a re-pinned "expected overlaps" list in a test. Or the clash rule stops being half-open, which would make every one of these touching pairs collide.
 ---
 
-### D-334 · Supersedes D-291's chrome-accent clause ONLY · (issue #91, part of #88, 2026-08-16) · The chrome accent moves marigold -> volt `#3ED8FF` and the surface ramp gets more chromatic; the two country gradients are byte-identical
+### D-334 · Superseded by D-919 · Supersedes D-291's chrome-accent clause ONLY · (issue #91, part of #88, 2026-08-16) · The chrome accent moves marigold -> volt `#3ED8FF` and the surface ramp gets more chromatic; the two country gradients are byte-identical
 
 **Decision.** Two token-layer moves, in one commit, in `trip/app/globals.css` and its pinned mirror `trip/scripts/contrast-tokens.mjs`:
 
@@ -4677,6 +4677,9 @@ A creator offline at create loses `createTripDoc`, so whichever device first sna
 ### D-600 · (issue #604, 2026-09-24) · Trip name/config propagate via `trips/{id}/meta/info.updatedAt`, last-write-wins
 
 Every load of a non-default trip re-fetches meta/info once (no listener) and applies it through `applyRemoteTripMeta`: remote wins only when its `updatedAt` is strictly newer (a missing stamp counts as 0), and the remote stamp is adopted so an unchanged doc is a no-op next load. Carve-outs: a local placeholder name/config is always filled (joiner heal), and a remote placeholder name never replaces a real one. `cityCoords` are per-device: kept locally when the remote lacks them, and a geocode write does not bump `updatedAt`. At most one reload per session and only on a real change. Same client-clock stamp as the synced trip list. Accepted: pre-D-600 clients write no stamp, so their renames don't reach updated devices, and a member with a clock far ahead can pin the name until someone writes a later stamp.
+
+**Amended by D-925.** The config is compared by its own `updatedAt`.
+
 ### D-598 · (issue #601, 2026-09-24) · The default pack's share id lives in the account
 
 **Decision.** On each identified page load (`lib/account-share.ts`, run from `app/chrome-islands.tsx`), under a `default-share` Web Lock, the client settles `profile/prefs.defaultShare` through `claimField` alone, whose transaction is the server read (the local prefs mirror is never consulted). A device with no share id mints one, claims it, and adopts whichever id the claim returns; only a device whose own mint won marks the trip created-here. A device that already has an id claims with it: an empty account takes it, and if the account holds a different one the device keeps its own and only logs. Before adopting, every synced domain the pack holds (itinerary days, budget, docs, places, expense legs) is marked dirty so it merges into the trip's first snapshot rather than being replaced. The adopt then reloads in place, at most once per session (`defaultShareReload`, key 51). Other open tabs are not reloaded; they pick the id up on their next load. A failed or offline claim does nothing, and the trip doc is not pre-created. The share id is re-read right before writing, because writing a different one would wipe the pack's synced slots. `setPref` is never used for this field.
@@ -4935,7 +4938,7 @@ Both mirrors dispatch the outbox's change event on every write, so an ack clears
 
 **Why.** `pushTripMeta` is a blind `setDoc` whose failure is swallowed. A rename queued offline on one device can land after a newer rename from another, and the newer device never wrote again, so the two disagreed for good.
 
-**Not done.** A compare-and-set transaction inside `pushTripMeta`: `runTransaction` throws offline and would break offline rename, which the persistent cache queues today. Known limits: only the active trip is healed (a stale rename on another trip waits until that trip is opened), and a device clock set far ahead wins until the others write, the same ceiling as D-600.
+**Not done.** A compare-and-set transaction inside `pushTripMeta`: `runTransaction` throws offline and would break offline rename, which the persistent cache queues today. Known limits: only the active trip is healed (a stale rename on another trip waits until that trip is opened), and a device clock set far ahead wins until the others write, the same ceiling as D-600. A config is now pushed in a transaction (D-925); the retry queue covers offline.
 ### D-695 · (issue #848, 2026-10-04) · A day push keeps remote itinerary rows this build cannot parse
 
 `pushDayMerged` rebuilt the day from the rows `sanitizeItineraryItems` accepts, then `tx.set` wrote that, so an older build erased a newer peer's row it could not read (e.g. `lat` as a string). The write now appends every raw remote row that is an object with a non-blank string `id` not already in the merged items, verbatim and untouched by tombstone GC. Rows with no usable id (null, primitives) are still dropped. The push is not refused: one unreadable row would otherwise block the whole day. The local copy never sees the kept rows.
@@ -5164,6 +5167,8 @@ The `ok` gate stays: a refused local write pushes nothing.
 
 **Changes if:** stops become editable after creation, which needs a plan for days already written.
 
+**Ended by D-905 and D-924.** Several legs and a changed split are possible at creation. The stop rules above stay.
+
 ### D-798 · Trip currencies beyond USD, NPR and JPY are leg-only (issue #1052, 2026-11-08)
 
 **Decision.** EUR, GBP, INR, AUD, CAD and THB can be a trip's leg currency (`LOCAL_CURRENCIES`). `CURRENCIES` and `homeCurrency` stay USD, NPR and JPY, so an older client never sees a home code it cannot name. Each extra rate is its own additive `rates.<CODE>` path and falls back to that code's own seed. `ratePerUsd` is an explicit per-code lookup with no JPY fallthrough. Cents show for USD, EUR, GBP, AUD and CAD; INR and THB are whole units.
@@ -5241,7 +5246,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 ### D-880 · Trip renames and the trip list retry until they land (issue #1125, 2026-11-10)
 
-**Decision.** `pushTripMeta` and `pushTripList` queue their target in key 58 (`tripSyncQueue`: `{ meta: tripId[], list?: syncCode }`) before writing and dequeue it on success. `flushPendingTripSync` retries the queue from the current registry entry on the sync badge's existing triggers (mount, `online`, tab return), next to the journal and prefs queues. The badge counts queued renames for every trip, not just the active one, plus the list. A retried rename reads `meta/info` in a transaction and skips the write when the doc's `updatedAt` is the same as or newer than ours (D-600; an equal stamp means the doc already holds this version); an explicit rename writes as before. A refused push stays queued and blocked, with one attempt per page load, until the trip is forgotten. Sign-out flushes the queue under its existing 8s cap, counts it in the unsynced warning, then wipes the key. Doc shapes are unchanged.
+**Decision.** `pushTripMeta` and `pushTripList` queue their target in key 58 (`tripSyncQueue`: `{ meta: tripId[], list?: syncCode }`) before writing and dequeue it on success. `flushPendingTripSync` retries the queue from the current registry entry on the sync badge's existing triggers (mount, `online`, tab return), next to the journal and prefs queues. The badge counts queued renames for every trip, not just the active one, plus the list. A retried rename reads `meta/info` in a transaction and skips the write when the doc's `updatedAt` is the same as or newer than ours (D-600; an equal stamp means the doc already holds this version); an explicit rename writes as before, a push with a config does not (D-925). A refused push stays queued and blocked, with one attempt per page load, until the trip is forgotten. Sign-out flushes the queue under its existing 8s cap, counts it in the unsynced warning, then wipes the key. Doc shapes are unchanged.
 
 **Why.** A failed push only logged a warning, so a rename made offline never reached the other travellers.
 
@@ -5389,7 +5394,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - D-339 and D-340: money on an unknown leg counts as unassigned, in USD, and syncs like any other. "No leg check in a sanitizer" stays. See the amendment there for the known limit.
 - D-303 stands: `country` is still written and passes through unchanged.
 
-**Limits.** The built-in trip has legs but no stops, so its stored days are shown as they are. The lifetime record takes a custom leg's name as a country only when it is in `lib/iso-countries.ts`. Screens list each visit to a leg, not its first to last day.
+**Limits.** The built-in trip has legs but no stops, so its stored days are shown as they are. The lifetime record takes the country from the stop, not from the leg (D-924). Screens list each visit to a leg, not its first to last day.
 
 **Changes if:** a leg needs its own dates, two countries must share one budget, or a leg must be deletable while it holds money.
 
@@ -5430,6 +5435,33 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Changes if:** bookings are imported from email, or need attachments or their own access rules.
 
 ### D-923 · Amends D-278, D-279, D-403; cites D-374, D-671 · A plan item takes its pin from the saved place it links to, and only the built-in trip loads the built-in place list (issue #1228, 2026-12-31)
+### D-919 · Replaces D-009, D-072, D-291, D-334, and D-235 section 2; will end D-294; amends D-245, D-606, D-676; keeps D-100, D-246, D-515 · Light and dark themes, and a colour for each trip (issue #1238, 2026-12-31)
+
+**Decision.** The app will have a light and a dark theme; only the dark one is built. Controls are neutral: a button is the text colour with page-coloured text, and focus is a blue ring with a gap. Colour belongs to trips. Each trip will get one of seven named colours for its line, stations and cover, in place of country colours. There are two text tones instead of three, and one typeface, Archivo.
+
+**Which theme people get.** Dark, until every screen is converted. The switch then opens and follows the phone unless the person chooses. Dark is also what a missing or damaged value gives.
+
+**Trip colour (not built yet).** The name is stored on the trip as `colour`, never the colour value. A trip without one, or with a name this version does not know, shows a colour worked out from its id: the same on every device, and never written back. An unknown name is kept as it is. The order of the seven names and that calculation do not change, because old trips depend on them. Colour is never the only label.
+
+**First paint.** The theme is set by the inline script `next-themes` already adds, before the page is drawn. The content policy does not change.
+
+**Why.** The dark-only rule was made for one trip and one look. The planner is now for any trip, read outdoors and indoors. Two country colours cannot describe a trip to a third country, and a coloured button competes with the colour that says which trip you are in.
+
+**Contrast.** The floors of D-100 and D-246 must hold in each theme that ships. `scripts/contrast-tokens.mjs` holds one palette per theme and checks every pair in it; the light palette and the trip colours join it when they ship. The month-tinted background is removed, so the pixel is the token. Four map greys are lighter than before, because the old ones fell under the map's minimums on the new page colour.
+
+**Limits.**
+- The focus ring and some trip colours are close or equal, so the ring always needs its gap.
+- In light, text in a trip colour is not allowed on a strong tint of itself.
+- With more than seven trips, colours repeat.
+- The install screen, the app icon and the last-resort error page stay dark.
+- v7.10.3 drops the colour when it renames a trip; the trip then shows the calculated one.
+- The passport page keeps its paper look until it is restyled.
+
+**Shipped so far.** The dark palette, neutral controls and Archivo.
+
+**Changes if:** the last screen is converted, which opens the switch; or a trip needs more than one colour.
+
+### D-923 · Amends D-278, D-279 · Only the built-in trip loads the built-in place list (issue #1228, 2026-12-31)
 
 **Saved places.** An item added from a saved place already stores `sourceId: 'myplace-' + id`. The maps now read it. An item's own pin comes first, then the saved place, then the built-in trip's place list, then the day's city. The coordinate is no longer copied onto the item, so the pin follows the place, and a coordinate on an item means it was set there.
 
@@ -5456,6 +5488,44 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Proof.** `scripts/rules-next-check.mjs` runs on every pull request in the `rules-check` job. It repeats each guarded refusal with the guard taken out and expects it to go through.
 
 **Changes if:** the free plan's daily quota forces a different document layout, or a public read of a trip is ever wanted.
+
+### D-924 · Amends D-905, D-916; ends the "create-time split" of D-797 · New trips get one money section per country, or no dates at all (issue #1224, 2026-12-31)
+
+**Decision.** The create form groups the chosen places by country. With two or more countries it stores one leg per country, in the order they first appear, and names the leg on every stop. The first is always `main`; a later one gets a random id. Going back to a country uses its leg again. With one country or none known, no legs are stored and the trip is the same as before. People see countries only as currency labels here and as sections in the budget.
+
+**Places without a country.** A name that was typed and not picked belongs to the place before it, or to the first country if it comes first. The form says which currency covers it. Finding it later does not move it.
+
+**Days.** Each place can be given a number of days. Places without one share the rest evenly, and the last place takes what is left. A place with no days left gets no stop and no leg; only its coordinate is kept.
+
+**No dates yet.** A box in the form saves the trip without dates (D-906). The order of the places is kept.
+
+**Currency.** Each country starts with its own currency, from a table in the code, and can be changed before saving. The trip's `currency` stays that of the first leg, which is what older versions read.
+
+**Names.** Control and direction characters are removed from trip names, and a name is cut to 40 whole characters, so an emoji is never split. A place name that cannot be stored is refused with a reason.
+
+**Travel record.** On trips people make, the country comes from the stop's country code and no longer from the leg's name. A place without a confirmed country records only its city, and a trip in one country now records that country.
+
+**Why.** Money is kept per leg, so the split has to be right in the first write. A number of days moves with its place when the order changes; a date would not. The travel record is never cleaned up, so it only takes a country that belongs to the place itself.
+
+**Limits.** At most 50 places. v7.10.3 shows a trip with several countries as one leg, and loses the legs if it renames the trip. A country's usual currency may not be the one people pay with there.
+
+**Changes if:** two countries must share one budget, or a typed place needs its own country.
+
+### D-925 · Amends D-600, D-693, D-880; cites D-916, D-924 · A trip's name and its config are compared separately (issue #1225, 2026-12-31)
+
+**Who wins.** A trip's name and its config are compared separately: the name by the entry's `updatedAt`, the config by its own. This holds for the shared trip document, the synced trip list and a retried push. An edit stamps only the config, with a time later than the one it replaces, so a rename on one device and a date change on another both survive. The config is one unit: of two edits the later one wins whole. A tie keeps the local copy, and a missing config is older than any.
+
+**Writing.** A push with a config reads the document in a transaction and writes only the part that is newer. This replaces the plain write of D-880 for configs; a rename still writes only the name. Offline, the retry queue of D-880 covers both. At start-up a device also pushes a config newer than the shared one, not only a newer name.
+
+**Not an edit.** Finding a city's location still changes no stamp and is not pushed (D-916). A new trip's config has stamp 0, so the first edit always counts.
+
+**Older versions.** A version that renames a trip from an old copy can still put old dates in the shared document; the next device that opens the trip with newer ones puts them back. It does not see a date change until it is updated. If v7.10.3 renames an edited trip, the shared copy loses its legs until the next edit.
+
+**Why.** One stamp for name and config meant that a rename from an old copy restored old dates for everyone.
+
+**Limits.** Of two config edits made offline at the same time, the later one wins whole.
+
+**Changes if:** two people often edit the same trip at once.
 
 ### D-921 · Amends D-379, cites D-302 · Browser checks run in three shards, and screenshots are advisory on pull requests into `dev` (issue #1221, 2026-12-25)
 

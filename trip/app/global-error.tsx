@@ -11,22 +11,17 @@
 //
 // The literals, and what each is a copy of. They cannot be `var()` — nothing
 // declared them on this document — so the comment is the only tie there is:
-//   #0A0818  --bg / --background   the page field
-//   #140F20  --on-accent           the ONLY ink permitted on a saturated fill
-//   #3ED8FF  --accent              volt; white on it measures 1.68:1, hence the ink above
-//   #1C97CC  --lip-volt            the button's bottom edge
-//   #9184C9  --border-ui           the panel rule
-//   #FFFFFF  --text-hi
-//   #CFC6E0  --text-mid
+//   #0E1B20  --background   the page, and the text on the button
+//   #EAF2F4  --text-hi      text and the button
+//   #A3B7BE  --text-mid
+//   #7C949D  --border-ui    the panel edge
 import { useState } from 'react';
 import { applyWaitingUpdate } from '@/lib/apply-sw-update';
 
-const FIELD = '#0A0818';
-const ACCENT = '#3ED8FF';
-const LIP = '#1C97CC';
-const ON_ACCENT = '#140F20';
-const TEXT_HI = '#FFFFFF';
-const TEXT_MID = '#CFC6E0';
+const FIELD = '#0E1B20';
+const TEXT_HI = '#EAF2F4';
+const TEXT_MID = '#A3B7BE';
+const EDGE = '#7C949D';
 
 export default function GlobalError({
   reset,
@@ -55,17 +50,15 @@ export default function GlobalError({
           style={{
             maxWidth: '28rem',
             width: '100%',
-            border: '2px solid rgba(145,132,201,0.55)',
+            border: `2px solid ${EDGE}`,
             borderRadius: '2px',
             padding: '1.75rem 1.5rem',
-            background: 'rgba(255,255,255,0.04)',
           }}
         >
           <p
             style={{
               margin: '0 0 0.9rem',
-              fontFamily: 'ui-monospace, "Cascadia Mono", Consolas, monospace',
-              fontSize: '0.75rem',
+              fontSize: '0.8125rem',
               fontWeight: 600,
               letterSpacing: '0.13em',
               textTransform: 'uppercase',
@@ -102,18 +95,15 @@ export default function GlobalError({
               alignItems: 'center',
               justifyContent: 'center',
               width: '100%',
-              minHeight: '44px',
-              background: ACCENT,
-              color: ON_ACCENT,
-              border: 'none',
-              borderBottom: `3px solid ${LIP}`,
-              borderRadius: '2px',
+              minHeight: '48px',
+              background: TEXT_HI,
+              color: FIELD,
+              border: '2px solid transparent',
+              borderRadius: '24px',
               padding: '0.625rem 1.5rem',
-              fontFamily: 'ui-monospace, "Cascadia Mono", Consolas, monospace',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              letterSpacing: '0.14em',
-              textTransform: 'uppercase',
+              fontFamily: 'inherit',
+              fontSize: '1rem',
+              fontWeight: 700,
               cursor: 'pointer',
             }}
           >

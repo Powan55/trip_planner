@@ -278,15 +278,18 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-/** Data URL to Blob, keeping the MIME type. Throws on a malformed URL; the caller skips it. */
+const PHOTO_TYPE = /^image\/(jpeg|png|webp|gif|avif|heic|heif)$/;
+
+/** Data URL to Blob, always typed as an image: the file is untrusted, and a blob URL typed as HTML
+ * would open as a page of this site. Throws on a malformed URL; the caller skips it. */
 function dataUrlToBlob(dataUrl: string): Blob {
   const comma = dataUrl.indexOf(',');
   if (comma < 0 || !dataUrl.startsWith('data:')) throw new Error('not a data URL');
-  const mime = /^data:([^;,]+)/.exec(dataUrl)?.[1] || 'application/octet-stream';
+  const mime = /^data:([^;,]+)/.exec(dataUrl)?.[1].toLowerCase() ?? '';
   const bin = atob(dataUrl.slice(comma + 1));
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
+  return new Blob([bytes], { type: PHOTO_TYPE.test(mime) ? mime : 'image/jpeg' });
 }
 
 // ── Export ──────────────────────────────────────────────────────────────────

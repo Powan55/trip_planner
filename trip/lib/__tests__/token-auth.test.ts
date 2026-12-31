@@ -53,7 +53,7 @@ describe('token-auth · accentForName', () => {
     // literal hexes, so an accent move fails HERE with a message about accents rather than
     // somewhere downstream about a chrome repaint — which is the point of it. Re-valued with
     // the D-291/D-292/D-293 palette; this array and token-auth.ts's must be edited together.
-    const palette = ['#FFC43D', '#C08400', '#FF8FC7', '#FFB1D8', '#FF8A3D', '#C2692E'];
+    const palette = ['#FFC43D', '#C08400', '#FF8FC7', '#FFB1D8', '#FF8A3D', '#D97F42'];
     expect(palette).toContain(accentForName('anybody'));
   });
 

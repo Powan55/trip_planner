@@ -26,6 +26,7 @@ import { outboxDirty, type SyncDomain } from '@/core/sync/outbox';
 import { sanitizePhotos } from '@/core/photos/model';
 import type { CityCoord } from '@/lib/city-coords';
 import { SHARED_TRIP_ID, SHARED_TRIP_USERNAMES } from '@/core/trips/shared-trip';
+import { firstChars, UNSAFE_CHARS } from '@/core/text';
 
 /** Config for a custom trip, stored inside its TripMeta entry. `updatedAt` is its LWW stamp. */
 export type TripConfigBlock = {
@@ -61,7 +62,7 @@ export type TripMeta = {
   id: string;
   name: string;
   joinedAt: number;
-  /** Entry-level LWW stamp for name/config changes. ADDITIVE — absent on pre- entries. */
+  /** LWW stamp of the name; the config has its own. ADDITIVE — absent on pre- entries. */
   updatedAt?: number;
   /** Custom-trip config. Absent for the default pack + join-by-key (which use a pack). */
   config?: TripConfigBlock;
@@ -187,7 +188,7 @@ function sanitizeLegs(raw: unknown, fallbackCurrency: string): TripConfigBlock['
   return out.length > 0 ? out : undefined;
 }
 
-const STOPS_MAX = 50;
+export const STOPS_MAX = 50;
 const TZ_MAX = 64;
 /** Shape only: XK (Kosovo) is in use but not in ISO 3166. */
 export const COUNTRY_CODE = /^[A-Z]{2}$/;
@@ -408,7 +409,7 @@ export function getActiveTripCityCoord(city: string): CityCoord | undefined {
 
 /**
  * Attach/replace a custom trip's config. Upserts the entry if absent (a wizard-created
- * trip that was not join-by-key'd first). Stamps `updatedAt` for the entry-level LWW unless
+ * trip that was not join-by-key'd first). Stamps the entry's `updatedAt` unless
  * `touch` is false (a per-device write such as geocoded coordinates, which must not outrank a peer).
  */
 export function setTripConfig(id: string, config: TripConfigBlock, touch = true): void {
@@ -426,6 +427,30 @@ export function setTripConfig(id: string, config: TripConfigBlock, touch = true)
   writeStored(stored);
 }
 
+/**
+ * Save an edited config. Stamps the config only, always later than the one it replaces, so a slow
+ * clock still wins and a rename made elsewhere keeps its name. Returns what is stored, or undefined
+ * when the trip is unknown, the config is invalid or the write was refused.
+ */
+export function editTripConfig(id: string, config: TripConfigBlock): TripConfigBlock | undefined {
+  const clean = sanitizeTripConfig(config);
+  const stored = readStored();
+  const hit = stored.find((t) => t.id === id);
+  if (!clean || !hit) return undefined;
+  const updatedAt = Math.max(Date.now(), (hit.config?.updatedAt ?? 0) + 1);
+  hit.config = { ...clean, updatedAt };
+  writeStored(stored);
+  const kept = getKnownTrip(id)?.config;
+  return kept?.updatedAt === updatedAt ? kept : undefined;
+}
+
+export const TRIP_NAME_MAX = 40;
+
+/** A typed trip name as it is stored, or '' when nothing is left of it. */
+export function tidyTripName(raw: string): string {
+  return firstChars(raw.replace(UNSAFE_CHARS, ' ').replace(/\s+/g, ' ').trim(), TRIP_NAME_MAX).trim();
+}
+
 /** Add a trip if missing; an existing entry keeps its name (rename is explicit, below). */
 export function upsertKnownTrip(id: string, name?: string): void {
   if (!id) return;
@@ -434,21 +459,21 @@ export function upsertKnownTrip(id: string, name?: string): void {
   // The default pack keeps its canonical name regardless of the caller's label (e.g. pasting the
   // default key into Join-by-key passes 'Shared trip') — rename is the ONLY way to rename it.
   const name_ =
-    id === DEFAULT_TRIP_ID ? DEFAULT_NAME : name?.trim() || SHARED_NAME;
+    id === DEFAULT_TRIP_ID ? DEFAULT_NAME : tidyTripName(name ?? '') || SHARED_NAME;
   stored.push({ id, name: name_, joinedAt: Date.now() });
   writeStored(stored);
 }
 
 /** Rename a known trip (upserts if absent, so renaming the synthesized default persists). */
 export function renameKnownTrip(id: string, name: string): void {
-  const trimmed = name.trim();
-  if (!id || !trimmed) return;
+  const tidy = tidyTripName(name);
+  if (!id || !tidy) return;
   const stored = readStored();
   const hit = stored.find((t) => t.id === id);
   if (hit) {
-    hit.name = trimmed;
-    hit.updatedAt = Date.now(); // entry-level LWW stamp
-  } else stored.push({ id, name: trimmed, joinedAt: Date.now() });
+    hit.name = tidy;
+    hit.updatedAt = Math.max(Date.now(), (hit.updatedAt ?? 0) + 1); // later than the name it replaces
+  } else stored.push({ id, name: tidy, joinedAt: Date.now() });
   writeStored(stored);
 }
 
@@ -456,8 +481,7 @@ export function renameKnownTrip(id: string, name: string): void {
  * Finding a city's location does not trigger a push, so a peer's newer config can arrive without it.
  * Adds what we found where the peer has nothing. Ours first, so an unchanged config keeps its key order.
  */
-function keepOurPlaces(remote: TripConfigBlock, ours: TripConfigBlock | undefined): TripConfigBlock {
-  if (!ours) return remote;
+function keepOurPlaces(remote: TripConfigBlock, ours: TripConfigBlock): TripConfigBlock {
   const theirs = remote.cityCoords ?? {};
   const kept = Object.entries(ours.cityCoords ?? {}).filter(
     ([city]) => Object.prototype.hasOwnProperty.call(theirs, city) || remote.destinations.includes(city),
@@ -475,12 +499,18 @@ function keepOurPlaces(remote: TripConfigBlock, ours: TripConfigBlock | undefine
   };
 }
 
+/** The later edit of two copies of a trip's config. A tie keeps ours; a missing one is older than any. */
+function laterConfig(ours?: TripConfigBlock, theirs?: TripConfigBlock): TripConfigBlock | undefined {
+  if (!ours || !theirs) return ours ?? theirs;
+  return theirs.updatedAt > ours.updatedAt ? sanitizeTripConfig(keepOurPlaces(theirs, ours)) : ours;
+}
+
 /**
- * D-600 — fold a peer's `meta/info` into the local entry, last-write-wins on `updatedAt`. A missing
- * stamp counts as 0 (oldest). The remote's stamp is adopted as-is so an unchanged doc is a no-op on
- * the next boot. Two carve-outs: a local placeholder name/config is always filled (the joiner heal),
- * and a remote placeholder name never replaces a real one (an old client can write one). Returns
- * whether the name or config changed.
+ * D-600 — fold a peer's `meta/info` into the local entry. The name goes by the entry's `updatedAt`
+ * (missing counts as 0, oldest), the config by its own (`laterConfig`). The remote's stamps are
+ * adopted as-is so an unchanged doc is a no-op on the next boot. Two carve-outs: a local placeholder
+ * name is always filled (the joiner heal), and a remote placeholder name never replaces a real one
+ * (an old client can write one). Returns whether the name or config changed.
  */
 export function applyRemoteTripMeta(
   id: string,
@@ -502,13 +532,10 @@ export function applyRemoteTripMeta(
     hit.name = name;
     changed = true;
   }
-  if (remote.config && (newer || !hit.config)) {
-    // Sanitised again so the keys are in stored order for the text compare.
-    const config = sanitizeTripConfig(keepOurPlaces(remote.config, hit.config));
-    if (config && JSON.stringify(config) !== JSON.stringify(hit.config)) {
-      hit.config = config;
-      changed = true;
-    }
+  const config = laterConfig(hit.config, remote.config);
+  if (config !== hit.config) {
+    hit.config = config;
+    changed = true;
   }
   if (newer) hit.updatedAt = remoteAt;
   if (newer || changed) writeStored(stored);
@@ -753,8 +780,8 @@ function wipeForgottenTripData(id: string): void {
 
 /**
  * Pure merge of two trip lists and their tombstones.
- * - Union by id. Name/config resolve by `updatedAt` (missing = 0, tie goes to local); `joinedAt`
- *   always stays local.
+ * - Union by id. The name resolves by the row's `updatedAt` (missing = 0), the config by its own; a
+ *   tie goes to local. `joinedAt` always stays local.
  * - A tombstoned id is dropped unless the entry is newer than `removedAt`, in which case the
  *   tombstone is discarded.
  * - The sample pack is stripped from all inputs.
@@ -781,8 +808,12 @@ export function mergeTripLists(
     const existing = merged.get(e.id);
     if (!existing) {
       merged.set(e.id, e); // remote-only trip → appears locally (the cross-device fix)
-    } else if ((e.updatedAt ?? 0) > (existing.updatedAt ?? 0)) {
-      merged.set(e.id, { ...e, joinedAt: existing.joinedAt }); // remote newer → take name/config, keep local joinedAt
+      continue;
+    }
+    const config = laterConfig(existing.config, e.config);
+    if (config) existing.config = e.config = config; // decided on its own, so whichever row wins carries it
+    if ((e.updatedAt ?? 0) > (existing.updatedAt ?? 0)) {
+      merged.set(e.id, { ...e, joinedAt: existing.joinedAt }); // remote newer → take the name, keep local joinedAt
     } else if (opts.keepUnknownKeys) {
       // Local won the declared fields, but keep the remote's unknown keys for the write-back.
       // Declared fields are stripped first so a remote value can't fill in behind the winner.

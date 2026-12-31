@@ -118,6 +118,12 @@ export function countryLabelForDate(dateStr: string): string {
   return dayLabel(dateStr, getCountryForDate(dateStr));
 }
 
+/** "Nepal", "Nepal and Japan", "USA, Nepal and Japan" — a plain English list, no Intl needed. */
+export function visitedCountryLine(countries: readonly string[]): string {
+  if (countries.length <= 1) return countries[0] ?? '';
+  return `${countries.slice(0, -1).join(', ')} and ${countries[countries.length - 1]}`;
+}
+
 /**
  * Parse a free-text location string into the city name. Locations read like "Thamel, Kathmandu"
  * or "Boudha, Lalitpur" — the LAST comma-separated segment is the city. Returns `undefined` when

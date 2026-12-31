@@ -9,15 +9,16 @@ import { act } from 'react-dom/test-utils';
 
 type Data = Record<string, unknown>;
 type Write = { path: string; data: Data; merge: boolean };
+type SetOptions = { merge?: boolean; mergeFields?: string[] };
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const docs = new Map<string, Data>();
 const writes: Write[] = [];
 let online = true;
 
-function write(ref: { path: string }, data: Data, opts?: { merge?: boolean }): void {
+function write(ref: { path: string }, data: Data, opts?: SetOptions): void {
   writes.push({ path: ref.path, data: clone(data), merge: opts?.merge === true });
-  docs.set(ref.path, opts?.merge ? { ...docs.get(ref.path), ...clone(data) } : clone(data));
+  docs.set(ref.path, opts?.merge || opts?.mergeFields ? { ...docs.get(ref.path), ...clone(data) } : clone(data));
 }
 const snapshot = (ref: { path: string }) => ({
   exists: () => docs.has(ref.path),
@@ -26,7 +27,7 @@ const snapshot = (ref: { path: string }) => ({
 const fs = {
   doc: (_db: unknown, ...segs: string[]) => ({ path: segs.join('/') }),
   getDoc: async (ref: { path: string }) => snapshot(ref),
-  setDoc: async (ref: { path: string }, data: Data, opts?: { merge?: boolean }) => {
+  setDoc: async (ref: { path: string }, data: Data, opts?: SetOptions) => {
     if (!online) throw new Error('unavailable');
     write(ref, data, opts);
   },
@@ -144,7 +145,7 @@ describe.each([
     expect(docs.get(META)?.config).toEqual(CONFIG);
   });
 
-  it('a queued rename retried later sends them all', async () => {
+  it('a queued rename retried later sends only the name', async () => {
     await joinNewerTrip(CONFIG);
     online = false;
     await renameInHub('Andes', 'Andes 2027');
@@ -154,17 +155,18 @@ describe.each([
     online = true;
     await flushPendingTripSync();
     expect(writes).toHaveLength(1);
-    expect(writes[0].data).toMatchObject({ name: 'Andes 2027' });
-    expect(writes[0].data.config).toEqual(CONFIG);
+    expect(writes[0].data).toEqual({ name: 'Andes 2027', updatedAt: getKnownTrip(ID)!.updatedAt });
+    expect(docs.get(META)).toEqual({ ...writes[0].data, config: CONFIG });
   });
 
-  it('the start-up push over an older remote sends them all', async () => {
+  it('the start-up push over an older name sends only the name', async () => {
     await joinNewerTrip(CONFIG);
     renameKnownTrip(ID, 'Andes 2027');
     runTripMetaSelfHeal();
     await vi.waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0].path).toBe(META);
-    expect(writes[0].data.config).toEqual(CONFIG);
+    expect(writes[0].data).toEqual({ name: 'Andes 2027', updatedAt: getKnownTrip(ID)!.updatedAt });
+    expect(docs.get(META)).toEqual({ ...writes[0].data, config: CONFIG });
   });
 
   it('the trip-list merge keeps them, whichever side holds the trip', async () => {
@@ -267,6 +269,7 @@ describe('a peer config keeps the places this device looked up', () => {
     const moved = { ...at(CUSCO), tz: 'America/Bogota', lat: 5, lng: -74 };
     const theirs = {
       ...PLAIN,
+      updatedAt: 6,
       destinations: ['Cusco'],
       cityCoords: { Cusco: { latitude: 5, longitude: -74 } },
       stops: [{ date: '2027-05-01', city: 'Cusco', ...moved }],

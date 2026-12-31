@@ -19,7 +19,7 @@ const ID = vi.hoisted(() => ({
 }));
 
 type Data = Record<string, unknown>;
-type Write = { op: string; path: string; data?: Data; merge?: true; writes?: Write[] };
+type Write = { op: string; path: string; data?: Data; merge?: true; mergeFields?: string[]; writes?: Write[] };
 
 const cap = vi.hoisted(() => {
   const store = new Map<string, Record<string, unknown>>();
@@ -36,7 +36,7 @@ const cap = vi.hoisted(() => {
     return { ...data, [head]: setPath((data[head] as Record<string, unknown>) ?? {}, rest.join('.'), value) };
   };
   const apply = (w: Write) => {
-    if (w.op.endsWith('set')) store.set(w.path, w.merge ? { ...store.get(w.path), ...w.data } : clone(w.data!));
+    if (w.op.endsWith('set')) store.set(w.path, w.merge || w.mergeFields ? { ...store.get(w.path), ...w.data } : clone(w.data!));
     else {
       const cur = store.get(w.path);
       if (!cur) throw Object.assign(new Error(`no document to update: ${w.path}`), { code: 'not-found' });
@@ -70,7 +70,8 @@ const cap = vi.hoisted(() => {
     runTransaction: async <T,>(_db: unknown, fn: (tx: unknown) => Promise<T>): Promise<T> => {
       const tx = {
         get: async (ref: { path: string }) => snap(ref.path),
-        set: (ref: { path: string }, data: Record<string, unknown>) => record(entry('tx.set', ref, data)),
+        set: (ref: { path: string }, data: Record<string, unknown>, opts?: { mergeFields?: string[] }) =>
+          record({ ...entry('tx.set', ref, data), ...(opts?.mergeFields ? { mergeFields: opts.mergeFields } : {}) }),
         update: (ref: { path: string }, data: Record<string, unknown>) => record(entry('tx.update', ref, data)),
       };
       return fn(tx);
@@ -216,6 +217,10 @@ describe('#973: the docs each remote writer sends match the fixture rules-check 
     const known = getKnownTrip(ID.TRIP)!;
     await capture(groups, 'meta/info with config (pushTripMeta)', 'member',
       () => pushTripMeta(ID.TRIP, { name: known.name, config: known.config, updatedAt: known.updatedAt }));
+    await capture(groups, 'meta/info edited config only (pushTripMeta)', 'member', async () => {
+      cap.store.set(`trips/${ID.TRIP}/meta/info`, { name: known.name, updatedAt: known.updatedAt, config: { ...known.config, updatedAt: 0 } });
+      await pushTripMeta(ID.TRIP, { name: known.name, config: known.config, updatedAt: known.updatedAt });
+    });
     await capture(groups, 'meta/info rename, merge (pushTripMeta)', 'member',
       () => pushTripMeta(ID.TRIP, { name: 'Nepal + Japan', updatedAt: now }));
 

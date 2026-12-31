@@ -306,6 +306,31 @@ describe('day-arrival counting — the itinerary credits a city once its day has
     expect(after.getVisited().cities).toEqual(['Lisbon']);
   });
 
+  it.each([
+    ['a typed city on a country\'s leg', { legId: 'main' }, []],
+    ['a picked city on a trip in one country', { countryCode: 'PT' }, ['Portugal']],
+    ['a code outside the country list', { countryCode: 'XK' }, []],
+  ])('%s records the city and only its own country', async (_label, stop, countries) => {
+    const { setTripConfig } = await import('@/core/trips/registry');
+    const { setActiveTripId } = await import('@/core/storage/gateway');
+    setActiveTripId('custom-trip');
+    setTripConfig('custom-trip', {
+      start: '2026-12-18',
+      end: '2026-12-22',
+      destinations: ['Lisbon'],
+      vibe: 'city',
+      cityCoords: { Lisbon: LISBON },
+      ...('legId' in stop
+        ? { legs: [{ id: 'main', name: 'Peru', currency: 'PEN' }, { id: 'l1', name: 'Bolivia', currency: 'BOB' }] }
+        : {}),
+      stops: [{ date: '2026-12-18', city: 'Lisbon', ...stop }],
+      updatedAt: 1000,
+    });
+    const { runVisitAutocount, getVisited } = await load({ today: '2026-12-20', shareId: '' });
+    runVisitAutocount();
+    expect(getVisited()).toMatchObject({ cities: ['Lisbon'], countries });
+  });
+
   it('a mixed trip records only the cities that were found', async () => {
     await seedCustomTrip(['Lisbon', 'Shangri-La', 'Osaka'], { Lisbon: LISBON });
     const { runVisitAutocount, getVisited, tripPlacesThrough } = await load({ today: '2026-12-20', shareId: '' });

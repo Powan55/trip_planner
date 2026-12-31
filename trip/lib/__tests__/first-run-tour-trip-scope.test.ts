@@ -77,6 +77,13 @@ describe('#244 — the first-run tour describes the ACTIVE trip', () => {
     expect(planBlurb()).toContain('across all 5 days in Bali × Lombok');
   });
 
+  it('puts commas between three countries', () => {
+    setActiveTripId('custom-andes');
+    const legs = ['Peru', 'Bolivia', 'Chile'].map((name, i) => ({ id: i ? `leg-${i}` : 'main', name, currency: 'USD' }));
+    setTripConfig('custom-andes', { ...BALI, legs });
+    expect(planBlurb()).toContain('across all 5 days in Peru, Bolivia and Chile');
+  });
+
   it('a trip joined by token with no config yet claims nothing at all', () => {
     // `customTripConfig` returns a FIXED 1-day placeholder for a registered trip with no config
     // block — the normal state for a joiner (D-342). "all 1 days in Shared trip" would be worse

@@ -53,7 +53,7 @@ const at = <T extends HTMLElement>(id: string) => document.querySelector<T>(`[da
 const box = () => at<HTMLInputElement>('trips-hub-create-destinations');
 const texts = (selector: string) => [...document.querySelectorAll(selector)].map((el) => el.textContent?.trim());
 const options = () => texts('[role="option"]');
-const chosen = () => texts('[data-testid="destination-chosen"] li');
+const chosen = () => texts('[data-testid="destination-name"]');
 const status = () => at('destination-status').textContent;
 const asked = () => fetchMock.mock.calls.map(([url]) => new URL(String(url)).searchParams.get('name'));
 

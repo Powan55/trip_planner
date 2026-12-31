@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ArrowUp, X } from 'lucide-react';
 import { useOnline } from '@/hooks/use-online';
 import { searchPlaces, type FoundPlace } from '@/lib/city-geocode';
 import { countryName } from '@/lib/iso-countries';
+import { PLACE_NAME_MAX, tidyPlaceName } from '@/core/places/visited';
 
 const SEARCH_DELAY_MS = 300;
 const OPTIONS_MAX = 8;
@@ -14,9 +15,11 @@ const INPUT_ID = 'trips-hub-create-destinations';
 export interface ChosenPlace {
   city: string;
   match?: FoundPlace;
+  /** Only when typed by the person. Without it the place shares the days that are left. */
+  days?: number;
 }
 
-const countryOf = (p: FoundPlace) => (p.countryCode && countryName(p.countryCode)) || p.country || p.countryCode;
+export const countryOf = (p: FoundPlace) => (p.countryCode && countryName(p.countryCode)) || p.country || p.countryCode;
 const detailOf = (p: FoundPlace) => [p.region, countryOf(p)].filter(Boolean).join(', ');
 const labelOf = (p: FoundPlace) => [p.name, detailOf(p)].filter(Boolean).join(', ');
 /** What the city text leaves unsaid; every name `addPicked` gives is the start of the label. */
@@ -26,9 +29,21 @@ const restOf = (city: string, p: FoundPlace) => labelOf(p).slice(city.length).re
 export function addTyped(places: ChosenPlace[], text: string): ChosenPlace[] {
   return text
     .split(',')
-    .map((name) => name.trim())
-    .filter(Boolean)
+    .flatMap((name) => {
+      const tidy = tidyPlaceName(name);
+      return tidy.ok ? [tidy.value] : [];
+    })
     .reduce((list, city) => [...list, { city, match: list.find((p) => p.city === city)?.match }], places);
+}
+
+/** Why a name in the text cannot be stored. `addTyped` leaves such a name out, so ask first. */
+export function typedNameProblem(text: string): string | undefined {
+  const reasons = text.split(',').map((name) => {
+    const tidy = tidyPlaceName(name);
+    return tidy.ok ? undefined : tidy.reason;
+  });
+  if (reasons.includes('too-long')) return `A place name can have ${PLACE_NAME_MAX} characters at most.`;
+  if (reasons.includes('unreadable')) return 'A place name needs a letter or a number.';
 }
 
 /** The city text keys coordinates and stops, so a different place of the same name gets a longer one. */
@@ -65,17 +80,45 @@ function searchText(search: Search): string {
 const CREDIT_LINK =
   'underline underline-offset-2 hover:text-ink-hi transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
+const PROBLEM_ID = 'trips-hub-create-problem';
+/** Ties a field to the form's one problem message. */
+export const problemProps = (describedBy?: string) => ({
+  'aria-invalid': true,
+  'aria-describedby': [describedBy, PROBLEM_ID].filter(Boolean).join(' '),
+});
+
+export function ProblemText({ text }: { text: string }) {
+  return (
+    <p role="alert" id={PROBLEM_ID} data-testid="trips-hub-create-date-error" className="err basis-full text-t-sm">
+      {text}
+    </p>
+  );
+}
+
+const keyOf = (places: ChosenPlace[], i: number) =>
+  `${places[i].city}#${places.slice(0, i).filter((p) => p.city === places[i].city).length}`;
+
+const ROW_BUTTON =
+  'inline-flex min-h-tap min-w-tap shrink-0 items-center justify-center rounded-r1 text-ink-mid hover:text-ink-hi outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+
 /** The destinations box of the create form: search and pick, or type a name and keep it. */
 export default function DestinationPicker({
   places,
   onPlaces,
   text,
   onText,
+  hint,
+  schedule,
+  problem,
 }: {
   places: ChosenPlace[];
   onPlaces: (places: ChosenPlace[]) => void;
   text: string;
   onText: (text: string) => void;
+  hint: string;
+  /** Present when the places share the days of the trip: its length, and per place its days and dates. */
+  schedule?: { total: number; rows: { days?: number; when: string }[] };
+  problem?: { field: string; text: string } | null;
 }) {
   const [answer, setAnswer] = useState<{ to: string; search: Search }>();
   const [active, setActive] = useState(-1);
@@ -85,6 +128,8 @@ export default function DestinationPicker({
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const chosenRef = useRef<HTMLOListElement>(null);
+  const movedTo = useRef(-1);
   const stopSearch = useRef(() => {});
   // A key can arrive before the effect below has cleared the answer to the previous text.
   const search = answer?.to === text ? answer.search : undefined;
@@ -117,6 +162,13 @@ export default function DestinationPicker({
     listRef.current?.children[active]?.scrollIntoView?.({ block: 'nearest' });
   }, [active]);
 
+  // React keeps focus on a row that moves, except when one city follows itself: then only the content moves.
+  useEffect(() => {
+    if (movedTo.current < 0) return;
+    chosenRef.current?.children[movedTo.current]?.querySelector<HTMLElement>('[data-move]')?.focus();
+    movedTo.current = -1;
+  }, [places]);
+
   const options = focused && search?.status === 'ok' ? search.options : [];
   const open = options.length > 0;
   const listed = text.includes(',') ? addTyped([], text).length : 0;
@@ -134,13 +186,35 @@ export default function DestinationPicker({
     inputRef.current?.focus();
   };
 
+  const moveUp = (index: number) => {
+    if (index === 0) return;
+    stopSearch.current();
+    const next = [...places];
+    next.splice(index - 1, 2, places[index], places[index - 1]);
+    onPlaces(next);
+    setNote(`${places[index].city} is now ${index} of ${places.length}.`);
+    movedTo.current = index - 1;
+  };
+
+  const setDays = (index: number, value: string) => {
+    const days = Number.isInteger(Number(value)) && Number(value) >= 1 ? Number(value) : undefined;
+    onPlaces(places.map((p, i) => (i === index ? { ...p, days } : p)));
+  };
+
+  let left = schedule?.total ?? 0;
+  /** The row where the typed days run out. */
+  const problemRow = problem?.field === 'days' ? places.findIndex((p) => (left -= p.days ?? 0) < 0) : -1;
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     // Safari reports the Enter that ends a composition as keyCode 229 with isComposing false.
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter') {
       // Always, so a second press never creates the trip by accident.
       e.preventDefault();
-      const next = open && options[active] ? addPicked(places, options[active]) : addTyped(places, text);
+      const picked = open && options[active];
+      const refused = picked ? undefined : typedNameProblem(text);
+      if (refused) return setNote(refused);
+      const next = picked ? addPicked(places, picked) : addTyped(places, text);
       if (next.length > places.length) add(next);
     } else if (e.key === 'Escape') {
       e.preventDefault();
@@ -171,6 +245,7 @@ export default function DestinationPicker({
           aria-controls={listId}
           aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
           aria-describedby={`${INPUT_ID}-hint`}
+          {...(problem?.field === 'places' && problemProps(`${INPUT_ID}-hint`))}
           maxLength={120}
           value={text}
           onChange={(e) => {
@@ -215,17 +290,26 @@ export default function DestinationPicker({
           </ul>
         )}
       </div>
+      {problem?.field === 'places' && <ProblemText text={problem.text} />}
       <p role="status" data-testid="destination-status" className="text-t-sm text-ink-mid">
-        {search ? searchText(search) : listed ? `Commas separate places. This adds ${listed}.` : note}
+        {note || (search ? searchText(search) : listed ? `Commas separate places. This adds ${listed}.` : '')}
       </p>
       {places.length > 0 && (
-        <ol aria-label="Chosen destinations" data-testid="destination-chosen" className="flex flex-col">
-          {places.map(({ city, match }, i) => (
+        <ol
+          ref={chosenRef}
+          aria-label="Chosen destinations"
+          data-testid="destination-chosen"
+          className="flex flex-col"
+        >
+          {places.map(({ city, match, days }, i) => (
             <li
-              key={`${i}-${city}`}
-              className="flex min-h-tap items-center gap-2 border-b-hair border-border py-1 last:border-b-0"
+              key={keyOf(places, i)}
+              className="flex min-h-tap flex-wrap items-center gap-2 border-b-hair border-border py-1 last:border-b-0"
             >
-              <span className="min-w-0 flex-1 break-words text-t-body text-ink-hi">
+              <span
+                data-testid="destination-name"
+                className={`min-w-0 break-words text-t-body text-ink-hi ${schedule ? 'basis-full' : 'flex-1'}`}
+              >
                 {city}{' '}
                 <span className="text-t-sm text-ink-mid">
                   {match
@@ -233,20 +317,62 @@ export default function DestinationPicker({
                     : `Not found yet. No weather, map position or time zone until it is.${online ? '' : ' We look it up when you are online.'}`}
                 </span>
               </span>
-              <button
-                type="button"
-                aria-label={`Remove ${city}`}
-                onClick={() => remove(i)}
-                className="inline-flex min-h-tap min-w-tap shrink-0 items-center justify-center rounded-r1 text-ink-mid hover:text-ink-hi outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
+              {schedule && i < places.length - 1 && (
+                <>
+                  <label htmlFor={`${INPUT_ID}-days-${i}`} className="pr pr--lo">
+                    Days<span className="sr-only"> in {city}</span>
+                  </label>
+                  <input
+                    id={`${INPUT_ID}-days-${i}`}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={schedule.total > 0 ? schedule.total : undefined}
+                    value={days ?? ''}
+                    placeholder={schedule.rows[i].days?.toString()}
+                    onChange={(e) => setDays(i, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.preventDefault();
+                    }}
+                    aria-describedby={`${INPUT_ID}-when-${i}`}
+                    {...(i === problemRow && problemProps(`${INPUT_ID}-when-${i}`))}
+                    className="num min-h-tap w-20 rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 text-t-body text-ink-hi placeholder:text-ink-lo focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                  />
+                </>
+              )}
+              {schedule && (
+                <span
+                  id={`${INPUT_ID}-when-${i}`}
+                  data-testid="destination-when"
+                  className="grow basis-24 text-t-sm text-ink-mid empty:hidden"
+                >
+                  {schedule.rows[i].when}
+                </span>
+              )}
+              <span className="ml-auto flex shrink-0">
+                {places.length > 1 && (
+                  <button
+                    type="button"
+                    data-move
+                    aria-label={`Move ${city} up`}
+                    aria-disabled={i === 0 || undefined}
+                    onClick={() => moveUp(i)}
+                    className={`${ROW_BUTTON} aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:text-ink-mid`}
+                  >
+                    <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+                <button type="button" aria-label={`Remove ${city}`} onClick={() => remove(i)} className={ROW_BUTTON}>
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </span>
+              {i === problemRow && problem && <ProblemText text={problem.text} />}
             </li>
           ))}
         </ol>
       )}
       <p id={`${INPUT_ID}-hint`} className="text-t-sm text-ink-lo">
-        With several destinations, the trip dates are split evenly across them, in order.
+        {hint}
       </p>
       <p className="pr pr--lo">
         Place search by{' '}

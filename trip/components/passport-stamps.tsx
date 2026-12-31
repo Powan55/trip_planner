@@ -59,8 +59,8 @@ const RESERVED_FILTER = 'saturate(.16) brightness(.62)';
 
 /**
  * The three D-294 inks, and there is no fourth. Nepal and Japan carry the trip's own two; every
- * other country is stamped in the green. The trip's country labels come from
- * `countryLabelForDate` ('Nepal', 'Japan', 'USA'), and a hand-entered one is whatever the traveller
+ * other country is stamped in the green. The trip's countries come from
+ * `lib/visit-autocount.ts`, and a hand-entered one is whatever the traveller
  * typed, so the match folds case and whitespace exactly as `core/places/visited.ts` does.
  */
 function inkClass(country: string): string {

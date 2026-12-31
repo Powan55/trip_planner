@@ -20,17 +20,9 @@ import { withBasePath } from '@/lib/utils';
 // here so GL paint properties (which take raw colors, not Tailwind classes) stay in
 // one place.
 //
-// THE RULE FOR THIS OBJECT, because it is now deliberately half-swept:
-//   · SURFACES FOLLOW THE CANVAS. navy900 (the map's own background layer, the label
-//     halo, and the approx-marker fill/stroke) and navy800 (the popup and tooltip
-//     chrome) are re-valued with the rest of the app every time the ramp moves; leaving
-//     them behind frames the map in the retired palette. navy800 was once still
-//     '#111640' — a leftover from the blue field two palettes ago, older than the
-//     charcoal it outlived. navy700 is NOT re-valued because it has zero consumers;
-//     it is stale, harmless, and deletable by whoever next touches this object.
-//     Measured, since two of these are contrast pairs, at the re-cast ramp: gold400 on
-//     navy900 12.09 -> 12.30, white on the navy800 popup 16.45 -> 16.38, navy900 ink on
-//     a gold500 pin 8.79 -> 8.94. All three stay far above AA.
+// THE RULE FOR THIS OBJECT:
+//   · navy900 FOLLOWS --background. It is the map's own background layer, the label halo and
+//     the approx-marker fill/stroke, so leaving it behind frames the map in an old palette.
 //   · BRAND HUES ARE FROZEN. gold400/gold500/sakura400/himalaya500 are the map's own
 //     identity colours — route line, stop stroke, label halo, marker stroke, and the
 //     CATEGORY_COLOR pins below. They stay at the retired values until /map's palette
@@ -38,21 +30,8 @@ import { withBasePath } from '@/lib/utils';
 //     designing the route, so choosing new pin and route hues is that slice's call,
 //     not a token slice's. Moving one of these without the others is what produces a
 //     map whose line disagrees with its own legend.
-//
-//     D-334 is why that slice got easier rather than harder. While marigold was the
-//     interaction accent, THREE of the seven CATEGORY_COLOR pins collided with it —
-//     `Attraction` at 0.0 degrees of hue separation, `Cultural` at 4.1, `Restaurant`
-//     at 19.7 — so a pin and "this is pressable" were the same signal. The chrome
-//     accent is now volt (hue 192) and the closest of the seven is `Hotel` at 46.7,
-//     which clears the >= 30 degree rule with room. That rule is enforced for EVERY
-//     category by lib/__tests__/map-category-mirror.test.ts, which now reads the live
-//     accent out of globals.css instead of the hardcoded 189 that let the collision
-//     through. So the freeze is no longer hiding a defect — it is just an unfinished
-//     palette.
 export const BRAND = {
-  navy900: '#0A0818',
-  navy800: '#1C1948',
-  navy700: '#1a2050',
+  navy900: '#0E1B20',
   gold400: '#f0c760',
   gold500: '#d4a843',
   sakura400: '#f7a0b3',
@@ -83,14 +62,14 @@ const GROUND = {
   water: '#04030c',
   park: '#0f0d20',
   building: '#1f1c3d',
-  roadMinor: '#4a4766',
-  roadMajor: '#6b6890',
+  roadMinor: '#524f70',
+  roadMajor: '#726f98',
   motorway: '#8c89b0',
   rail: '#3d3a5a',
   border: '#5a5778',
   borderState: '#3d3a58',
-  label: '#b4b1c9',
-  labelDim: '#9a97b3',
+  label: '#c0bdd4',
+  labelDim: '#a5a2bd',
 } as const;
 
 const LATIN_NAME = ['get', 'name:latin'];

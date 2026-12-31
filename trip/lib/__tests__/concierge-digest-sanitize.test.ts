@@ -19,7 +19,7 @@ import { buildTripDigest, buildTripDescriptor } from '@/hooks/use-concierge-chat
 import { ITINERARY_STORAGE_KEY } from '../itinerary-storage';
 import { TRIP_DATES } from '@/core/dates';
 import { setActiveTripId } from '@/core/storage/gateway';
-import { setTripConfig, renameKnownTrip } from '@/core/trips/registry';
+import { applyRemoteTripMeta, setTripConfig } from '@/core/trips/registry';
 import type { DayPlan } from '../trip-data';
 import type { ItineraryCategory } from '../itinerary-category';
 
@@ -125,10 +125,10 @@ describe('buildTripDescriptor — the trip label is bounded in structure, not on
   });
 
   /** The label reaches the wire from the trip's meta doc, which any member of the trip writes;
-   *  `renameKnownTrip` trims the ends and keeps everything in the middle. */
+   *  `applyRemoteTripMeta` trims the ends and keeps everything in the middle. */
   function useCustomTrip(name: string) {
     setTripConfig('custom-iceland', CUSTOM);
-    renameKnownTrip('custom-iceland', name);
+    applyRemoteTripMeta('custom-iceland', { name });
     setActiveTripId('custom-iceland');
   }
 

@@ -321,12 +321,17 @@ describe('stored legs are cleaned', () => {
 });
 
 describe('the lifetime record', () => {
-  it('takes a country from a leg only when it is a real one', async () => {
-    const t = await load({ ...ANDES, legs: [ANDES.legs[0], { id: 'bo', name: 'Altiplano week', currency: 'BOB' }] });
+  it('takes a country from the stop, not from the leg\'s name', async () => {
+    const [lima, laPaz, cusco] = ANDES.stops;
+    const t = await load({
+      ...ANDES,
+      legs: [ANDES.legs[0], { id: 'bo', name: 'Altiplano week', currency: 'BOB' }],
+      stops: [{ ...lima, countryCode: 'PE' }, { ...laPaz, countryCode: 'BO' }, cusco],
+    });
     expect(t.allTripPlaces()).toEqual([
       { city: 'Lima', country: 'Peru' },
-      { city: 'La Paz', country: '' },
-      { city: 'Cusco', country: 'Peru' },
+      { city: 'La Paz', country: 'Bolivia' },
+      { city: 'Cusco', country: '' },
     ]);
   });
 });

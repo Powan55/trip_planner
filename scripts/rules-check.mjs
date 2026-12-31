@@ -1164,7 +1164,7 @@ async function replay(d, writes) {
       await runTransaction(d, async (tx) => {
         const r = doc(d, w.path);
         await tx.get(r);
-        if (w.op === 'tx.set') tx.set(r, decode(w.data));
+        if (w.op === 'tx.set') tx.set(r, decode(w.data), w.mergeFields ? { mergeFields: w.mergeFields } : {});
         else tx.update(r, decode(w.data));
       });
     } else if (w.op === 'batch') {

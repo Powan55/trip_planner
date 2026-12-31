@@ -24,4 +24,9 @@ describe('mapSubtitleFor', () => {
       'Attractions, food, photo spots, and hotels across Bali and Lombok — filter by category or overlay your own itinerary.',
     );
   });
+
+  it('lists three places with a comma and one "and"', () => {
+    const legs = ['Peru', 'Bolivia', 'Chile'].map((countryLabel) => ({ countryLabel }));
+    expect(mapSubtitleFor(legs, false)).toContain(' across Peru, Bolivia and Chile — ');
+  });
 });

@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from 'react';
 import { keyFor } from '@/core/storage/gateway';
-import { photosStoragePort } from '@/core/photos/storage';
+import { deletePhotoBlobs, photosStoragePort } from '@/core/photos/storage';
 import { createReactiveStore } from '@/hooks/create-reactive-store';
 import { defaultBlobStore } from '@/core/photos/blob-store';
 import { preparePhoto } from '@/core/photos/downscale';
@@ -46,7 +46,7 @@ export interface PhotosStore {
    * host journal entry / expense is unaffected. `altText` is required (a11y); `caption` optional.
    */
   addPhoto(owner: PhotoOwner, file: File | Blob, altText: string, caption?: string): Promise<AddPhotoResult>;
-  /** Remove a photo: drop its meta, then delete the blob. False (nothing deleted) when the index write is refused. */
+  /** Remove a photo: drop its meta, then delete the blob unless another trip names it. False (nothing deleted) when the index write is refused. */
   removePhoto(id: string): Promise<boolean>;
   /**
    * Re-point expense-owned photos `oldId → newId`: the sync-on expense Undo re-adds a
@@ -108,8 +108,13 @@ export function usePhotos(): PhotosStore {
     async (id: string) => {
       // Meta first: if the index write is refused, both meta and bytes stay intact. Photos are
       // device-only, so deleting the bytes while the index still names them is unrecoverable.
-      if (!commit((current) => removePhotoMeta(current, id))) return false;
-      await defaultBlobStore.delete(id);
+      let removed: PhotoMeta[] = [];
+      const ok = commit((current) => {
+        removed = current.filter((p) => p.id === id);
+        return removePhotoMeta(current, id);
+      });
+      if (!ok) return false;
+      await deletePhotoBlobs(removed);
       return true;
     },
     [commit],

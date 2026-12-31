@@ -2,8 +2,8 @@
 //
 // Sync Code suite. Two layers, mirroring trips-remote.test.ts:
 //
-//   A. PURE `mergeTripLists` (core/trips/registry.ts): additive union by id, name/config LWW by
-//      `updatedAt` (missing loses to present), DEFAULT pack excluded BOTH directions, malformed
+//   A. PURE `mergeTripLists` (core/trips/registry.ts): additive union by id, name LWW by the entry's
+//      `updatedAt` and config by its own (missing loses to present), DEFAULT pack excluded BOTH directions, malformed
 //      entries dropped, `localHadExtras` flag correctness.
 //   B. WIRED behavior of `pushTripList` / `subscribeTripList` (lib/trips-remote.ts) against a FAKE
 //      Firestore (SDK modules vi.mock'd): push writes the union to the exact doc path
@@ -184,16 +184,15 @@ describe('mergeTripLists — additive union + updatedAt LWW (Plan D6)', () => {
     expect(merged[0].name).toBe('a'); // declared field still comes from the local winner
   });
 
-  // A DECLARED field is not an "unknown key" — a remote config must not fill in behind a local
-  // winner that simply has none.
-  it('on a local-wins tie, a remote config does NOT fill in when local has none', () => {
+  // The config is decided on its own, and a missing one is older than any.
+  it('on a local-wins tie, a remote config fills in when local has none', () => {
     const localRow = meta('a', { updatedAt: 5 });
     const remoteRow = meta('a', {
       updatedAt: 5,
       config: { start: '2026-01-01', end: '2026-01-05', destinations: ['Tokyo'], vibe: 'chill', updatedAt: 1 },
     });
     const { merged } = mergeTripLists([localRow], [remoteRow], [], [], { keepUnknownKeys: true });
-    expect(merged[0].config).toBeUndefined();
+    expect(merged[0].config).toEqual(remoteRow.config);
   });
 
   it('rename LWW: the higher updatedAt wins in BOTH directions', () => {
@@ -219,7 +218,7 @@ describe('mergeTripLists — additive union + updatedAt LWW (Plan D6)', () => {
     expect(merged[0].joinedAt).toBe(42); // joinedAt is a per-device fact, never synced over
   });
 
-  it('config conflicts resolve by the same entry-level LWW', () => {
+  it('of two configs, the one with the later stamp of its own wins', () => {
     const cfg = (vibe: string, updatedAt: number) => ({
       start: '2027-01-01', end: '2027-01-10', destinations: ['X'], vibe, updatedAt,
     });

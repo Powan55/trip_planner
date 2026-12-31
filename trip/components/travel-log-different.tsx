@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { formatDateLong } from '@/core/dates';
+import { PLACEHOLDER_DATE } from '@/core/trips';
 import { getUserName } from '@/lib/identity';
 import { stampDone } from '@/lib/attribution';
 import { generateItemId } from '@/lib/item-id';
@@ -45,7 +46,7 @@ export default function TravelLogDifferent({ date }: { date: string }) {
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<ItineraryCategory>('sightseeing');
 
-  const dayLabel = formatDateLong(date);
+  const onDay = date === PLACEHOLDER_DATE ? '' : ` on ${formatDateLong(date)}`;
 
   const handleAdd = (title: string) => {
     // Mirror the custom-mode item shape (add-to-itinerary-dialog handleConfirm,: no
@@ -95,7 +96,7 @@ export default function TravelLogDifferent({ date }: { date: string }) {
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as ItineraryCategory)}
-              aria-label={`Category for what you logged on ${dayLabel}`}
+              aria-label={`Category for what you logged${onDay}`}
               data-testid="travel-log-different-category"
               className="min-h-tap w-full rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-overlay px-3 py-2 text-t-body text-ink-hi outline-none focus:ring-1 focus:ring-ring focus-visible:ring-2 focus-visible:ring-ring shrink-0 capitalize sm:w-40"
             >
@@ -107,7 +108,7 @@ export default function TravelLogDifferent({ date }: { date: string }) {
             </select>
 
             <QuickAddInput
-              label={`Log something you already did on ${dayLabel} — type a title, press Enter`}
+              label={`Log something you already did${onDay} — type a title, press Enter`}
               placeholder="e.g. Found a street market"
               testId="travel-log-different-input"
               onAdd={handleAdd}

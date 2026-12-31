@@ -297,7 +297,7 @@
     "as": "member",
     "writes": [
       {
-        "op": "set",
+        "op": "tx.set",
         "path": "trips/$TRIP/meta/info",
         "data": {
           "name": "Nepal x Japan",
@@ -314,6 +314,32 @@
             "currency": "NPR"
           }
         }
+      }
+    ]
+  },
+  {
+    "name": "meta/info edited config only (pushTripMeta)",
+    "as": "member",
+    "writes": [
+      {
+        "op": "tx.set",
+        "path": "trips/$TRIP/meta/info",
+        "data": {
+          "config": {
+            "start": "2026-12-09",
+            "end": "2027-01-09",
+            "destinations": [
+              "Kathmandu",
+              "Tokyo"
+            ],
+            "vibe": "city",
+            "updatedAt": 1796785200000,
+            "currency": "NPR"
+          }
+        },
+        "mergeFields": [
+          "config"
+        ]
       }
     ]
   },
