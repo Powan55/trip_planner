@@ -177,9 +177,6 @@ export default function TravelDatePicker() {
 
   const selectedDate = resolution.date;
 
-  // The leg the whole day subtree is read against. `--now` resolves off this one attribute, so
-  // every country-aware mark below (cells, chips, the running head's leg field) follows the
-  // picked day rather than being repainted per component.
   const leg = getCountryForDate(selectedDate);
 
   return (

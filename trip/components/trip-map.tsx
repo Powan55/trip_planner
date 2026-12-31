@@ -1148,7 +1148,8 @@ const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
     }
     if (map.getLayer('itin-stop')) {
       map.setPaintProperty('itin-stop', 'circle-radius', casePaint(17, 12));
-      map.setPaintProperty('itin-stop', 'circle-stroke-color', casePaint(trip, BRAND.navy900));
+      // An approximate stop is hollow: its ring is all that sets it apart from an exact one.
+      map.setPaintProperty('itin-stop', 'circle-stroke-color', casePaint(BRAND.white, ['case', ['get', 'approx'], trip, BRAND.navy900]));
       map.setPaintProperty('itin-stop', 'circle-stroke-width', casePaint(3, 2));
     }
   }, [highlightId, mapReady, routeStops]);

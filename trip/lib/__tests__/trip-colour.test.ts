@@ -7,9 +7,9 @@ const docs = new Map<string, Data>();
 const writes: { path: string; data: Data }[] = [];
 let online = true;
 
-function write(ref: { path: string }, data: Data, opts?: { merge?: boolean }): void {
+function write(ref: { path: string }, data: Data, opts?: { merge?: boolean; mergeFields?: string[] }): void {
   writes.push({ path: ref.path, data: clone(data) });
-  docs.set(ref.path, opts?.merge ? { ...docs.get(ref.path), ...clone(data) } : clone(data));
+  docs.set(ref.path, opts?.merge || opts?.mergeFields ? { ...docs.get(ref.path), ...clone(data) } : clone(data));
 }
 const snapshot = (ref: { path: string }) => ({ exists: () => docs.has(ref.path), data: () => clone(docs.get(ref.path)) });
 const fs = {
@@ -148,7 +148,7 @@ describe('a name this version does not know', () => {
     await flushPendingTripSync();
     expect(writes).toHaveLength(1);
     expect(writes[0]).toMatchObject({ path: META, data: { name: 'Peru' } });
-    expect(writes[0].data.config).toEqual(STORED);
+    expect(docs.get(META)!.config).toEqual(STORED);
   });
 
   it('is sent as it is by the trip-list merge, whichever side holds the trip', async () => {

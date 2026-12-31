@@ -69,9 +69,7 @@ export default function HomeJourneyBar() {
           ))}
         </div>
 
-        {/* The route. `data-leg` is what colours the spine node, and it is the pack's own leg
-            id, so a single-leg custom trip gets `.strip--one` and one honest spine rather than
-            a Nepal/Japan gradient it does not have. Every stop is STRUCK — these legs are
+        {/* The route. A single-leg custom trip gets `.strip--one` and one honest spine. Every stop is STRUCK — these legs are
             ticketed (four journeys, eleven segments); an unbooked one would take `data-open`
             and draw hollow. */}
         <ol className={`strip mt-4${legs.length === 1 ? ' strip--one' : ''}`}>

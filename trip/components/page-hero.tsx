@@ -23,8 +23,8 @@ import { cn } from '@/lib/utils';
  * THE ACCENT PER ROUTE, and every one of them is a token from `globals.css` — no
  * component in this file names a colour of its own:
  *
- *   /guides   --coral    | /nepal   --np-b (with the country gradient on the h1)
- *   /map      --marigold | /japan   --jp-a (with the country gradient on the h1)
+ *   /guides   --coral    | /nepal   --np-b (with the trip's colour on the h1)
+ *   /map      --marigold | /japan   --jp-a (with the trip's colour on the h1)
  *   /journal  --violet   | /flights --mint
  *
  * THE RULE IS THAT A PAGE IDENTITY MAY NOT BE THE CHROME ACCENT — a route that claims the
