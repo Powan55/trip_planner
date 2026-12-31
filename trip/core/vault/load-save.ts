@@ -24,7 +24,7 @@ import {
   CURRENT_ITINERARY_VERSION,
   runItineraryMigrations,
 } from './migrations';
-import { isQuotaError, notifyQuotaExceeded, readString, writeString } from '@/core/storage/gateway';
+import { backing, isQuotaError, notifyQuotaExceeded, readString, writeString } from '@/core/storage/gateway';
 import { QUARANTINE_MAX_CHARS } from './compression';
 
 /**
@@ -126,7 +126,7 @@ export function loadItinerary(config: VaultConfig): DayPlan[] {
 
   let raw: string | null;
   try {
-    raw = window.localStorage.getItem(storageKey);
+    raw = backing('local')!.getItem(storageKey);
   } catch {
     // Storage unreadable entirely — nothing to quarantine (no raw value read).
     return fallback;
@@ -192,7 +192,7 @@ export function saveItinerary(plans: DayPlan[], config: VaultConfig): boolean {
   const nowISO = config.nowISO ?? defaultNowISO;
   const envelope = makeEnvelope(CURRENT_ITINERARY_VERSION, plans, nowISO());
   try {
-    const existing = window.localStorage.getItem(storageKey);
+    const existing = backing('local')!.getItem(storageKey);
     const stored = existing === null ? null : detectVersion(JSON.parse(existing));
     if (stored !== null && stored > CURRENT_ITINERARY_VERSION) {
       console.warn(
@@ -204,7 +204,7 @@ export function saveItinerary(plans: DayPlan[], config: VaultConfig): boolean {
     // unreadable or unparseable existing value: fall through to the normal write
   }
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify(envelope));
+    backing('local')!.setItem(storageKey, JSON.stringify(envelope));
     return true;
   } catch (err) {
     // Behavior unchanged (degrade quietly — never throw), but surface the reason so a lost save
@@ -228,7 +228,7 @@ export function hasStoredItinerary(config: VaultConfig): boolean {
   const { storageKey } = config;
   if (typeof window === 'undefined') return false;
   try {
-    return window.localStorage.getItem(storageKey) !== null;
+    return backing('local')!.getItem(storageKey) !== null;
   } catch {
     return false;
   }

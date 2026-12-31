@@ -31,6 +31,8 @@
 // error string, no thrown `TypeError`, and the trip search keeps working through all of them:
 // this app is used on foreign mobile data, where the failure path is the normal path.
 
+import { isDemo } from '@/core/storage/gateway';
+
 /** One resolved world place. Coordinates only — this is NOT a `MapMarker` and never becomes one:
  *  a place outside the trip has no curated `country`/`area`/`description` to honestly claim. */
 export interface WorldPlace {
@@ -47,7 +49,7 @@ export interface WorldPlace {
 }
 
 /** Why a world lookup produced nothing. Each maps to one sentence in `WORLD_SEARCH_MESSAGES`. */
-export type WorldSearchFailure = 'offline' | 'rate-limited' | 'failed';
+export type WorldSearchFailure = 'offline' | 'rate-limited' | 'failed' | 'demo';
 
 export type WorldSearchOutcome =
   | { status: 'ok'; places: WorldPlace[] }
@@ -66,6 +68,7 @@ export const WORLD_SEARCH_MESSAGES: Record<WorldSearchFailure, string> = {
     'The worldwide place lookup is busy right now. Wait a moment and search again — everything on your trip still searches.',
   failed:
     "Couldn't reach the worldwide place lookup. Everything on your trip still searches.",
+  demo: 'Searching the world is off in the demo. Everything on this trip still searches.',
 };
 
 export const NOMINATIM_SEARCH_URL = 'https://nominatim.openstreetmap.org/search';
@@ -209,6 +212,7 @@ export async function searchWorldPlaces(
 ): Promise<WorldSearchOutcome> {
   const key = normalize(query);
   if (!key) return { status: 'ok', places: [] };
+  if (isDemo()) return { status: 'demo' };
 
   const cached = resultCache.get(key);
   if (cached) return { status: 'ok', places: cached };

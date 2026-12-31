@@ -8,7 +8,19 @@
 // pattern, same tree positions in the layout.
 import dynamic from 'next/dynamic';
 import { openPalette, isPaletteMounted } from '@/lib/palette-open';
+import { isDemo } from '@/core/storage/gateway';
 import { isRemoteConfigured } from '@/lib/firebase-config';
+
+// The demo trip sends nothing to other sites, map tiles aside. AbortError, because any other failure
+// reads as being offline (hooks/use-online.ts).
+if (typeof window !== 'undefined' && isDemo()) {
+  const send = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const { origin } = new URL(input instanceof Request ? input.url : input, window.location.href);
+    if (origin === window.location.origin || origin === 'https://tiles.openfreemap.org') return send(input, init);
+    throw new DOMException('Off in the demo', 'AbortError');
+  };
+}
 
 // D-598: once per page load, put the default pack on the account's shared trip. Outside the
 // itinerary provider so a re-mount can't run it twice.
