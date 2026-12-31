@@ -5462,7 +5462,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Which theme people get.** Dark, until every screen is converted. Light is used only if the stored value (key 59) says so. Nothing in the app writes it, and the phone's setting is ignored. After that the switch opens and follows the phone unless the person chooses. Dark is also what a missing or damaged value gives.
 
-**Trip colour.** Nothing writes one yet, so every trip shows the calculated colour. The name is stored on the trip as `colour`, never the colour value. A trip without one, or with a name this version does not know, shows a colour worked out from its id: the same on every device, and never written back. An unknown name is kept as it is. The order of the seven names and that calculation do not change, because old trips depend on them. Colour is never the only label.
+**Trip colour.** A new trip gets the colour that has gone unused longest, in its first write. The name is stored on the trip as `colour`, never the colour value. A trip without one, or with a name this version does not know, shows a colour worked out from its id: the same on every device, and never written back. An unknown name is kept as it is. The order of the seven names and that calculation do not change, because old trips depend on them. Colour is never the only label.
 
 **First paint.** The theme is set by the inline script `next-themes` already adds, before the page is drawn. The content policy does not change.
 
@@ -5532,7 +5532,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** two countries must share one budget, or a typed place needs its own country.
 
-### D-925 · Amends D-600, D-693, D-880, D-905, D-906; cites D-316, D-908, D-916, D-924 · A trip's name and its config are compared separately, and its dates can be changed after it is made (issue #1225, 2026-12-31)
+### D-925 · Amends D-600, D-693, D-880, D-905, D-906; cites D-316, D-908, D-916, D-922, D-924 · A trip's name and its config are compared separately, and its dates, places and currencies can be changed after it is made (issue #1225, 2026-12-31)
 
 **Who wins.** A trip's name and its config are compared separately: the name by the entry's `updatedAt`, the config by its own. This holds for the shared trip document, the synced trip list and a retried push. An edit stamps only the config, with a time later than the one it replaces, so a rename on one device and a date change on another both survive. The config is one unit: of two edits the later one wins whole. A tie keeps the local copy, and a missing config is older than any.
 
@@ -5546,11 +5546,15 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Plans.** Changing dates never deletes a day or a plan. When the start moves, the person chooses whether the plans move too; the box starts ticked if the trip keeps its length. All dated plans then move by the same number of days, with the last night of a stay. Plans outside the dates are listed on the Plan page and can be moved from there. Setting dates on a trip without any puts its plans without a day on the first day, along with this device's map anchors and shared links. Removing the dates leaves the plans on their days. Only the device that saves moves plans, because two would make two copies. Expenses, journal entries and photos keep their dates.
 
+**Places and money.** A place that stays keeps its money section. A new place uses its country's section, or gets a new one. A section without a place is removed only if it holds no expense and no budget; otherwise it stays and the form says so. A place that is picked again moves to its new country's section and keeps its days. A typed place put first goes to the first section still in use. A place added at the end shares the days of the last one. Section ids are still never renamed or reused, `main` included.
+
+**Currency.** Before a section changes currency, its expenses without a stored one get the old code. Its budgets are converted at the rate in use, which is shown first. Without a rate the change is refused.
+
 **City per day.** On every trip people make, a day's city and section now come from the stops, not only on trips with several sections.
 
-**Why.** One stamp for name and config meant that a rename from an old copy restored old dates for everyone.
+**Why.** One stamp for name and config meant that a rename from an old copy restored old dates for everyone. Money and plans are stored apart from the trip, so a change of dates or places has to leave them readable without rewriting them on every device.
 
-**Limits.** Of two config edits made offline at the same time, the later one wins whole. Two people moving the plans at the same moment get each plan twice. A calendar file exported earlier is not updated.
+**Limits.** Of two config edits made offline at the same time, the later one wins whole. Two people moving the plans at the same moment get each plan twice. A calendar file exported earlier is not updated. A section only the other person added turns into unassigned money. Until this device has loaded the trip's money, every section is kept and no currency can be changed; after that, a section counts as empty when this device knows of no money in it. A phone that logs an expense and types a budget before its first load counts as loaded. If the later of two edits does not know of a currency change, the old currency comes back but the budgets stay converted. If a currency change arrives before the expenses it marked, those show under the new code until they arrive, and editing one then keeps that code. A page opened before a currency change shows budgets under the old code until it is reloaded.
 
 **Changes if:** two people often edit the same trip at once.
 

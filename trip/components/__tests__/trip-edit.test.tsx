@@ -25,6 +25,8 @@ vi.mock('@/lib/itinerary-ports', async (original) => ({
   ...(await original<typeof import('@/lib/itinerary-ports')>()),
   itinerarySyncPort: { push: async () => void remote.planPushes++, subscribe: () => () => {}, isConfigured: () => remote.on },
 }));
+vi.mock('@/lib/expenses-ports', () => ({ expensesSyncPort: { push: async () => {} } }));
+vi.mock('@/lib/budget-ports', () => ({ budgetSyncPort: { push: async () => {} } }));
 vi.mock('@/components/itinerary-provider', async () => {
   const { useItinerary } = await import('@/hooks/use-itinerary');
   return { useItineraryContext: useItinerary };
@@ -73,6 +75,9 @@ async function page() {
     dates: await import('@/core/dates'),
     ...(await import('@/lib/itinerary-storage')),
     ...(await import('@/core/share/storage')),
+    ...(await import('@/core/budget/storage')),
+    ...(await import('@/core/budget/model')),
+    ...(await import('@/core/budget/expenses')),
   };
 }
 let now: Awaited<ReturnType<typeof page>>;
@@ -309,13 +314,330 @@ describe('new dates', { timeout: 30_000 }, () => {
   });
 });
 
+describe('new places and currencies', { timeout: 30_000 }, () => {
+  const found = (name: string, country_code: string, timezone: string, latitude: number, longitude: number) => ({
+    name, country_code, timezone, latitude, longitude, feature_code: 'PPL',
+  });
+  const PLACES: Record<string, unknown> = {
+    Lima: found('Lima', 'PE', 'America/Lima', -12.04, -77.03),
+    'La Paz': found('La Paz', 'BO', 'America/La_Paz', -16.5, -68.15),
+    Cusco: found('Cusco', 'PE', 'America/Lima', -13.53, -71.97),
+    Santiago: found('Santiago', 'CL', 'America/Santiago', -33.46, -70.65),
+    Queenstown: found('Queenstown', 'NZ', 'Pacific/Auckland', -45.03, 168.66),
+  };
+  const RATES: Record<string, number> = { PEN: 3.7, BOB: 6.9, CLP: 950, EUR: 0.9 };
+  let rates = true;
+  beforeEach(() => {
+    rates = true;
+    vi.stubGlobal('fetch', async (url: string) => {
+      const name = new URL(url).searchParams.get('name');
+      if (url.includes('frankfurter')) {
+        if (!rates) throw new Error('offline');
+        return Response.json(Object.entries(RATES).map(([quote, rate]) => ({ base: 'USD', quote, rate, date: '2026-12-26' })));
+      }
+      return Response.json({ results: PLACES[name!] ? [PLACES[name!]] : [] });
+    });
+  });
+
+  /** These places over nine days, as the create form stores them. */
+  async function made(...cities: string[]): Promise<TripConfigBlock> {
+    const { draftConfig } = await import('@/lib/trip-draft');
+    const { parsePlaces } = await import('@/lib/city-geocode');
+    const places = cities.map((city) => ({ city, match: parsePlaces({ results: PLACES[city] ? [PLACES[city]] : [] })[0] }));
+    return draftConfig({ undated: false, start: '2027-05-01', end: '2027-05-09', places, text: '', currencies: {} }, 'none');
+  }
+  const expense = (id: string, leg: string, amount: number, currency?: string) => ({
+    id, leg, amount, category: 'food', createdAt: 't', ...(currency ? { currency } : {}),
+  });
+  type Money = { rows?: ReturnType<typeof expense>[]; legBudgets?: Record<string, number>; categoryBudgets?: object };
+  /** The editor, open on this trip with this money. */
+  async function edit(trip: TripConfigBlock, { rows = [], ...budget }: Money = {}) {
+    await open(trip);
+    await act(async () => {
+      now.saveExpenses(rows);
+      now.saveBudget(now.normalizeModel({ homeCurrency: 'USD', ...budget }));
+      window.dispatchEvent(new CustomEvent('expenses:changed'));
+      window.dispatchEvent(new CustomEvent('budget:changed'));
+    });
+    await click('trips-hub-edit-dates');
+  }
+  const until = (check: () => void) =>
+    vi.waitFor(async () => {
+      await act(async () => {});
+      check();
+    });
+  const box = () => at('trips-hub-create-destinations');
+  const press = (key: string) =>
+    act(async () => void box().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })));
+  async function pick(city: string) {
+    await act(async () => box().focus());
+    await fill('trips-hub-create-destinations', city);
+    await until(() => expect(document.querySelector('[role="option"]')).not.toBeNull());
+    await press('ArrowDown');
+    await press('Enter');
+  }
+  const remove = (city: string) => act(async () => document.querySelector<HTMLElement>(`[aria-label="Remove ${city}"]`)!.click());
+  const currencies = () => [...document.querySelectorAll('select')].map((s) => [s.labels![0].textContent, s.value]);
+  const choose = (id: string, value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(at(id), value);
+      at(id).dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  const FIRST = 'trips-hub-create-currency';
+  const text = (id: string) => at(id).textContent;
+  const names = () => [...document.querySelectorAll('[data-testid="destination-name"]')].map((el) => el.textContent);
+  const spent = (p = now, r = { ...RATES }) => p.rollUp(p.loadBudget(), p.expensesToSpent(p.loadExpenses(), r), r);
+
+  it('a country more and another currency: opened again, every day, section and total is right', async () => {
+    const trip = await made('Lima', 'La Paz', 'Cusco');
+    const bolivia = trip.legs![1].id;
+    await edit(trip, {
+      rows: [expense('old', 'main', 37), expense('new', 'main', 74, 'PEN'), expense('b', bolivia, 69)],
+      legBudgets: { main: 1000, [bolivia]: 690 },
+      categoryBudgets: { main: { food: 370, hotel: 74 } },
+    });
+    const was = spent();
+    expect([was.totalSpentHome, was.legs[0].spentHome]).toEqual([40, 30]);
+
+    await pick('Santiago');
+    expect(currencies()).toEqual([['Peru', 'PEN'], ['Bolivia', 'BOB'], ['Chile', 'CLP']]);
+    await choose(FIRST, 'USD');
+    await until(() =>
+      expect(text(`${FIRST}-note`)).toBe(
+        'The budget of 1,000 PEN becomes 270.27 USD, at the rate of 26 Dec 2026. 2 category budgets are converted too.',
+      ),
+    );
+    const stored = await saved();
+    const chile = stored.legs![2].id;
+    expect(remote.pushed.at(-1)).toMatchObject([ID, { config: stored }]);
+    expect(plans()).toEqual(AS_SEEDED);
+
+    now = await page();
+    const { buildDayShells, getActiveTrip } = await import('@/core/trips');
+    expect(buildDayShells(getActiveTrip()).map((d) => `${d.date.slice(8)} ${d.city} ${d.country}`)).toEqual([
+      '01 Lima main', '02 Lima main', '03 Lima main',
+      `04 La Paz ${bolivia}`, `05 La Paz ${bolivia}`, `06 La Paz ${bolivia}`,
+      '07 Cusco main', `08 Santiago ${chile}`, `09 Santiago ${chile}`,
+    ]);
+    expect(now.dates.getCityForDate('2027-05-09')).toBe('Santiago');
+    expect(now.LEGS.map((l) => [l, now.legCurrency(l)])).toEqual([['main', 'USD'], [bolivia, 'BOB'], [chile, 'CLP']]);
+    expect(now.loadExpenses().map((e) => [e.id, e.currency])).toEqual([['old', 'PEN'], ['new', 'PEN'], ['b', undefined]]);
+    const after = spent();
+    expect(after.totalSpentHome).toBeCloseTo(40, 6);
+    expect(after).not.toHaveProperty('unassignedSpentHome');
+    expect(after.legs[0]).toMatchObject({ budgetLocal: 270.27, currency: 'USD' });
+    expect(after.legs[0].categories.map((c) => [c.category, c.budgetLocal])).toEqual([['food', 100], ['hotel', 20]]);
+    expect(after.legs[1]).toEqual(was.legs[1]);
+  });
+
+  it.each([
+    ['an expense', (leg: string) => ({ rows: [expense('b', leg, 69)] })],
+    ['a budget', (leg: string) => ({ legBudgets: { [leg]: 690 } })],
+    ['a category budget', (leg: string) => ({ categoryBudgets: { [leg]: { food: 5 } } })],
+  ])('a country that is removed stays in Money with %s', async (_label, money) => {
+    const trip = await made('Lima', 'La Paz', 'Cusco');
+    await edit(trip, money(trip.legs![1].id));
+    expect(text('trip-edit-stays')).toBe('');
+    await remove('La Paz');
+    expect(text('trip-edit-stays')).toBe('Bolivia stays in Money because it has expenses or a budget.');
+    expect(currencies()).toEqual([['Peru', 'PEN']]);
+    const stored = await saved();
+    expect(stored.legs).toEqual(trip.legs);
+    expect(stored.stops!.map((s) => s.legId)).toEqual(['main', 'main']);
+    const was = spent();
+    now = await page();
+    expect(spent()).toEqual(was);
+  });
+
+  it('a country that is removed without money is gone, unless some arrives before the save', async () => {
+    const trip = await made('Lima', 'La Paz', 'Cusco');
+    const bolivia = trip.legs![1].id;
+    await edit(trip);
+    await remove('La Paz');
+    expect(text('trip-edit-stays')).toBe('');
+    remote.meta = async () => void now.saveExpenses([expense('b', bolivia, 69)] as never);
+    expect((await saved()).legs).toEqual(trip.legs);
+
+    act(() => root!.unmount());
+    loc.assign.mockClear();
+    localStorage.removeItem('tripPlannerKnownTrips');
+    remote.meta = async () => undefined;
+    await edit(trip);
+    await remove('La Paz');
+    expect((await saved()).legs).toEqual([trip.legs![0]]);
+  });
+
+  it('a new currency is refused without a rate, under its field, and goes through without a budget', async () => {
+    rates = false;
+    const trip = await made('Lima', 'Cusco');
+    await edit(trip, { rows: [expense('old', 'main', 37)], legBudgets: { main: 1000 } });
+    const before = JSON.stringify([config(), now.loadExpenses(), now.loadBudget()]);
+    await choose(FIRST, 'EUR');
+    const refusal =
+      'There is no rate between PEN and EUR yet. Go online and try again, or clear this country’s budget first.';
+    await until(() => expect(text(`${FIRST}-note`)).toBe(refusal));
+    await save();
+    expect(problem()).toBe(refusal);
+    expect(document.activeElement).toBe(at(FIRST));
+    expect(at(FIRST).getAttribute('aria-describedby')).toContain('trips-hub-create-problem');
+    expect(JSON.stringify([config(), now.loadExpenses(), now.loadBudget()])).toBe(before);
+    expect(loc.assign).not.toHaveBeenCalled();
+
+    await act(async () => {
+      now.saveBudget(now.DEFAULT_BUDGET);
+      window.dispatchEvent(new CustomEvent('budget:changed'));
+    });
+    expect((await saved()).currency).toBe('EUR');
+    expect(now.loadExpenses()[0].currency).toBe('PEN');
+  });
+
+  describe('while the money of the trip has not loaded', () => {
+    const NOT_LOADED = 'The money of this trip has not loaded yet. Go online and try again.';
+    const arrive = () => {
+      now.saveExpenses([expense('old', 'main', 37)] as never);
+      now.saveBudget(now.normalizeModel({ legBudgets: { main: 1000 } }));
+      window.dispatchEvent(new CustomEvent('expenses:changed'));
+      window.dispatchEvent(new CustomEvent('budget:changed'));
+    };
+
+    it('a new currency is refused, also on the device that made the trip, and goes through once it has', async () => {
+      await open(await made('Lima', 'La Paz'));
+      now.gateway.markTripCreatedHere(ID);
+      const before = [config(), [now.expensesStoragePort.has(), now.budgetStoragePort.has()]];
+      expect(before[1]).toEqual([false, false]);
+      await click('trips-hub-edit-dates');
+      await choose(FIRST, 'USD');
+      expect(text(`${FIRST}-note`)).toBe(NOT_LOADED);
+      await save();
+      expect(problem()).toBe(NOT_LOADED);
+      expect(document.activeElement).toBe(at(FIRST));
+      expect([config(), [now.expensesStoragePort.has(), now.budgetStoragePort.has()]]).toEqual(before);
+      expect(remote.pushed).toEqual([]);
+
+      // Only the expenses are not enough.
+      await act(async () => {
+        now.saveExpenses([]);
+        window.dispatchEvent(new CustomEvent('expenses:changed'));
+      });
+      await save();
+      expect(problem()).toBe(NOT_LOADED);
+
+      await act(async () => arrive());
+      await choose(FIRST, 'USD');
+      await until(() => expect(text(`${FIRST}-note`)).toContain('becomes 270.27 USD'));
+      expect((await saved()).currency).toBe('USD');
+      expect(now.loadExpenses()[0].currency).toBe('PEN');
+      expect(now.loadBudget().legBudgets.main).toBe(270.27);
+    });
+
+    it('is judged when it is saved, not when it was shown', async () => {
+      await open(await made('Lima', 'La Paz'));
+      await click('trips-hub-edit-dates');
+      await fill('trips-hub-create-end', '2027-05-10');
+      await remove('La Paz');
+      expect(text('trip-edit-stays')).toContain('Bolivia stays in Money');
+      remote.meta = async () => arrive();
+      expect((await saved()).legs!.map((l) => l.name)).toEqual(['Peru']);
+    });
+
+    it('a country that is removed keeps its section, with sections or without', async () => {
+      const trip = await made('Lima', 'La Paz');
+      await open(trip);
+      await click('trips-hub-edit-dates');
+      await remove('La Paz');
+      expect((await saved()).legs).toEqual(trip.legs);
+
+      act(() => root!.unmount());
+      loc.assign.mockClear();
+      localStorage.removeItem('tripPlannerKnownTrips');
+      await open(await made('Lima'));
+      await click('trips-hub-edit-dates');
+      await remove('Lima');
+      await pick('Santiago');
+      expect((await saved()).legs!.map((l) => [l.name, l.currency])).toEqual([['Peru', 'PEN'], ['Chile', 'CLP']]);
+    });
+
+    it('a trip that does not sync has nothing to wait for', async () => {
+      remote.on = false;
+      await open(await made('Lima'));
+      await click('trips-hub-edit-dates');
+      await choose(FIRST, 'USD');
+      expect((await saved()).currency).toBe('USD');
+    });
+  });
+
+  it.each(['expenses', 'budget'])('storage has no room for the %s: the trip keeps its currency', async (slot) => {
+    const trip = await made('Lima', 'Cusco');
+    await edit(trip, { rows: [expense('old', 'main', 37)], legBudgets: { main: 1000 } });
+    await choose(FIRST, 'USD');
+    await until(() => expect(text(`${FIRST}-note`)).toContain('270.27 USD'));
+    const was = [config(), now.loadBudget(), spent()];
+    const write = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key.endsWith(`:${slot}`)) throw new Error('QuotaExceededError');
+      write.call(this, key, value);
+    });
+    await save();
+    expect(problem()).toBe('Could not save. Please try again.');
+    expect([config(), now.loadBudget(), spent()]).toEqual(was);
+    expect(remote.pushed).toEqual([]);
+    expect(loc.assign).not.toHaveBeenCalled();
+  });
+
+  it('a place that was only a guess is filled in when it is picked again', async () => {
+    const trip = await made('Lima', 'Queenstown');
+    const { legs: _legs, ...one } = trip;
+    const guess = {
+      ...one,
+      cityCoords: { ...trip.cityCoords, Queenstown: { latitude: -31.9, longitude: 26.88 } },
+      stops: [trip.stops![0], { date: '2027-05-05', city: 'Queenstown', note: 'kept' }].map(({ ...s }) => (delete (s as { legId?: string }).legId, s)),
+    };
+    await edit(guess as TripConfigBlock);
+    expect(names()).toEqual(['Lima Peru', 'Queenstown Best guess. Search for it again to set its country and time zone.']);
+    await pick('Queenstown');
+    expect(names()).toEqual(['Lima Peru', 'Queenstown New Zealand']);
+    expect(text('destination-status')).toBe('Found Queenstown.');
+    const stored = await saved();
+    expect(stored.stops![1]).toEqual({
+      date: '2027-05-05', city: 'Queenstown', legId: stored.legs![1].id, tz: 'Pacific/Auckland', countryCode: 'NZ', lat: -45.03, lng: 168.66, note: 'kept',
+    });
+    expect(stored.cityCoords!.Queenstown).toEqual({ latitude: -45.03, longitude: 168.66 });
+    expect(stored.legs!.map((l) => l.name)).toEqual(['Peru', 'New Zealand']);
+  });
+
+  it('a place still in the box counts, shares the days of the last one, and one there already keeps its name', async () => {
+    await edit(await made('Lima', 'Cusco'));
+    await pick('Lima');
+    expect(names()).toEqual(['Lima Peru', 'Cusco Peru', 'Lima Peru']);
+    await fill('trips-hub-create-destinations', 'Nowhereville');
+    const stored = await saved();
+    expect(stored.stops!.map((s) => [s.date, s.city])).toEqual([
+      ['2027-05-01', 'Lima'], ['2027-05-05', 'Cusco'], ['2027-05-06', 'Lima'], ['2027-05-08', 'Nowhereville'],
+    ]);
+    expect(stored).not.toHaveProperty('legs');
+  });
+
+  it('an edit gives a trip no colour it did not have, and keeps the one it has', async () => {
+    const trip = await made('Lima', 'Cusco');
+    await edit(trip);
+    await remove('Cusco');
+    expect(await saved()).not.toHaveProperty('colour');
+    act(() => root!.unmount());
+    localStorage.removeItem('tripPlannerKnownTrips');
+    loc.assign.mockClear();
+    await edit({ ...trip, colour: 'coral-9' });
+    await remove('Cusco');
+    expect((await saved()).colour).toBe('coral-9');
+  });
+});
+
 describe('a save that must not go through', { timeout: 30_000 }, () => {
   it('nothing changed: nothing is written, and focus returns to the button', async () => {
     await open(ANDES);
     const before = JSON.stringify(localStorage);
     remote.meta = vi.fn(async () => undefined);
     await click('trips-hub-edit-dates');
-    expect(document.activeElement?.textContent).toBe('Edit dates');
+    expect(document.activeElement?.textContent).toBe('Edit trip');
     expect(document.activeElement?.tagName).toBe('H3');
     expect(at('trips-hub-create')).toBeNull();
     await dates('2027-05-02', '2027-05-10');
@@ -337,7 +659,7 @@ describe('a save that must not go through', { timeout: 30_000 }, () => {
     await dates('2027-05-11', '2027-05-19');
     await save();
     expect(problem()).toBe(
-      'Someone changed this trip while you were editing. Their dates are shown now. Check them and save again.',
+      'Someone changed this trip while you were editing. Their dates and places are shown now. Check them and save again.',
     );
     expect([at('trips-hub-create-start').value, at('trips-hub-create-end').value]).toEqual(['2027-05-01', '2027-05-12']);
     expect(config()).toEqual(theirs);
@@ -362,6 +684,26 @@ describe('a save that must not go through', { timeout: 30_000 }, () => {
     await save();
     await click('trip-edit-cancel');
     expect(loc.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('a change that is taken back is none, also with a country that is only there for its money', async () => {
+    await open({ ...ANDES, destinations: ['Lima'], stops: [ANDES.stops![0]] });
+    await act(async () => {
+      now.saveBudget(now.normalizeModel({ legBudgets: { bo: 690 } }));
+      window.dispatchEvent(new CustomEvent('budget:changed'));
+    });
+    const before = config();
+    await click('trips-hub-edit-dates');
+    for (const value of ['USD', 'PEN']) {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(at('trips-hub-create-currency'), value);
+        at('trips-hub-create-currency').dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
+    await save();
+    expect(at('trip-edit')).toBeNull();
+    expect(config()).toEqual(before);
+    expect(remote.pushed).toEqual([]);
   });
 
   it('storage is full: nothing changed', async () => {

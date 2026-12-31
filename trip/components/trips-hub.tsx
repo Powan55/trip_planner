@@ -23,6 +23,7 @@ import {
   type TripConfigBlock,
 } from '@/core/trips/registry';
 import { VIBES, NO_VIBE } from '@/core/trips/custom';
+import { nextTripColour } from '@/core/trips/colour';
 import { firstChars } from '@/core/text';
 import { formatDateLong } from '@/core/dates/trip-dates';
 import {
@@ -120,7 +121,7 @@ export default function TripsHub() {
   const { traveler } = useActiveTraveler();
   const [trips, setTrips] = useState<TripMeta[] | null>(null);
   const [activeId, setActiveId] = useState<string>(DEFAULT_TRIP_ID);
-  /** The current trip's config while its dates are edited. */
+  /** The current trip's config while it is edited. */
   const [editing, setEditing] = useState<TripConfigBlock | null>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -298,7 +299,10 @@ export default function TripsHub() {
     }
     const failed = { field: 'form', text: 'Could not create the trip. Please try again.' };
     // Cleaned before anything is written, and pushed as stored.
-    const config = sanitizeTripConfig(draftConfig(draft, createVibe || NO_VIBE));
+    const config = sanitizeTripConfig({
+      ...draftConfig(draft, createVibe || NO_VIBE),
+      colour: nextTripColour(listKnownTrips()),
+    });
     if (!config) return setProblem(failed);
     setProblem(null);
     const id = crypto.randomUUID();
@@ -506,7 +510,7 @@ export default function TripsHub() {
                           className="btn btn--2 px-3"
                         >
                           <Calendar className="h-4 w-4" aria-hidden="true" />
-                          Edit dates
+                          Edit trip
                         </button>
                       )}
                       {canManage && token !== null && (

@@ -107,6 +107,11 @@ export interface ExpenseStore {
    * skipped: invisible to the UI, and to the count the user approved before pressing the button.
    */
   claimAuthorship(fromName: string): number;
+  /**
+   * Write `code` on every live row of `leg` that has no currency of its own, so that a new currency
+   * for the leg does not relabel it. One commit, authors unchanged. False when the write was refused.
+   */
+  pinCurrency(leg: string, code: string): boolean;
 }
 
 /**
@@ -299,6 +304,21 @@ export function useExpenses(): ExpenseStore {
     return claimed;
   }, [commit, rawExpenses]);
 
+  const pinCurrency = useCallback((leg: string, code: string): boolean => {
+    const unmarked = (e: Expense) => e.deleted !== true && e.leg === leg && e.currency === undefined;
+    if (!expensesStoragePort.load().some(unmarked)) return true;
+    const sync = syncEnabled();
+    const name = actor();
+    const now = realClock.now().getTime();
+    return commit((current) =>
+      current.map((e) => {
+        if (!unmarked(e)) return e;
+        const pinned: Expense = { ...e, currency: code };
+        return sync ? { ...pinned, ...nextSyncStamp(e, now, name) } : pinned;
+      }),
+    );
+  }, [commit]);
+
   // The exposed-`expenses` tombstone filter. The MERGE/persist layer RETAINS
   // `deleted:true` rows so a delete can propagate + win; consumers see live rows only, with ZERO
   // edits. Dormant rows never carry `deleted`, so this is identity in the dormant build.
@@ -314,5 +334,6 @@ export function useExpenses(): ExpenseStore {
     clearAll,
     restoreExpenses,
     claimAuthorship,
+    pinCurrency,
   };
 }
