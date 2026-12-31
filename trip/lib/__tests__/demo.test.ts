@@ -397,6 +397,13 @@ describe('opening and leaving', () => {
 });
 
 describe('nothing leaves the page', () => {
+  it('leaves requests alone outside the demo', async () => {
+    seedPerson();
+    load();
+    await import('@/app/chrome-islands');
+    expect(window.fetch).toBe(network);
+  });
+
   it('passes the app itself and map tiles, refuses the rest without looking offline', async () => {
     await enterDemo();
     await import('@/app/chrome-islands');
@@ -438,6 +445,13 @@ describe('nothing leaves the page', () => {
     expect(network).not.toHaveBeenCalled();
     expect(online).toBe(true);
     act(() => root.unmount());
+  });
+
+  it('does not report a simulated clock left over from before', async () => {
+    await enterDemo();
+    sessionStorage.setItem((await import('@/core/storage/gateway')).STORAGE_KEYS.todayOverride, '2026-12-20');
+    const { readClockChecks } = await import('@/lib/preflight');
+    expect(JSON.stringify(readClockChecks())).not.toContain('Simulated clock');
   });
 
   it('answers a world search with a sentence', async () => {
