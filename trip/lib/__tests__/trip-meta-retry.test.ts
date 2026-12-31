@@ -31,9 +31,9 @@ vi.mock('@/lib/city-geocode', () => ({
 }));
 
 const docs = new Map<string, Record<string, unknown>>();
-type SetOptions = { merge?: boolean };
+type SetOptions = { merge?: boolean; mergeFields?: string[] };
 function store(path: string, data: Record<string, unknown>, opts?: SetOptions): void {
-  docs.set(path, opts?.merge ? { ...docs.get(path), ...data } : data);
+  docs.set(path, opts?.merge || opts?.mergeFields ? { ...docs.get(path), ...data } : data);
 }
 // `hold`: the next accepted write waits on it, so a test can make an earlier push land later.
 let hold: Promise<void> | null = null;
@@ -330,7 +330,7 @@ describe('trip meta and trip list retry (#1125)', () => {
       }),
     );
     stuck.release();
-    await vi.waitFor(() => expect(gate.calls).toBe(5)); // let the create finish inside this test
+    await vi.waitFor(() => expect(gate.calls).toBe(6)); // trip doc, name, dates, list, then the create's meta and list
   });
 
   it('sign-out drops the queue', async () => {

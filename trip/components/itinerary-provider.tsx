@@ -264,17 +264,17 @@ export function createSyncCodeTripListSync(): { activate: () => void; teardown: 
 
 /**
  * TRIP-META PULL. On every load of a non-default trip, fetches its remote name/config and folds it
- * in via `applyRemoteTripMeta` (D-600: updatedAt LWW, plus the joiner heal for a trip with no local
- * name/config yet). When that changed anything it reloads, at most once per session, so every
- * config-reading surface (countdown target, dashboard dates, destinations) picks it up. A peer's
- * rename therefore lands on the next load. Unlike the domain subscribes it does NOT gate on an
- * active traveler: it is a single READ of public trip identity (the whole point is to orient a
+ * in via `applyRemoteTripMeta` (D-600: the later stamp wins, name and config apart, plus the joiner
+ * heal for a trip with no local name/config yet). When that changed anything it reloads, at most once
+ * per session, so every config-reading surface (countdown target, dashboard dates, destinations)
+ * picks it up. A peer's rename therefore lands on the next load. Unlike the domain subscribes it does
+ * NOT gate on an active traveler: it is a single READ of public trip identity (the whole point is to orient a
  * brand-new joiner who has nothing local yet), not a continuous sync channel. Dynamically imports
  * `lib/trips-remote` so the dormant/default-pack build pulls no firebase — every gate is
  * checked before that import. Returns the effect cleanup (cancels a late resolve).
  *
  * THE GUARD. `tripMetaSelfHealGuard` (sessionStorage) caps only the RELOAD, never the fetch. The
- * remote stamp is adopted on apply, so an unchanged doc is a no-op next load; the guard is the
+ * remote stamps are adopted on apply, so an unchanged doc is a no-op next load; the guard is the
  * backstop if the local write keeps failing (full storage) and would otherwise reload-loop. It is
  * marked only on a real change, so "the creator's write hasn't landed yet" stays retryable.
  *
@@ -293,14 +293,17 @@ export function runTripMetaSelfHeal(): () => void {
     .then((remote) => {
       if (cancelled || getActiveTripId() !== activeId) return; // forgotten mid-fetch (#656)
       if (!remote) return; // not there YET (or unreachable) — a later load retries
-      // D-693: a stale queued write can land after ours; re-push when local is strictly newer.
+      // D-693: a stale queued write, or an older version's rename, can land after ours; re-push when
+      // our name or config is strictly newer.
       const local = getKnownTrip(activeId);
-      if (local?.updatedAt && local.name !== SHARED_NAME && local.updatedAt > (remote.updatedAt ?? 0)) {
+      const nameNewer = (local?.updatedAt ?? 0) > (remote.updatedAt ?? 0);
+      const configNewer = !!local?.config && !!remote.config && local.config.updatedAt > remote.config.updatedAt;
+      if (local && (configNewer || (nameNewer && local.name !== SHARED_NAME))) {
         void import('@/lib/trips-remote').then(({ pushTripMeta }) =>
           pushTripMeta(activeId, { name: local.name, config: local.config, updatedAt: local.updatedAt }),
         );
       }
-      // D-600: runs on every boot and applies a peer's rename/config by updatedAt LWW.
+      // D-600: runs on every boot and applies a peer's later rename or config.
       if (!applyRemoteTripMeta(activeId, remote)) return;
       if (tripMetaSelfHealGuard.hasRun(activeId)) return; // one reload per session, even if a write keeps failing
       tripMetaSelfHealGuard.markRun(activeId);
