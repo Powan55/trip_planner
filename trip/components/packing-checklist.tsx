@@ -18,7 +18,7 @@ import CelebrationBurst from '@/components/celebration-burst';
  * written; after that the traveler owns the list, so removing the last row leaves a real, PERSISTED
  * empty state (#328) with a restore button as the way back — it does not silently re-seed.
  *
- * A11y: a section `h2` (sr-only — `app/packing/page.tsx`'s masthead carries the visible
+ * A11y: a section `h2` (sr-only — `app/lists/page.tsx`'s masthead carries the visible
  * title), one `h3` per category group, real `<input
  * type="checkbox">`/`<label>` pairs (native semantics, no ARIA re-implementation), ≥44px targets,
  * visible focus rings, static markup with no motion-only affordance (reduced-motion-safe by

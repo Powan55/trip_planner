@@ -35,7 +35,7 @@ const DOCS_PHOTO_HELPER =
  * mapping and the role rule that produced it are recorded beside the token declarations in
  * app/globals.css; apply that, do not re-derive it here.
  *
- * A11y: a section `h2` (sr-only — `app/checklist/page.tsx`'s masthead carries the visible title),
+ * A11y: a section `h2` (sr-only — `app/lists/documents/page.tsx`'s masthead carries the visible title),
  * one `h3` per section group, real `<input type="checkbox">`/
  * `<label>` pairs (native semantics), a real `<input type="text">` note with its own label, ≥44px
  * targets, visible focus rings, static markup with no motion-only affordance (reduced-motion-safe).

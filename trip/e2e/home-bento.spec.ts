@@ -41,7 +41,7 @@ test.describe('Home bento grid: honest empty states (fresh session, pre-trip)', 
 
     // Budget's empty state SURVIVES the ban on purpose: it names an action you can take now,
     // which is the difference between an honest empty state and a placeholder.
-    await expect(page.getByTestId('home-bento-budget')).toContainText('Set a budget in Settings');
+    await expect(page.getByTestId('home-bento-budget')).toContainText('Set a budget in Money');
 
     // Packing/docs are NEVER empty (a fixed pre-populated template, no empty state) —
     // both tiles show a concrete percentage.

@@ -23,7 +23,7 @@ export default function SettingsPage() {
         eyebrow="Your trip, your way"
         title="Settings"
         titleId="settings-title"
-        description="Manage who your edits are attributed to, choose your display currency and exchange rates, and back up, restore, or clear your on-device trip data."
+        description="Manage who your edits are attributed to, choose your display currency and exchange rates, and back up, restore, or clear your on-device trip data. Signing out, or removing this trip from the device, deletes its emergency card."
         className="max-w-5xl"
       />
       {/* The id is on a plain wrapper so `/settings/#emergency-card` lands before the card loads, and
