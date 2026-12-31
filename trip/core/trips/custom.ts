@@ -170,7 +170,7 @@ export function customTripConfig(meta: TripMeta | undefined | null): TripConfig 
  * downstream symptom of A-2: `getCityForDate`'s custom-trip branch reads `legForDate(…).fallbackCity`,
  * so a config-less trip that fell through to the Nepal×Japan pack stamped the lifetime visited-city
  * record with whichever of those cities the CURRENT calendar date happened to land on). */
-const PLACEHOLDER_CITY = 'Somewhere';
+export const PLACEHOLDER_CITY = 'Somewhere';
 
 /**
  * The placeholder trip's span — start AND end, so the span is exactly ONE day (D-342).

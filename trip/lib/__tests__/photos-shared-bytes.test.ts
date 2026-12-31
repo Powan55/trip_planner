@@ -105,6 +105,18 @@ describe('two trips on one device naming the same photo', () => {
     expect(await stored()).toEqual(['ph-file']);
   });
 
+  it('a restore does not replace a picture another trip names, and an empty one replaces nothing', async () => {
+    index('one', 'ph-shared', 'ph-own');
+    index('two', 'ph-shared');
+    const size = async (id: string) => (await defaultBlobStore.get(id))!.size;
+    const blobs = { 'ph-shared': 'data:image/jpeg;base64,AAEC', 'ph-own': 'data:image/jpeg;base64,AAEC' };
+    expect(await restoreInTrip('one', ['ph-shared', 'ph-own'], blobs)).toMatchObject({ ok: true, photosSkipped: 0 });
+    expect([await size('ph-shared'), await size('ph-own')]).toEqual([9, 3]);
+    const empty = { 'ph-own': 'data:image/jpeg;base64,' };
+    expect(await restoreInTrip('one', ['ph-shared', 'ph-own'], empty)).toMatchObject({ ok: true });
+    expect(await size('ph-own')).toBe(3);
+  });
+
   it('a trip dropped by a synced forget still protects its photos', async () => {
     index('one', 'ph-shared');
     index('two', 'ph-shared', 'ph-own');

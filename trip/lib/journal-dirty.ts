@@ -4,7 +4,7 @@
 
 import { deviceStore, getActiveTripId, getSyncCode, isSafeTripSegment, keyFor, readJson, writeJson } from '@/core/storage/gateway';
 import { loadJournal } from '@/core/journal/storage';
-import { getEntry } from '@/core/journal/model';
+import { getEntry, type JournalEntry } from '@/core/journal/model';
 import { hlcSendOrLocal, parse, serialize } from '@/core/sync/hlc';
 import { SYNC_OUTBOX_CHANGED_EVENT } from '@/core/sync/outbox';
 import { isRemoteConfigured } from './firebase-config';
@@ -24,6 +24,19 @@ export function target(): Target | null {
 
 export const stamp = (after: string | undefined) =>
   serialize(hlcSendOrLocal(after ? parse(after) : null, realClock.now().getTime(), deviceStore.getId()));
+
+/** The mark of an entry that has none yet: unsent, as old as the entry itself so it never beats a later one. */
+export const ownTimeMeta = (e: JournalEntry): Meta => {
+  const pt = Date.parse(e.updatedAt);
+  return {
+    hlc: serialize({
+      pt: Number.isFinite(pt) ? Math.min(pt, realClock.now().getTime()) : 0,
+      ct: 0,
+      actor: deviceStore.getId(),
+    }),
+    dirty: true,
+  };
+};
 
 export function stampedMap<T extends { hlc: string }>(raw: unknown): Record<string, T> {
   const out: Record<string, T> = {};
