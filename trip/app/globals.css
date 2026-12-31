@@ -2259,9 +2259,7 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
 }
 
 /* ── Print — the paper fallback (issue #223) ──────────────────────────────────
-   THIS IS NOT A LIGHT THEME AND IT DOES NOT REOPEN D-009. Dark-mode-only governs the
-   SCREEN theme: there is still no toggle, no `light` class, no user-facing choice, and
-   `forcedTheme="dark"` in app/layout.tsx is untouched. `print` is a separate CSS media
+   This is not the light theme (D-919), which governs the screen. `print` is a separate CSS media
    type the browser selects on its own when the output device is a sheet of paper — the
    same way the OS selects the `prefers-reduced-transparency` block above. Ink is
    subtractive: on paper white is the ABSENCE of toner, so the night canvas is not merely
