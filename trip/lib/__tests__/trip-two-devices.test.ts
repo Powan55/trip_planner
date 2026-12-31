@@ -94,7 +94,7 @@ const moveTo = (start: string) => edit({ start, end: '2027-05-20', stops: [{ dat
 
 /** Both devices are back online, retry what is queued and load the trip, twice. */
 async function settle(): Promise<void> {
-  server.online =true;
+  server.online = true;
   for (const device of ['A', 'B', 'A', 'B'] as const) {
     on(device);
     await flushPendingTripSync();
@@ -114,9 +114,9 @@ async function everywhere(): Promise<unknown[]> {
 }
 function holdPushes(): () => void {
   let release!: () => void;
-  server.hold =new Promise<void>((r) => (release = r));
+  server.hold = new Promise<void>((r) => (release = r));
   return () => {
-    server.hold =null;
+    server.hold = null;
     release();
   };
 }
@@ -151,14 +151,14 @@ describe('a rename on A and new dates on B both survive', () => {
   it.each(cases)('$order in turn, offline: $offline', async ({ order, offline }) => {
     for (const device of order) {
       on(device);
-      server.online =!offline.includes(device);
+      server.online = !offline.includes(device);
       await (device === 'A' ? rename('Andes 2027') : moveTo('2027-05-11'));
     }
     expect(await everywhere()).toEqual(thrice(['Andes 2027', '2027-05-11']));
   });
 
   it.each(orders)('in the synced trip list, %s first', async (first) => {
-    server.online =false;
+    server.online = false;
     const rows = {} as Record<Device, ReturnType<typeof trip>>;
     for (const device of first === 'A' ? (['A', 'B'] as const) : (['B', 'A'] as const)) {
       on(device);
@@ -189,10 +189,10 @@ describe('a rename on A and new dates on B both survive', () => {
 describe('two changes of dates', () => {
   it.each(['nobody', 'A', 'B', 'AB'])('the later one wins whole, offline: %s', async (offline) => {
     on('A');
-    server.online =!offline.includes('A');
+    server.online = !offline.includes('A');
     await edit({ start: '2027-04-01', currency: 'USD' });
     on('B');
-    server.online =!offline.includes('B');
+    server.online = !offline.includes('B');
     await moveTo('2027-05-11');
     const later = trip().config;
 
@@ -226,23 +226,23 @@ describe('an edit made while a push is on its way stays queued', () => {
     const release = holdPushes();
     const first = push();
     await tick();
-    server.online =false;
+    server.online = false;
     await moveTo('2027-05-11');
     release();
     await first;
     expect(stored().config.start).toBe('2027-05-01');
     expect(readTripSyncQueue().meta).toEqual([ID]);
 
-    server.online =true;
+    server.online = true;
     await flushPendingTripSync();
     expect(stored().config.start).toBe('2027-05-11');
     expect(readTripSyncQueue().meta).toEqual([]);
   });
 
   it('retry', async () => {
-    server.online =false;
+    server.online = false;
     await moveTo('2027-05-11');
-    server.online =true;
+    server.online = true;
     const release = holdPushes();
     const flush = flushPendingTripSync();
     await tick();
@@ -258,9 +258,9 @@ describe('an edit made while a push is on its way stays queued', () => {
   });
 
   it('a rename sent while dates are still waiting does not clear them', async () => {
-    server.online =false;
+    server.online = false;
     await moveTo('2027-05-11');
-    server.online =true;
+    server.online = true;
     await rename('Andes 2027');
     expect(readTripSyncQueue().meta).toEqual([ID]);
     expect(await everywhere()).toEqual(thrice(['Andes 2027', '2027-05-11']));
@@ -286,7 +286,7 @@ describe('two renames in a row on the trips page', () => {
     };
     const release = holdPushes();
     await renameInHub('Andes', 'First');
-    server.hold =null; // only the first one is slow
+    server.hold = null; // only the first one is slow
     await renameInHub('First', 'Second');
     release();
     await act(() => vi.waitFor(() => expect(readTripSyncQueue().meta).toEqual([])));
@@ -300,9 +300,9 @@ describe('a trip really named like the placeholder', () => {
   beforeEach(() => rename(SHARED_NAME));
 
   it('sends new dates made offline', async () => {
-    server.online =false;
+    server.online = false;
     await moveTo('2027-05-11');
-    server.online =true;
+    server.online = true;
     await flushPendingTripSync();
     expect(stored().config.start).toBe('2027-05-11');
   });

@@ -99,6 +99,17 @@ describe('each is counted once', () => {
     expect(travelRecord(twice, TODAY, record)).toEqual({ countries: ['Nepal', 'peru'], cities: ['Kathmandu', 'Lima'] });
   });
 
+  it('the built-in trip\'s "USA" and a stop in the United States', () => {
+    const boston = { config: config([{ city: 'Boston', countryCode: 'US' }], { when: '2014' }) };
+    expect(travelRecord([boston], TODAY, { cities: ['New York'], countries: ['USA', 'Nepal'] }).countries).toEqual(['USA', 'Nepal']);
+  });
+
+  it('a place whose coordinates were found in a later trip only', () => {
+    const found = { city: 'Lima', countryCode: 'PE', lat: -12, lng: -77 };
+    const twice = [{ config: config([{ city: 'Lima', countryCode: 'PE' }]) }, { config: config([found]) }];
+    expect(logPlaces(twice)).toEqual([{ ...found, country: 'Peru' }]);
+  });
+
   it('two cities with one name are two places', () => {
     const both = [{ config: config([{ city: 'Paris', countryCode: 'FR' }, { city: 'Paris', countryCode: 'US' }], { when: '2019' }) }];
     expect(travelRecord(both, TODAY, { countries: [], cities: ['Paris'] }).cities).toEqual(['Paris', 'Paris']);

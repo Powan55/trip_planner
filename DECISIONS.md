@@ -2348,9 +2348,9 @@ Checked and **not** siblings: `travel-safety-kit.tsx:38` (key iterates a `const`
 
 **Changes if:** the design wants the reconciliation back, which reopens D-306 a second time and gives up calendar accuracy again — that pattern has now happened twice in the same ~140-line module in under a week, and a third reversal should look hard at whether the two properties (calendar accuracy, arithmetic reconciliation) can ever both hold and pick one durably rather than reverting again. Or a third distinct defect surfaces in this file, in which case sweep the boundary that found it the way this entry's leap-day guard was found, rather than patching the symptom.
 
----
-
 **Added by D-907.** Past trips are counted from the trip list on top of this record and are not written to it.
+
+---
 
 ### D-321 · Exercises D-278's `Changes if` in part, and does NOT replace rungs 4–5 · (issue #22, 2026-08-15) · World place search is a keyless Nominatim lookup behind an explicit submit; trip places still win, the placement ladder is untouched, and every failure is a typed state with plain words
 
@@ -5433,7 +5433,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Not there yet.** No screen adds such a trip; that comes with the form.
 
-**Limits.** A past trip with exact dates still adds its places to the lifetime record when it is opened, and they stay there if the trip is deleted. The app's own backup files do not contain the log; the account export does.
+**Limits.** A past trip with exact dates still adds its places to the lifetime record when it is opened, and they stay there if the trip is deleted. The app's own backup files do not contain the log; the account export does. A finished trip made by v7.10.3 with one city has no stops, so it adds nothing.
 
 **Changes if:** the list outgrows one document, or people want to log trips together.
 

@@ -21,7 +21,7 @@ import { PassportStamps } from './sections';
 export const metadata = {
   title: 'Passport · Trip Journey',
   description:
-    'Every country you have been to, stamped into one page — a lifetime record kept on this device.',
+    'Every country you have been to, stamped into one page.',
 };
 
 export default function PassportPage() {

@@ -21,6 +21,9 @@ export interface LogPlace {
   lng?: number;
 }
 
+// The built-in trip records its New York day as 'USA'.
+const countryKey = (c: string) => foldPlaceName(c).replace(/^usa$/, 'united states');
+
 const startOf = (c?: TripConfigBlock) => c?.start ?? c?.when ?? '';
 
 /** The trips that are over on `today`, newest first. */
@@ -35,7 +38,8 @@ export function logPlaces(trips: { config?: TripConfigBlock }[]): LogPlace[] {
   const places = new Map<string, LogPlace>();
   for (const { city, countryCode, lat, lng } of trips.flatMap((t) => t.config?.stops ?? [])) {
     const key = `${foldPlaceName(city)}|${countryCode ?? ''}`;
-    if (places.has(key)) continue;
+    const seen = places.get(key);
+    if (seen && (seen.lat !== undefined || lat === undefined)) continue;
     places.set(key, {
       city,
       country: (countryCode && countryName(countryCode)) || '',
@@ -55,9 +59,9 @@ export function travelRecord(
   record: VisitedPlaces = getVisited(),
 ): VisitedPlaces {
   const places = logPlaces(pastTrips(trips, today));
-  const countries = new Map(record.countries.map((c) => [foldPlaceName(c), c]));
+  const countries = new Map(record.countries.map((c) => [countryKey(c), c]));
   for (const { country } of places) {
-    const key = foldPlaceName(country);
+    const key = countryKey(country);
     if (key && !countries.has(key)) countries.set(key, country);
   }
   const names = new Set(places.map((p) => foldPlaceName(p.city)));
