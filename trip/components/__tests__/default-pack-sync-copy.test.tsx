@@ -50,6 +50,7 @@ async function mount(el: React.ReactElement): Promise<void> {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
   window.localStorage.clear();
   window.localStorage.setItem('tripPlannerToken', 'Sam');
   window.localStorage.setItem('tripPlannerUserName', 'Sam');

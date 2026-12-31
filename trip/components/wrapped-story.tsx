@@ -5,9 +5,11 @@ import { useReducedMotion } from 'framer-motion';
 import { Share2, MapPin, CheckCircle2, Wallet, BookOpen, Camera, Backpack, FileCheck2, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTripDay } from '@/hooks/use-trip-day';
+import { codesToConvert } from '@/core/budget/expenses';
 import { deriveWrapped, type WrappedStats } from '@/core/recap/wrapped';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import { useBudget } from '@/hooks/use-budget';
+import { useRates } from '@/hooks/use-rates';
 import { useExpenses } from '@/hooks/use-expenses';
 import { useJournal } from '@/hooks/use-journal';
 import { usePhotos } from '@/hooks/use-photos';
@@ -127,7 +129,7 @@ async function shareWrapped(stats: WrappedStats) {
 export default function WrappedStory() {
   const { plans, hydrated: itineraryHydrated } = useItineraryContext();
   const { expenses, hydrated: expensesHydrated } = useExpenses();
-  const { rates } = useBudget().model;
+  const { rates } = useRates(useBudget().model.rates, codesToConvert(expenses));
   const { entries: journalEntries, hydrated: journalHydrated } = useJournal();
   const { photos, hydrated: photosHydrated } = usePhotos();
   const { items: packingItems, hydrated: packingHydrated } = usePacking();

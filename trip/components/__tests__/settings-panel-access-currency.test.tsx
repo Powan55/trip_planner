@@ -64,6 +64,7 @@ let root: Root;
 let container: HTMLDivElement;
 
 beforeEach(() => {
+  vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
   online = true;
   vi.clearAllMocks();
   Object.assign(navigator, { clipboard: { writeText: vi.fn(async () => {}) } });

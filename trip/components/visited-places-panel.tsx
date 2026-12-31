@@ -105,8 +105,7 @@ export default function VisitedPlacesPanel() {
    *  that function does not answer. */
   const tripClaimedCountries = useMemo(() => {
     const places = allTripPlaces();
-    // A single-leg custom trip labels no country (`countryLabelForDate` returns ''); a blank
-    // claims nothing.
+    // A stop without a confirmed country has none; a blank claims nothing.
     return new Set(places.map((p) => foldPlaceName(p.country)).filter(Boolean));
   }, []);
 

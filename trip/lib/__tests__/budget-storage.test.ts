@@ -10,7 +10,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { STORAGE_KEYS, budgetStore } from '@/core/storage/gateway';
 import { loadBudget, saveBudget } from '@/core/budget/storage';
-import { DEFAULT_BUDGET, SEED_RATES, type BudgetModel } from '@/core/budget/model';
+import { DEFAULT_BUDGET, type BudgetModel } from '@/core/budget/model';
 
 const KEY = 'nepal_japan_budget';
 
@@ -39,7 +39,7 @@ describe('budget storage (gateway key 10, D-097)', () => {
 
   it('loadBudget returns the seeded DEFAULT when the key is absent (fresh visitor)', () => {
     expect(loadBudget()).toEqual(DEFAULT_BUDGET);
-    expect(loadBudget().rates).toEqual(SEED_RATES);
+    expect(loadBudget().rates).toEqual({});
   });
 
   it('saveBudget → loadBudget round-trips the whole model, and stores it as JSON under the key', () => {
@@ -52,7 +52,7 @@ describe('budget storage (gateway key 10, D-097)', () => {
     expect(JSON.parse(raw as string)).toEqual(m);
   });
 
-  it('saveBudget NORMALIZES on write (negative amount → 0, missing rate → seed, junk category dropped)', () => {
+  it('saveBudget NORMALIZES on write (negative amount → 0, invalid rate dropped, junk category dropped)', () => {
     saveBudget({
       version: 1,
       homeCurrency: 'USD',
@@ -61,7 +61,7 @@ describe('budget storage (gateway key 10, D-097)', () => {
       categoryBudgets: { japan: { food: 0, hotel: 4000 } },
     } as BudgetModel);
     const back = loadBudget();
-    expect(back.rates).toEqual(SEED_RATES); // both seed-defaulted
+    expect(back.rates).toEqual({});
     expect(back.legBudgets).toEqual({ nepal: 0, japan: 31000 });
     expect(back.categoryBudgets.japan).toEqual({ hotel: 4000 }); // food:0 dropped
   });
@@ -80,7 +80,7 @@ describe('budget storage (gateway key 10, D-097)', () => {
     const back = loadBudget();
     expect(back.homeCurrency).toBe('NPR');
     expect(back.legBudgets).toEqual({ nepal: 20000, japan: 0 });
-    expect(back.rates).toEqual(SEED_RATES);
+    expect(back.rates).toEqual({});
   });
 
   it('budgetStore is byte-transport only: get(fallback) returns fallback on absent/corrupt', () => {

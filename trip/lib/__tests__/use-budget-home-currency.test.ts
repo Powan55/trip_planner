@@ -48,10 +48,9 @@ vi.mock('@/lib/budget-ports', async (importOriginal) => {
 
 import { useBudget } from '@/hooks/use-budget';
 import { STORAGE_KEYS, setSyncCode } from '@/core/storage/gateway';
-import { SEED_RATES } from '@/core/budget/model';
 
 const PREFS = 'trips/tok-1/profile/prefs';
-const SHARED = { version: 1, homeCurrency: 'USD', rates: { ...SEED_RATES }, legBudgets: { nepal: 100, japan: 0 }, categoryBudgets: {} };
+const SHARED = { version: 1, homeCurrency: 'USD', rates: {}, legBudgets: { nepal: 100, japan: 0 }, categoryBudgets: {} };
 const OLD = '000000001000000:000000:uid-x';
 // A shared value that arrived through sync (it carries a stamp), as opposed to the local default.
 const synced = (home = 'USD') => localStorage.setItem(STORAGE_KEYS.budget, JSON.stringify({ ...SHARED, homeCurrency: home, sync: { fieldHlc: { homeCurrency: OLD } } }));

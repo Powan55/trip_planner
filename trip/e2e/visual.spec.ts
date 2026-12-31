@@ -1,4 +1,4 @@
-import { test, expect, openPalette } from './fixtures';
+import { test, expect, openPalette, stubRates } from './fixtures';
 import type { Page, Locator } from '@playwright/test';
 
 /**
@@ -160,6 +160,7 @@ for (const vp of VIEWPORTS) {
         reducedMotion: 'reduce',
         deviceScaleFactor: 1,
       });
+      await stubRates(ctx);
       // Seed the SIGNED-IN traveler identity (mirror of fixtures.ts's new default) —
       // with no guest mode (D-241), any unidentified session sees the front-door wall on
       // EVERY route, which would put the wall in every sub-route screenshot.

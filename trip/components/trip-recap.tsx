@@ -10,8 +10,10 @@ import { describeItemTime } from '@/lib/item-time-display';
 import { useItineraryContext } from '@/components/itinerary-provider';
 import { useJournal } from '@/hooks/use-journal';
 import { type Mood, type JournalEntry } from '@/core/journal/model';
+import { codesToConvert } from '@/core/budget/expenses';
 import { summarizePlan, elapsedTripDates, sumExpensesForDate } from '@/core/recap/model';
 import { useBudget } from '@/hooks/use-budget';
+import { useRates } from '@/hooks/use-rates';
 import { useExpenses } from '@/hooks/use-expenses';
 import { legCurrency, formatMoney } from '@/core/budget/model';
 import { FADE_FLOOR } from '@/lib/motion';
@@ -61,7 +63,7 @@ export default function TripRecap() {
   const { getEntry, hydrated: journalHydrated } = useJournal();
   // the per-day spend line reads the expense store, READ-ONLY (no mutator consumed).
   const { expenses, hydrated: expensesHydrated } = useExpenses();
-  const { rates } = useBudget().model;
+  const { rates } = useRates(useBudget().model.rates, codesToConvert(expenses));
   const prefersReducedMotion = useReducedMotion();
 
   // '' until mount (SSR-safe default). Resolved on mount + on a LIGHT 60s interval so a midnight

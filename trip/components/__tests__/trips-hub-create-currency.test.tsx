@@ -85,7 +85,8 @@ describe('trips hub create: local currency (#970)', () => {
   it('offers the currencies the budget can convert, defaulting to USD', async () => {
     await createTrip();
     const options = [...at<HTMLSelectElement>('trips-hub-create-currency').options].map((o) => o.value);
-    expect(options).toEqual(['USD', 'NPR', 'JPY', 'EUR', 'GBP', 'INR', 'AUD', 'CAD', 'THB']);
+    expect(options.slice(0, 9)).toEqual(['USD', 'NPR', 'JPY', 'EUR', 'GBP', 'INR', 'AUD', 'CAD', 'THB']);
+    expect(options).toHaveLength(153);
     expect(created()?.config?.currency).toBe('USD');
   });
 

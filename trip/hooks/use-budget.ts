@@ -10,7 +10,7 @@ import { getActiveTraveler } from '@/lib/token-auth';
 import { getUserName } from '@/lib/identity';
 import { realClock } from '@/lib/trip-now';
 import { stampBudgetChanges } from '@/core/budget/flatten';
-import { isCurrencyCode, SEED_RATES, type BudgetModel, type HomeCurrency } from '@/core/budget/model';
+import { isCurrencyCode, type BudgetModel, type HomeCurrency } from '@/core/budget/model';
 import { accountCode, getCachedPrefs, hasAccount } from '@/lib/account-prefs';
 
 /**
@@ -188,7 +188,7 @@ export function useBudget(): BudgetStore {
     commit(() => ({
       version: 1,
       homeCurrency: 'USD',
-      rates: { ...SEED_RATES },
+      rates: {},
       legBudgets: { nepal: 0, japan: 0 },
       categoryBudgets: {},
     }));

@@ -5164,6 +5164,8 @@ The `ok` gate stays: a refused local write pushes nothing.
 
 **Changes if:** stops become editable after creation, which needs a plan for days already written.
 
+**Ended by D-905 and D-924.** Several legs and a changed split are possible at creation. The stop rules above stay.
+
 ### D-798 · Trip currencies beyond USD, NPR and JPY are leg-only (issue #1052, 2026-11-08)
 
 **Decision.** EUR, GBP, INR, AUD, CAD and THB can be a trip's leg currency (`LOCAL_CURRENCIES`). `CURRENCIES` and `homeCurrency` stay USD, NPR and JPY, so an older client never sees a home code it cannot name. Each extra rate is its own additive `rates.<CODE>` path and falls back to that code's own seed. `ratePerUsd` is an explicit per-code lookup with no JPY fallthrough. Cents show for USD, EUR, GBP, AUD and CAD; INR and THB are whole units.
@@ -5389,7 +5391,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - D-339 and D-340: money on an unknown leg counts as unassigned, in USD, and syncs like any other. "No leg check in a sanitizer" stays. See the amendment there for the known limit.
 - D-303 stands: `country` is still written and passes through unchanged.
 
-**Limits.** The built-in trip has legs but no stops, so its stored days are shown as they are. The lifetime record takes a custom leg's name as a country only when it is in `lib/iso-countries.ts`. Screens list each visit to a leg, not its first to last day.
+**Limits.** The built-in trip has legs but no stops, so its stored days are shown as they are. The lifetime record takes the country from the stop, not from the leg (D-924). Screens list each visit to a leg, not its first to last day.
 
 **Changes if:** a leg needs its own dates, two countries must share one budget, or a leg must be deletable while it holds money.
 
@@ -5477,6 +5479,28 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** the free plan's daily quota forces a different document layout, or a public read of a trip is ever wanted.
 
+### D-924 · Amends D-905, D-916; ends the "create-time split" of D-797 · New trips get one money section per country, or no dates at all (issue #1224, 2026-12-31)
+
+**Decision.** The create form groups the chosen places by country. With two or more countries it stores one leg per country, in the order they first appear, and names the leg on every stop. The first is always `main`; a later one gets a random id. Going back to a country uses its leg again. With one country or none known, no legs are stored and the trip is the same as before. People see countries only as currency labels here and as sections in the budget.
+
+**Places without a country.** A name that was typed and not picked belongs to the place before it, or to the first country if it comes first. The form says which currency covers it. Finding it later does not move it.
+
+**Days.** Each place can be given a number of days. Places without one share the rest evenly, and the last place takes what is left. A place with no days left gets no stop and no leg; only its coordinate is kept.
+
+**No dates yet.** A box in the form saves the trip without dates (D-906). The order of the places is kept.
+
+**Currency.** Each country starts with its own currency, from a table in the code, and can be changed before saving. The trip's `currency` stays that of the first leg, which is what older versions read.
+
+**Names.** Control and direction characters are removed from trip names, and a name is cut to 40 whole characters, so an emoji is never split. A place name that cannot be stored is refused with a reason.
+
+**Travel record.** On trips people make, the country comes from the stop's country code and no longer from the leg's name. A place without a confirmed country records only its city, and a trip in one country now records that country.
+
+**Why.** Money is kept per leg, so the split has to be right in the first write. A number of days moves with its place when the order changes; a date would not. The travel record is never cleaned up, so it only takes a country that belongs to the place itself.
+
+**Limits.** At most 50 places. v7.10.3 shows a trip with several countries as one leg, and loses the legs if it renames the trip. A country's usual currency may not be the one people pay with there.
+
+**Changes if:** two countries must share one budget, or a typed place needs its own country.
+
 ### D-921 · Amends D-379, cites D-302 · Browser checks run in three shards, and screenshots are advisory on pull requests into `dev` (issue #1221, 2026-12-25)
 
 **Decision.** The behavioural suite runs in three shards. One job with the existing required name collects them and passes only if every shard succeeded; failed, cancelled and skipped all fail it. Off pull requests that job has another name, so a skipped check from a branch push cannot satisfy the requirement. On a pull request into `dev`, any failure of the screenshot compare step is a warning, a crash or an empty run included; install and build are not excused. It still fails a pull request into `main` and a push to `dev`. D-302 clause 5 stands: both E2E jobs keep the pull-request condition and stay off the deploy.
@@ -5487,13 +5511,17 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** drift on `dev` regularly holds up a release.
 
-### D-922 · Amends D-870, D-798, D-905; cites D-339, D-374 · Each expense keeps its currency, and stored codes are not checked against a list (issues #1226, #1195, 2026-12-27)
+### D-922 · Amends D-870, D-798, D-905, D-189, D-328; cites D-339, D-374 · Each expense keeps its currency, and stored codes are not checked against a list (issues #1226, #1195, 2026-12-27)
 
 **Decision.** The two expense forms store the leg's currency on a new expense, and again when a leg is picked on an old one. An expense without one is in its leg's currency, or in USD on a leg this device does not know; old rows are never rewritten. Sync and storage keep any three-letter code for a rate or the home currency.
 
 **Stamps.** A field's stamp is kept only while the model holds the value it came with. Before, a build that did not know a code kept the stamp, dropped the value, and sent its own replacement back under the other person's stamp (#1195).
 
-**Counting.** A code without a saved rate has no rate, never 1; the nine codes the app already offered still fall back to their built-in one. Money without a rate stays out of the home total, and Budget and Home name its currency. The day and recap figures leave it out without a notice. An amount in another currency than its leg is converted for totals, days and the recap. A debt is never converted: settling up groups by leg and currency.
+**Counting.** A missing rate is no rate, never 1. Money without a rate stays out of the home total, and Budget and Home name its currency. The day and recap figures leave it out without a notice. An amount in another currency than its leg is converted for totals, days and the recap. A debt is never converted: settling up groups by leg and currency.
+
+**Rates.** There is no built-in rate. A rate saved with the trip is used first, then the last one fetched on this device, then none. All rates come in one Frankfurter v2 request, sent only when a screen needs a rate and the cached one is missing or over 12 hours old. Budget, Home, Settings, the planner and the recaps need one only when it is not saved with the trip; the Travel card and the converter always show the market rate, not the saved one. A fetched rate is never stored in the budget or synced, so two phones can show slightly different home totals. This ends D-189's reference rate for NPR, and the part of D-328 that reads `SEED_RATES`; tests still pin their own rates. Rates already saved, the old defaults included, count until someone clears them. A total that used the built-in table moves once.
+
+**Choices.** The leg, home and converter lists hold the 153 national currencies the service publishes.
 
 **Decimals.** A table in the code decides them, not `Intl`, because two browsers must round a debt the same way. NPR, INR and THB stay whole, so no existing debt changes. The converter keeps its own decimals: it looks up a rate, it does not store an amount.
 

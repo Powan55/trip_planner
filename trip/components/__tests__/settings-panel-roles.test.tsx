@@ -55,6 +55,7 @@ async function mount(members: Record<string, string>) {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
   vi.clearAllMocks();
   container = document.createElement('div');
   document.body.appendChild(container);
