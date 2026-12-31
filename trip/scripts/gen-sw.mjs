@@ -461,7 +461,7 @@ async function assertMapIslandsWrapped(mapSites) {
 // Precache contents:
 // - every route HTML (found by walking out/) + 404.html
 // - the _next/static files those routes reference, plus the ssr:false island chunks
-// - manifest.webmanifest, icons/**, favicon.svg
+// - manifest.webmanifest, icons/** without the 512px ones, favicon.svg
 // - not font/** (map glyphs) or images/**, which are runtime-cached, except the hero
 //   AVIFs below
 // Route HTML is always precached in full (D-073).
@@ -516,6 +516,8 @@ async function buildPrecacheList(allFiles) {
     // The 19 non-root copies are omitted; cacheKey() rewrites their URLs onto the root entry.
     else if (isDedupedSegmentPayload(rel)) set.add(rel);
     else if (rel.startsWith('_next/static/') && eager.has(rel)) set.add(rel);
+    // The two 512px icons are only named in the manifest: the system fetches them at install time.
+    else if (rel.startsWith('icons/') && rel.endsWith('-512.png')) continue;
     else if (rel.startsWith('icons/')) set.add(rel);
     // font/** (map glyphs, 154 KiB) is not precached: /map only, like the engine. Being
     // same-origin, it's cached on the first online map visit.

@@ -68,6 +68,10 @@ describe('storage gateway (D-097)', () => {
       expect(STORAGE_KEYS.itinerary).toBe('nepal_japan_itinerary');
       expect(STORAGE_KEYS.itineraryCorrupt).toBe('nepal_japan_itinerary_corrupt');
     });
+
+    it('the theme has our own key, not the name every next-themes site on this origin shares', () => {
+      expect(STORAGE_KEYS.theme).toBe('tripPlannerTheme');
+    });
   });
 
   // ── Low-level primitives ──────────────────────────────────────────────────
