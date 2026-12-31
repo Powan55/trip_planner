@@ -6,6 +6,7 @@ import { signOut } from '@/lib/token-auth';
 import { isRemoteConfigured } from '@/lib/firebase-config';
 import { sanitizePhotos } from '@/core/photos/model';
 import { defaultBlobStore } from '@/core/photos/blob-store';
+import { photoIndexKeys } from '@/core/photos/storage';
 import { getSyncCode, readJson, removeKey, STORAGE_KEYS } from '@/core/storage/gateway';
 import { unsyncedEditCount } from '@/core/trips/registry';
 import UserTokenShowOnce from '@/components/user-token-show-once';
@@ -57,16 +58,13 @@ import {
  * and the teardown runs from its confirm. A password session signs out in one step.
  */
 function indexedPhotoCount(): number {
-  const keys = new Set<string>([STORAGE_KEYS.photos]);
+  let keys: string[] = [STORAGE_KEYS.photos];
   try {
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i);
-      if (key?.startsWith('trip:') && key.endsWith(':photos')) keys.add(key);
-    }
+    keys = photoIndexKeys();
   } catch {
     // Storage may be blocked. The default index read still degrades safely.
   }
-  return [...keys].reduce((count, key) => count + sanitizePhotos(readJson<unknown>('local', key, null)).length, 0);
+  return keys.reduce((count, key) => count + sanitizePhotos(readJson<unknown>('local', key, null)).length, 0);
 }
 
 export default function SignOutConfirm({
