@@ -161,6 +161,7 @@ export function customTripConfig(meta: TripMeta | undefined | null): TripConfig 
     // Conditional spread: a config without dated stops yields a TripConfig with no `stops` key at all.
     ...(stops.length > 0 ? { stops } : {}),
     ...(undated ? { undated } : {}),
+    ...(undated && c.when ? { when: c.when } : {}),
   };
 }
 
@@ -213,8 +214,8 @@ export function isPlaceholderSpan(trip: { start?: string; end?: string }): boole
 export type TripPhase = 'idea' | 'upcoming' | 'active' | 'past';
 
 /** Where a trip stands on the day `today` ('YYYY-MM-DD'). For the open trip pass `getTripDayDate()`. */
-export function tripPhase(trip: { start?: string; end?: string }, today: string): TripPhase {
-  if (!trip.start || !trip.end || isPlaceholderSpan(trip)) return 'idea';
+export function tripPhase(trip: { start?: string; end?: string; when?: string }, today: string): TripPhase {
+  if (!trip.start || !trip.end || isPlaceholderSpan(trip)) return trip.when ? 'past' : 'idea';
   if (today < trip.start) return 'upcoming';
   return today > trip.end ? 'past' : 'active';
 }

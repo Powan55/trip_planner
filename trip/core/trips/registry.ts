@@ -8,6 +8,7 @@ import {
   defaultShareReloadGuard,
   getActiveTripId,
   setActiveTripId,
+  markTripCreatedHere,
   getKnownTripsRaw,
   setKnownTripsRaw,
   getRemovedTripsRaw,
@@ -55,6 +56,10 @@ export type TripConfigBlock = {
     lat?: number;
     lng?: number;
   }[];
+  /** Roughly when a finished trip was: '2014' or '2014-07'. Only without start and end. */
+  when?: string;
+  /** How long it was, in days, if the person said. Only with `when`. */
+  days?: number;
   updatedAt: number;
 };
 
@@ -66,6 +71,10 @@ export type TripMeta = {
   updatedAt?: number;
   /** Custom-trip config. Absent for the default pack + join-by-key (which use a pack). */
   config?: TripConfigBlock;
+  /** Only in this account's trip list: nothing under trips/{id} exists yet, and nothing may write there. */
+  listOnly?: true;
+  /** Private: never in meta/info. Its own stamp, like the config. Empty text = removed. */
+  note?: { text: string; updatedAt: number };
 };
 
 /** Forget tombstone. A later re-join or rename beats `removedAt` in the merge. */
@@ -94,7 +103,8 @@ function isoDayMs(iso: string): number {
     : NaN;
 }
 
-const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'legs', 'stops', 'updatedAt'];
+const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'legs', 'stops', 'when', 'days', 'updatedAt'];
+const WHEN = /^\d{4}(-(0[1-9]|1[0-2]))?$/;
 const LEG_KEYS = ['id', 'name', 'currency'];
 const STOP_KEYS = ['date', 'city', 'legId', 'tz', 'countryCode', 'lat', 'lng'];
 const CONFIG_EXTRA_MAX = 32_000;
@@ -159,6 +169,11 @@ export function sanitizeTripConfig(raw: unknown): TripConfigBlock | undefined {
   if (legs) out.legs = legs;
   const stops = sanitizeStops(c.stops, destinations, legs, span !== undefined);
   if (stops) out.stops = stops;
+  if (!span && typeof c.when === 'string' && WHEN.test(c.when)) {
+    out.when = c.when;
+    const days = c.days;
+    if (typeof days === 'number' && Number.isInteger(days) && days >= 1 && days <= TRIP_DAYS_MAX) out.days = days;
+  }
   return Object.assign(out, unknownKeys(c, CONFIG_KEYS, CONFIG_EXTRA_MAX));
 }
 
@@ -299,7 +314,21 @@ export function sanitizeTripMetaEntry(e: unknown, opts: SanitizeOptions = {}): T
   const config = sanitizeTripConfig((e as TripMeta).config);
   if (config) entry.config = config;
   else delete entry.config; // ditto: a junk config must not survive the spread
+  if ((e as TripMeta).listOnly === true) entry.listOnly = true;
+  else delete entry.listOnly;
+  const note = sanitizeNote((e as TripMeta).note);
+  if (note) entry.note = note;
+  else delete entry.note;
   return entry;
+}
+
+const NOTE_MAX = 1000;
+
+function sanitizeNote(raw: unknown): TripMeta['note'] {
+  if (raw === null || typeof raw !== 'object') return undefined;
+  const { text, updatedAt } = raw as Record<string, unknown>;
+  if (typeof text !== 'string' || typeof updatedAt !== 'number' || !Number.isFinite(updatedAt)) return undefined;
+  return { text: firstChars(text, NOTE_MAX), updatedAt };
 }
 
 /** Parse + sanitize the stored list: drop malformed entries, dedupe by id (first wins). */
@@ -478,6 +507,42 @@ export function renameKnownTrip(id: string, name: string): void {
 }
 
 /**
+ * Add a finished trip to the list and nothing else: the open trip stays open and nothing is sent
+ * under the new id. Undefined when the name or config is no good or the write was refused.
+ */
+export function logTrip(name: string, config: TripConfigBlock, note?: string): TripMeta | undefined {
+  const tidy = tidyTripName(name);
+  const clean = sanitizeTripConfig(config);
+  if (!tidy || !clean) return undefined;
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  writeStored([
+    ...readStored(),
+    {
+      id,
+      name: tidy,
+      joinedAt: now,
+      config: { ...clean, updatedAt: 0 },
+      listOnly: true,
+      ...(note?.trim() ? { note: { text: firstChars(note, NOTE_MAX), updatedAt: now } } : {}),
+    },
+  ]);
+  return getKnownTrip(id);
+}
+
+/** Change a trip's private note; '' removes it. False when the trip is unknown or the write was refused. */
+export function setTripNote(id: string, text: string): boolean {
+  const stored = readStored();
+  const hit = stored.find((t) => t.id === id);
+  if (!hit) return false;
+  const next = firstChars(text, NOTE_MAX);
+  if (next === (hit.note?.text ?? '')) return true;
+  hit.note = { text: next, updatedAt: Math.max(Date.now(), (hit.note?.updatedAt ?? 0) + 1) };
+  writeStored(stored);
+  return getKnownTrip(id)?.note?.updatedAt === hit.note.updatedAt;
+}
+
+/**
  * Finding a city's location does not trigger a push, so a peer's newer config can arrive without it.
  * Adds what we found where the peer has nothing. Ours first, so an unchanged config keeps its key order.
  */
@@ -616,6 +681,9 @@ export const OWN_ACCOUNT_TOKEN_COPY =
  *
  * Returns whether the switch landed: the gateway swallows failed writes, so the pointer is read
  * back here. False, with nothing written, for an unusable token or the device's own key.
+ *
+ * Opening a list-only trip makes it an ordinary one that this device created. The caller queues its
+ * name and config (`queueTripMeta`) when sync is configured.
  */
 export function joinTrip(id: string, name?: string): boolean {
   // A row this browser already holds stays switchable even if parseTripToken now refuses its id:
@@ -632,7 +700,14 @@ export function joinTrip(id: string, name?: string): boolean {
   }
   upsertKnownTrip(token.id, name);
   setActiveTripId(token.id);
-  return getActiveTripId() === token.id;
+  if (getActiveTripId() !== token.id) return false;
+  if (existing?.listOnly) {
+    markTripCreatedHere(token.id);
+    const stored = readStored();
+    delete stored.find((t) => t.id === token.id)?.listOnly;
+    writeStored(stored);
+  }
+  return true;
 }
 
 export const REPLACE_LOCAL_PLAN_COPY =
@@ -781,7 +856,8 @@ function wipeForgottenTripData(id: string): void {
 /**
  * Pure merge of two trip lists and their tombstones.
  * - Union by id. The name resolves by the row's `updatedAt` (missing = 0), the config by its own; a
- *   tie goes to local. `joinedAt` always stays local.
+ *   tie goes to local. `joinedAt` always stays local. The note goes by its own stamp too.
+ * - `listOnly` stays only when both sides have it: opened anywhere means opened.
  * - A tombstoned id is dropped unless the entry is newer than `removedAt`, in which case the
  *   tombstone is discarded.
  * - The sample pack is stripped from all inputs.
@@ -801,6 +877,7 @@ export function mergeTripLists(
     if (e && e.id !== DEFAULT_TRIP_ID && !merged.has(e.id)) merged.set(e.id, e);
   }
   const remoteIds = new Set<string>();
+  let openedHere = false;
   for (const raw of remote) {
     const e = sanitizeTripMetaEntry(raw, opts);
     if (!e || e.id === DEFAULT_TRIP_ID) continue;
@@ -812,12 +889,19 @@ export function mergeTripLists(
     }
     const config = laterConfig(existing.config, e.config);
     if (config) existing.config = e.config = config; // decided on its own, so whichever row wins carries it
+    const note = (e.note?.updatedAt ?? -Infinity) > (existing.note?.updatedAt ?? -Infinity) ? e.note : existing.note;
+    if (note) existing.note = e.note = note;
+    if (!existing.listOnly || !e.listOnly) {
+      if (e.listOnly) openedHere = true;
+      delete existing.listOnly;
+      delete e.listOnly;
+    }
     if ((e.updatedAt ?? 0) > (existing.updatedAt ?? 0)) {
       merged.set(e.id, { ...e, joinedAt: existing.joinedAt }); // remote newer → take the name, keep local joinedAt
     } else if (opts.keepUnknownKeys) {
       // Local won the declared fields, but keep the remote's unknown keys for the write-back.
       // Declared fields are stripped first so a remote value can't fill in behind the winner.
-      const { id: _id, name: _name, joinedAt: _joinedAt, updatedAt: _updatedAt, config: _config, ...unknown } = e;
+      const { id: _id, name: _name, joinedAt: _joinedAt, updatedAt: _updatedAt, config: _config, listOnly: _listOnly, note: _note, ...unknown } = e;
       merged.set(e.id, { ...unknown, ...existing });
     }
   }
@@ -831,6 +915,7 @@ export function mergeTripLists(
   const removed = [...tombstones].map(([id, removedAt]) => ({ id, removedAt }));
   const remoteTombstoneIds = new Set(mergeRemovedSets(remoteRemoved).keys());
   const localHadExtras =
+    openedHere ||
     [...merged.keys()].some((id) => !remoteIds.has(id)) ||
     [...tombstones.keys()].some((id) => !remoteTombstoneIds.has(id));
   return { merged: [...merged.values()], localHadExtras, removed };

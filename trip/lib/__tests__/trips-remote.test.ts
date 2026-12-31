@@ -114,7 +114,11 @@ import {
   probeAccountIdentity,
   seedAccountDocs,
   addTripMember,
+  ensureKnownTripMemberships,
+  flushPendingTripSync,
 } from '@/lib/trips-remote';
+import { queueTripMeta, readTripSyncQueue } from '@/core/trips/registry';
+import { STORAGE_KEYS } from '@/core/storage/gateway';
 import { DEFAULT_TRAVELER_NAME } from '@/lib/token-auth';
 
 const TRIP_ID = 'custom-trip-abc';
@@ -187,6 +191,28 @@ describe('pushTripMeta — writes trips/{tripId}/meta/info', () => {
     expect(warn).toHaveBeenCalled();
     fake.failWrites = false;
     warn.mockRestore();
+  });
+});
+
+describe('a trip that is only in the trip list', () => {
+  it('is not read or written by a rename, a retry or a sign-in', async () => {
+    const row = { id: TRIP_ID, name: 'Kerala', joinedAt: 1, config: config(), listOnly: true };
+    localStorage.clear();
+    localStorage.setItem(STORAGE_KEYS.knownTrips, JSON.stringify([row]));
+    await pushTripMeta(TRIP_ID, { name: 'Kerala', updatedAt: 2 });
+    await pushTripMeta(TRIP_ID, { name: 'Kerala', config: config() });
+    expect(readTripSyncQueue().meta).toEqual([]);
+    queueTripMeta(TRIP_ID);
+    await flushPendingTripSync();
+    expect(readTripSyncQueue().meta).toEqual([]);
+    await ensureKnownTripMemberships();
+    expect([writeLog.length, getDocCalls, getDocFromServerCalls]).toEqual([0, 0, 0]);
+
+    localStorage.setItem(STORAGE_KEYS.knownTrips, JSON.stringify([{ ...row, listOnly: undefined }]));
+    await ensureKnownTripMemberships();
+    await pushTripMeta(TRIP_ID, { name: 'Kerala', updatedAt: 2 });
+    expect([writeLog.length, getDocFromServerCalls]).toEqual([1, 1]);
+    localStorage.clear();
   });
 });
 

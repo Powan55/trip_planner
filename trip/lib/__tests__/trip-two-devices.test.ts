@@ -8,62 +8,17 @@ import { act } from 'react-dom/test-utils';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-type Data = Record<string, unknown>;
-type Ref = { path: string };
-type SetOptions = { merge?: boolean; mergeFields?: string[] };
-
-const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
-const isMap = (v: unknown): v is Data => typeof v === 'object' && v !== null && !Array.isArray(v);
-const deepMerge = (old: Data, next: Data): Data => {
-  const out = { ...old };
-  for (const [k, v] of Object.entries(next)) out[k] = isMap(out[k]) && isMap(v) ? deepMerge(out[k] as Data, v) : v;
-  return out;
-};
-
-const docs = new Map<string, Data>();
-let writes = 0;
-let online = true;
-/** While set, a push waits here before it reads or writes anything. */
-let hold: Promise<void> | null = null;
-/** Plain writes land in the order they were made. A transaction does not wait for them. */
-let line: Promise<void> = Promise.resolve();
-
-function set(ref: Ref, data: Data, { merge, mergeFields }: SetOptions = {}): void {
-  writes += 1;
-  const old = docs.get(ref.path) ?? {};
-  if (mergeFields) docs.set(ref.path, { ...old, ...Object.fromEntries(mergeFields.map((k) => [k, clone(data[k])])) });
-  else docs.set(ref.path, merge ? deepMerge(old, clone(data)) : clone(data));
-}
-const snapshot = (ref: Ref) => ({ exists: () => docs.has(ref.path), data: () => clone(docs.get(ref.path)) });
-const fs = {
-  doc: (_db: unknown, ...segs: string[]) => ({ path: segs.join('/') }),
-  getDoc: async (ref: Ref) => snapshot(ref),
-  setDoc: async (ref: Ref, data: Data, opts?: SetOptions) => {
-    if (!online) throw new Error('unavailable');
-    const held = hold;
-    line = line.then(() => held ?? undefined).then(() => set(ref, data, opts));
-    return line;
-  },
-  runTransaction: async (_db: unknown, fn: (tx: unknown) => Promise<void>) => {
-    if (!online) throw new Error('unavailable');
-    await hold;
-    return fn({ get: async (ref: Ref) => snapshot(ref), set });
-  },
-};
-vi.mock('@/lib/firebase-remote', () => ({
-  getRemote: () => Promise.resolve({ db: {}, fs, uid: 'uid' }),
-  isPermissionDenied: () => false,
-}));
+vi.mock('@/lib/firebase-remote', async () => (await import('./fake-firestore')).firebaseRemote);
 vi.mock('@/lib/firebase-config', async (orig) => ({
   ...(await orig<typeof import('@/lib/firebase-config')>()),
-  isRemoteConfigured: () => true,
-  isTripRemoteConfigured: () => true,
+  ...(await import('./fake-firestore')).firebaseConfig,
 }));
 vi.mock('@/lib/token-auth', async (orig) => ({
   ...(await orig<typeof import('@/lib/token-auth')>()),
   getActiveTraveler: () => ({ name: 'Alex', token: 'tok-alex' }),
 }));
 
+import { clone, docs, forgetWrites, resetServer, server, writes } from './fake-firestore';
 import { fetchTripMeta, flushPendingTripSync, pushTripMeta } from '@/lib/trips-remote';
 import {
   applyRemoteTripMeta,
@@ -139,7 +94,7 @@ const moveTo = (start: string) => edit({ start, end: '2027-05-20', stops: [{ dat
 
 /** Both devices are back online, retry what is queued and load the trip, twice. */
 async function settle(): Promise<void> {
-  online = true;
+  server.online =true;
   for (const device of ['A', 'B', 'A', 'B'] as const) {
     on(device);
     await flushPendingTripSync();
@@ -159,9 +114,9 @@ async function everywhere(): Promise<unknown[]> {
 }
 function holdPushes(): () => void {
   let release!: () => void;
-  hold = new Promise<void>((r) => (release = r));
+  server.hold =new Promise<void>((r) => (release = r));
   return () => {
-    hold = null;
+    server.hold =null;
     release();
   };
 }
@@ -172,10 +127,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   localStorage.clear();
   sessionStorage.clear();
-  docs.clear();
-  online = true;
-  hold = null;
-  line = Promise.resolve();
+  resetServer();
   images = {};
   current = 'A';
   joinTrip(ID, 'Andes');
@@ -185,7 +137,7 @@ beforeEach(async () => {
   joinTrip(ID);
   await load();
   expect(see()).toEqual(['Andes', '2027-05-01']);
-  writes = 0;
+  forgetWrites();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -199,14 +151,14 @@ describe('a rename on A and new dates on B both survive', () => {
   it.each(cases)('$order in turn, offline: $offline', async ({ order, offline }) => {
     for (const device of order) {
       on(device);
-      online = !offline.includes(device);
+      server.online =!offline.includes(device);
       await (device === 'A' ? rename('Andes 2027') : moveTo('2027-05-11'));
     }
     expect(await everywhere()).toEqual(thrice(['Andes 2027', '2027-05-11']));
   });
 
   it.each(orders)('in the synced trip list, %s first', async (first) => {
-    online = false;
+    server.online =false;
     const rows = {} as Record<Device, ReturnType<typeof trip>>;
     for (const device of first === 'A' ? (['A', 'B'] as const) : (['B', 'A'] as const)) {
       on(device);
@@ -237,10 +189,10 @@ describe('a rename on A and new dates on B both survive', () => {
 describe('two changes of dates', () => {
   it.each(['nobody', 'A', 'B', 'AB'])('the later one wins whole, offline: %s', async (offline) => {
     on('A');
-    online = !offline.includes('A');
+    server.online =!offline.includes('A');
     await edit({ start: '2027-04-01', currency: 'USD' });
     on('B');
-    online = !offline.includes('B');
+    server.online =!offline.includes('B');
     await moveTo('2027-05-11');
     const later = trip().config;
 
@@ -274,23 +226,23 @@ describe('an edit made while a push is on its way stays queued', () => {
     const release = holdPushes();
     const first = push();
     await tick();
-    online = false;
+    server.online =false;
     await moveTo('2027-05-11');
     release();
     await first;
     expect(stored().config.start).toBe('2027-05-01');
     expect(readTripSyncQueue().meta).toEqual([ID]);
 
-    online = true;
+    server.online =true;
     await flushPendingTripSync();
     expect(stored().config.start).toBe('2027-05-11');
     expect(readTripSyncQueue().meta).toEqual([]);
   });
 
   it('retry', async () => {
-    online = false;
+    server.online =false;
     await moveTo('2027-05-11');
-    online = true;
+    server.online =true;
     const release = holdPushes();
     const flush = flushPendingTripSync();
     await tick();
@@ -306,9 +258,9 @@ describe('an edit made while a push is on its way stays queued', () => {
   });
 
   it('a rename sent while dates are still waiting does not clear them', async () => {
-    online = false;
+    server.online =false;
     await moveTo('2027-05-11');
-    online = true;
+    server.online =true;
     await rename('Andes 2027');
     expect(readTripSyncQueue().meta).toEqual([ID]);
     expect(await everywhere()).toEqual(thrice(['Andes 2027', '2027-05-11']));
@@ -334,7 +286,7 @@ describe('two renames in a row on the trips page', () => {
     };
     const release = holdPushes();
     await renameInHub('Andes', 'First');
-    hold = null; // only the first one is slow
+    server.hold =null; // only the first one is slow
     await renameInHub('First', 'Second');
     release();
     await act(() => vi.waitFor(() => expect(readTripSyncQueue().meta).toEqual([])));
@@ -348,9 +300,9 @@ describe('a trip really named like the placeholder', () => {
   beforeEach(() => rename(SHARED_NAME));
 
   it('sends new dates made offline', async () => {
-    online = false;
+    server.online =false;
     await moveTo('2027-05-11');
-    online = true;
+    server.online =true;
     await flushPendingTripSync();
     expect(stored().config.start).toBe('2027-05-11');
   });

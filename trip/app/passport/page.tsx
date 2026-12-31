@@ -49,7 +49,7 @@ export default function PassportPage() {
                 style={{ color: 'var(--on-paper)' }}
               >
                 One stamp for every country you have set foot in. Trip days stamp themselves as
-                they arrive, and the record is never synced.
+                they arrive. Trips you finished or added count too.
               </p>
               <PassportStamps />
             </div>
