@@ -13,6 +13,7 @@ import { ClockOverrideBanner } from '@/components/clock-override-banner'
 import { RouteFocus } from '@/components/route-focus'
 import TravelerOnly from '@/components/traveler-only'
 import { SyncStatusBadge } from '@/components/sync-status-badge'
+import { STORAGE_KEYS } from '@/core/storage/gateway'
 import { withBasePath } from '@/lib/utils'
 import { buildCsp, REFERRER_POLICY } from '@/lib/csp'
 // Client islands live in chrome-islands.tsx: a Server Component layout can't use
@@ -106,7 +107,10 @@ export default function RootLayout({
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
-          forcedTheme="dark"
+          enableSystem={false}
+          storageKey={STORAGE_KEYS.theme}
+          // Without the map, a damaged stored value is used as a class name and can throw.
+          value={{ light: 'light', dark: 'dark' }}
           disableTransitionOnChange
         >
           <TripColourAttribute />

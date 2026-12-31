@@ -5,7 +5,7 @@
 // canvas itself is mounted client-only by map-section.tsx.
 //
 // Basemap: OpenFreeMap vector tiles (OpenMapTiles schema), keyless and free, with
-// our own trimmed dark layer set below (D-606). CARTO's raster tiles now need a
+// our own trimmed layer set below (D-606). CARTO's raster tiles now need a
 // key. The OpenFreeMap style JSON is not fetched at runtime: sprite-dependent
 // layers are dropped, and labels read `name:latin` only so MapLibre never asks
 // for a glyph range we do not self-host (Devanagari, kana, ...).
@@ -21,8 +21,8 @@ import { withBasePath } from '@/lib/utils';
 // one place.
 //
 // THE RULE FOR THIS OBJECT:
-//   · navy900 FOLLOWS --background. It is the map's own background layer, the label halo and
-//     the approx-marker fill/stroke, so leaving it behind frames the map in an old palette.
+//   · navy900 FOLLOWS the dark --background. It is the approx-marker fill, the stop outline and
+//     number, and the cluster count's halo. Markers are not themed yet; the basemap is (GROUNDS).
 //   · The route line and its stops take --trip, read in trip-map.tsx. gold400 is only the
 //     visited wash, which /map describes in words as gold. The CATEGORY_COLOR pins below
 //     keep their own colours.
@@ -53,26 +53,32 @@ export const OPENFREEMAP_TILEJSON = 'https://tiles.openfreemap.org/planet';
 export const MAP_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
 
-const GROUND = {
-  water: '#04030c',
-  park: '#0f0d20',
-  building: '#1f1c3d',
-  roadMinor: '#524f70',
-  roadMajor: '#726f98',
-  motorway: '#8c89b0',
-  rail: '#3d3a5a',
-  border: '#5a5778',
-  borderState: '#3d3a58',
-  label: '#c0bdd4',
-  labelDim: '#a5a2bd',
+// Roads are quiet on purpose: the trip's route is the line to read. contrast-tokens.mjs checks
+// the labels and every trip colour on these grounds.
+const GROUNDS = {
+  dark: {
+    land: '#1A2D35',
+    water: '#0A1418',
+    park: '#1A332F',
+    roadMinor: '#2A3F48',
+    roadMajor: '#3B535D',
+    rail: '#5D7681',
+    border: '#7C949D',
+    label: '#A3B7BE',
+  },
+  light: {
+    land: '#F8FAFA',
+    water: '#CFDEE4',
+    park: '#E4ECE4',
+    roadMinor: '#D3DBDD',
+    roadMajor: '#B5C1C5',
+    rail: '#8798A0',
+    border: '#6B828B',
+    label: '#47606A',
+  },
 } as const;
 
 const LATIN_NAME = ['get', 'name:latin'];
-const LABEL_PAINT = {
-  'text-color': GROUND.label,
-  'text-halo-color': BRAND.navy900,
-  'text-halo-width': 1.6,
-};
 
 function roadLayer(id: string, classes: string[], color: string, minzoom: number, widths: number[]) {
   return {
@@ -93,12 +99,18 @@ function roadLayer(id: string, classes: string[], color: string, minzoom: number
 }
 
 /**
- * Build the MapLibre StyleSpecification for the brand-tuned dark basemap.
+ * Build the MapLibre StyleSpecification for the brand-tuned basemap in one theme.
  * Typed loosely (`any` at the boundary) so this module need not import
  * maplibre-gl's types onto the dormant path; map-section.tsx passes it straight
  * to `new maplibregl.Map({ style })`, which validates it at runtime.
  */
-export function buildMapStyle(): Record<string, unknown> {
+export function buildMapStyle(theme: keyof typeof GROUNDS): Record<string, unknown> {
+  const ground = GROUNDS[theme];
+  const labelPaint = {
+    'text-color': ground.label,
+    'text-halo-color': ground.land,
+    'text-halo-width': 1.6,
+  };
   return {
     version: 8,
     // Glyphs endpoint for every symbol layer: cluster counts, numbered day
@@ -143,7 +155,7 @@ export function buildMapStyle(): Record<string, unknown> {
       {
         id: 'brand-navy-underlay',
         type: 'background',
-        paint: { 'background-color': BRAND.navy900 },
+        paint: { 'background-color': ground.land },
       },
       {
         id: 'water',
@@ -151,7 +163,7 @@ export function buildMapStyle(): Record<string, unknown> {
         source: 'openfreemap',
         'source-layer': 'water',
         filter: ['!=', ['get', 'brunnel'], 'tunnel'],
-        paint: { 'fill-color': GROUND.water, 'fill-antialias': false },
+        paint: { 'fill-color': ground.water, 'fill-antialias': false },
       },
       {
         id: 'waterway',
@@ -159,7 +171,7 @@ export function buildMapStyle(): Record<string, unknown> {
         source: 'openfreemap',
         'source-layer': 'waterway',
         minzoom: 8,
-        paint: { 'line-color': GROUND.water, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 14, 2] },
+        paint: { 'line-color': ground.water, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 14, 2] },
       },
       {
         id: 'park',
@@ -167,7 +179,7 @@ export function buildMapStyle(): Record<string, unknown> {
         source: 'openfreemap',
         'source-layer': 'landuse',
         filter: ['==', ['get', 'class'], 'park'],
-        paint: { 'fill-color': GROUND.park },
+        paint: { 'fill-color': ground.park },
       },
       {
         id: 'building',
@@ -175,12 +187,12 @@ export function buildMapStyle(): Record<string, unknown> {
         source: 'openfreemap',
         'source-layer': 'building',
         minzoom: 13,
-        paint: { 'fill-color': GROUND.building, 'fill-opacity': 0.7 },
+        paint: { 'fill-color': ground.roadMinor, 'fill-opacity': 0.7 },
       },
-      roadLayer('road-minor', ['minor', 'service'], GROUND.roadMinor, 12, [12, 0.5, 14, 1.6, 17, 6]),
-      roadLayer('road-major', ['primary', 'secondary', 'tertiary', 'trunk'], GROUND.roadMajor, 7, [7, 0.4, 12, 1.5, 17, 10]),
-      roadLayer('road-motorway', ['motorway'], GROUND.motorway, 5, [5, 0.4, 12, 2, 17, 12]),
-      roadLayer('rail', ['rail', 'transit'], GROUND.rail, 10, [10, 0.5, 17, 2]),
+      roadLayer('road-minor', ['minor', 'service'], ground.roadMinor, 12, [12, 0.5, 14, 1.6, 17, 6]),
+      roadLayer('road-major', ['primary', 'secondary', 'tertiary', 'trunk'], ground.roadMajor, 7, [7, 0.4, 12, 1.5, 17, 10]),
+      roadLayer('road-motorway', ['motorway'], ground.roadMajor, 5, [5, 0.4, 12, 2, 17, 12]),
+      roadLayer('rail', ['rail', 'transit'], ground.rail, 10, [10, 0.5, 17, 2]),
       {
         id: 'boundary-state',
         type: 'line',
@@ -188,7 +200,7 @@ export function buildMapStyle(): Record<string, unknown> {
         'source-layer': 'boundary',
         minzoom: 4,
         filter: ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]],
-        paint: { 'line-color': GROUND.borderState, 'line-dasharray': [2, 2], 'line-width': 0.8 },
+        paint: { 'line-color': ground.roadMinor, 'line-dasharray': [2, 2], 'line-width': 0.8 },
       },
       {
         id: 'boundary-country',
@@ -196,7 +208,7 @@ export function buildMapStyle(): Record<string, unknown> {
         source: 'openfreemap',
         'source-layer': 'boundary',
         filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]],
-        paint: { 'line-color': GROUND.border, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.6, 10, 1.5] },
+        paint: { 'line-color': ground.border, 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.6, 10, 1.5] },
       },
       {
         id: 'road-label',
@@ -210,7 +222,7 @@ export function buildMapStyle(): Record<string, unknown> {
           'text-font': ['Noto Sans Regular'],
           'text-size': 12,
         },
-        paint: { ...LABEL_PAINT, 'text-color': GROUND.labelDim },
+        paint: labelPaint,
       },
       {
         id: 'place-minor-label',
@@ -220,7 +232,7 @@ export function buildMapStyle(): Record<string, unknown> {
         minzoom: 11,
         filter: ['match', ['get', 'class'], ['village', 'suburb', 'neighbourhood', 'quarter', 'hamlet'], true, false],
         layout: { 'text-field': LATIN_NAME, 'text-font': ['Noto Sans Regular'], 'text-size': 12 },
-        paint: { ...LABEL_PAINT, 'text-color': GROUND.labelDim },
+        paint: labelPaint,
       },
       {
         id: 'place-label',
@@ -234,7 +246,7 @@ export function buildMapStyle(): Record<string, unknown> {
           'text-size': ['match', ['get', 'class'], 'city', 15, 13],
           'symbol-sort-key': ['get', 'rank'],
         },
-        paint: LABEL_PAINT,
+        paint: labelPaint,
       },
       {
         id: 'country-label',
@@ -250,7 +262,7 @@ export function buildMapStyle(): Record<string, unknown> {
           'text-transform': 'uppercase',
           'text-letter-spacing': 0.1,
         },
-        paint: LABEL_PAINT,
+        paint: labelPaint,
       },
     ],
   };

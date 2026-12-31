@@ -5436,9 +5436,9 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 ### D-919 · Replaces D-009, D-072, D-291, D-334, and D-235 section 2; will end D-294; amends D-245, D-606, D-676; keeps D-100, D-246, D-515 · Light and dark themes, and a colour for each trip (issue #1238, 2026-12-31)
 
-**Decision.** The app will have a light and a dark theme; only the dark one is built. Controls are neutral: a button is the text colour with page-coloured text, and focus is a blue ring with a gap. Colour belongs to trips. Each trip has one of seven named colours, shown where the two country colours were. The colours of days and cities in the calendar stay. There are two text tones instead of three, and one typeface, Archivo.
+**Decision.** The app has a light and a dark theme, and people only get the dark one for now. Controls are neutral: a button is the text colour with page-coloured text, and focus is a blue ring with a gap. Colour belongs to trips. Each trip has one of seven named colours, shown where the two country colours were. The colours of days and cities in the calendar stay. There are two text tones instead of three, and one typeface, Archivo.
 
-**Which theme people get.** Dark, until every screen is converted. The switch then opens and follows the phone unless the person chooses. Dark is also what a missing or damaged value gives.
+**Which theme people get.** Dark, until every screen is converted. Light is used only if the stored value (key 59) says so. Nothing in the app writes it, and the phone's setting is ignored. After that the switch opens and follows the phone unless the person chooses. Dark is also what a missing or damaged value gives.
 
 **Trip colour.** Nothing writes one yet, so every trip shows the calculated colour. The name is stored on the trip as `colour`, never the colour value. A trip without one, or with a name this version does not know, shows a colour worked out from its id: the same on every device, and never written back. An unknown name is kept as it is. The order of the seven names and that calculation do not change, because old trips depend on them. Colour is never the only label.
 
@@ -5446,7 +5446,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Why.** The dark-only rule was made for one trip and one look. The planner is now for any trip, read outdoors and indoors. Two country colours cannot describe a trip to a third country, and a coloured button competes with the colour that says which trip you are in.
 
-**Contrast.** The floors of D-100 and D-246 must hold in each theme that ships. `scripts/contrast-tokens.mjs` holds one palette per theme and checks every pair in it; all seven trip colours are checked on each dark ground they are drawn on. The light palette joins when it ships. The month-tinted background is removed, so the pixel is the token. Four map greys are lighter than before, because the old ones fell under the map's minimums on the new page colour.
+**Contrast.** The floors of D-100 and D-246 hold in both themes. `scripts/contrast-tokens.mjs` checks every pair in both, all seven trip colours included, and fails if a colour exists in only one theme. A browser test reads the drawn pixels. The month-tinted background is removed, so the pixel is the token. The map has its own land colours in each theme and its roads are quiet on purpose, so the old minimums for roads are gone. The route is drawn at 85%.
 
 **Limits.**
 - The focus ring and some trip colours are close or equal, so the ring always needs its gap.
@@ -5456,7 +5456,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - v7.10.3 drops the colour when it renames a trip; the trip then shows the calculated one.
 - The passport page keeps its paper look until it is restyled.
 
-**Shipped so far.** The dark palette, neutral controls and Archivo; a colour for each trip.
+**Shipped so far.** The dark palette, neutral controls and Archivo; a colour for each trip; the light tokens, map style and toaster.
 
 **Changes if:** the last screen is converted, which opens the switch; or a trip needs more than one colour.
 
