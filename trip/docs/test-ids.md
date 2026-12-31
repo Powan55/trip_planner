@@ -32,7 +32,7 @@ ever share an id.
 
 Issue #26 restyled the block without touching a single id or the cell count. Two things a
 spec author should know anyway: `countdown-seconds` is now the LIVE cell (`.countdown-cell--live`
-— a pink edge, the `--glow-live` ring, and gradient-filled digits via `.text-gradient-sakura`,
+— a pink edge and gradient-filled digits via `.text-gradient-sakura`,
 so its computed `color` is `transparent` while `textContent` is unchanged), and the eyebrow
 above the grid reads "Countdown to day one".
 

@@ -26,7 +26,7 @@ const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 const withBase = (p) => `${BASE_PATH}${p}`;
 
 // --background. Keep in step with gen-icons.mjs and themeColor in app/layout.tsx.
-const THEME_COLOR = '#0A0818';
+const THEME_COLOR = '#0E1B20';
 
 // -------------------------------------------------------------------------
 // Recursively list every file under a directory as out/-relative POSIX paths.

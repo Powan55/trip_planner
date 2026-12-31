@@ -91,7 +91,8 @@ Built by Laxmi Poudel ([Powan55](https://github.com/Powan55)).
 
 Destination photos under `trip/public/images/` are from Wikimedia Commons under their own
 licences, listed in the [image credits](trip/public/images/CREDITS.md). Map label glyphs in `trip/public/font/` are Noto Sans
-under the SIL Open Font License 1.1.
+under the SIL Open Font License 1.1. The app's typeface is Archivo, under the
+[same licence](trip/public/OFL-Archivo.txt).
 
 ## License
 

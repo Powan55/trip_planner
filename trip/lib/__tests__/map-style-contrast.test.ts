@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildMapStyle } from '@/lib/map-style';
 
 // The GL canvas is excluded from axe, so this is the only contrast check the basemap gets.
-const GROUND = '#0A0818';
+const GROUND = '#0E1B20';
 
 function lum(hex: string) {
   const [r, g, b] = [1, 3, 5].map((i) => {
