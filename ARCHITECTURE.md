@@ -80,13 +80,14 @@ was made from, even if the editing phone's clock is behind.
   bring the item back. An edit made after the delete does.
 
 In CRDT terms this is close to a map of last-writer-wins registers keyed by id. Merging two copies
-gives the same items whichever side comes first, and merging again changes nothing. The tests check
-both over 500 random pairs.
+gives the same items whichever side comes first, and merging again changes nothing. The order
+updates arrive in doesn't matter either, even when an item is deleted and brought back: a test plays
+1,000 random histories on four devices and compares every merge order.
 
 Known limits:
 
-- It is not a strict CRDT. With three or more concurrent edits to one item, one of them a delete, the
-  order they arrive in can decide whether an older field edit survives.
+- Old versions of the app leave out some or all of the per-field stamps. If one of them edited an
+  item, then with three or more concurrent edits the arrival order can still matter for it.
 - Two people editing the same note at once is still one winner. Merging the text itself would need
   a sequence CRDT, which wasn't worth it for a group of friends.
 - The losing value may not be kept when the edit was made offline and first sent after a restart.
