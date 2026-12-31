@@ -605,6 +605,17 @@ describe('new places and currencies', { timeout: 30_000 }, () => {
     expect(stored.legs!.map((l) => l.name)).toEqual(['Peru', 'New Zealand']);
   });
 
+  it('calls a country that is a place of the trip a country, and takes no new one', async () => {
+    await edit({
+      ...IDEA, destinations: ['Peru', 'Bolivia'], legs: undefined,
+      stops: [{ city: 'Peru', countryCode: 'PE', lat: -10, lng: -75.25 }, { city: 'Bolivia', countryCode: 'BO' }],
+    });
+    await fill('trips-hub-create-destinations', 'Chile, ');
+    await press('Enter');
+    expect(names().slice(0, 2)).toEqual(['Peru Country', 'Bolivia Country']);
+    expect(names()[2]).toMatch(/^Chile Not found yet\./);
+  });
+
   it('a place still in the box counts, shares the days of the last one, and one there already keeps its name', async () => {
     await edit(await made('Lima', 'Cusco'));
     await pick('Lima');

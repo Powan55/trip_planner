@@ -161,6 +161,43 @@ describe('looking up a typed name', () => {
     expect(config()?.stops).toEqual([{ date: '2027-03-01', city }]);
   });
 
+  it.each([false, true])('a country the person typed gets the middle of it and no zone (a full reply: %s)', async (full) => {
+    const typedCountry = { start: undefined, end: undefined, stops: [{ city: 'Peru', countryCode: 'PE' }] };
+    seedTrip(['Peru'], typedCountry);
+    const rows = body('Peru').results!;
+    const results = full ? [...rows, ...Array.from({ length: 100 - rows.length }, () => rows[2])] : rows;
+    await resolve(ID, ['Peru'], stubFetch(() => json({ results })));
+    expect(config()?.stops).toEqual([{ city: 'Peru', countryCode: 'PE', lat: -10, lng: -75.25 }]);
+  });
+
+  it('a typed country is searched by its names until one finds it', async () => {
+    seedTrip(['USA', 'Netherlands'], { stops: [
+      { date: '2027-03-01', city: 'USA', countryCode: 'US' },
+      { date: '2027-03-02', city: 'Netherlands', countryCode: 'NL' },
+    ] });
+    const country = (name: string, country_code: string, latitude: number, longitude: number) =>
+      json({ results: [{ name, feature_code: 'PCLI', country_code, latitude, longitude }] });
+    const { fetchImpl, names } = stubFetch((name) =>
+      name === 'United States' ? country(name, 'US', 39.76, -98.5) : name === 'The Netherlands' ? country(name, 'NL', 52.25, 5.75) : undefined,
+    );
+    await resolve(ID, ['USA', 'Netherlands'], { fetchImpl });
+    expect(names).toEqual(['United States', 'Netherlands', 'The Netherlands']);
+    expect(config()?.stops?.map((s) => [s.lat, s.lng])).toEqual([[39.76, -98.5], [52.25, 5.75]]);
+  });
+
+  it('a city in a known country does not get the middle of the country', async () => {
+    seedTrip(['Cusco'], { stops: [{ date: '2027-03-01', city: 'Cusco', countryCode: 'PE' }] });
+    await resolve(ID, ['Cusco'], stubFetch(() => json({ results: [body('Peru').results![0], body('Cusco').results![0]] })));
+    expect(config()?.cityCoords).toEqual({ Cusco: CUSCO });
+  });
+
+  it('a typed country that is not in the reply is not a town of that name', async () => {
+    seedTrip(['Peru'], { stops: [{ date: '2027-03-01', city: 'Peru', countryCode: 'PE' }] });
+    await resolve(ID, ['Peru'], stubFetch(() => json({ results: body('Peru').results!.slice(1) })));
+    expect(config()).not.toHaveProperty('cityCoords');
+    expect(config()?.stops).toEqual([{ date: '2027-03-01', city: 'Peru', countryCode: 'PE' }]);
+  });
+
   it('ignores accents and case', () => {
     expect(matchPlaceName('  hội  AN ', parsePlaces(body('Hoi An')))).toMatchObject({
       place: { countryCode: 'VN', population: 32757 },

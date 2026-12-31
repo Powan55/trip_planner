@@ -3,8 +3,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUp, X } from 'lucide-react';
 import { useOnline } from '@/hooks/use-online';
-import { searchPlaces, type FoundPlace } from '@/lib/city-geocode';
-import { countryName } from '@/lib/iso-countries';
+import { COUNTRY_FEATURE, searchPlaces, type FoundPlace } from '@/lib/city-geocode';
+import { countryCodeOf, countryName } from '@/lib/iso-countries';
+import { getNow } from '@/lib/trip-now';
 import { PLACE_NAME_MAX, tidyPlaceName } from '@/core/places/visited';
 import type { TripConfigBlock } from '@/core/trips/registry';
 
@@ -16,27 +17,49 @@ const INPUT_ID = 'trips-hub-create-destinations';
 export interface ChosenPlace {
   city: string;
   match?: FoundPlace;
+  /** The country the text itself names, where a country can be typed as a place. A match comes first. */
+  countryCode?: string;
   /** Only when typed by the person. Without it the place shares the days that are left. */
   days?: number;
   /** The stored stop this place came from, when a trip is edited. */
   stop?: NonNullable<TripConfigBlock['stops']>[number];
 }
 
-export const countryOf = (p: FoundPlace) => (p.countryCode && countryName(p.countryCode)) || p.country || p.countryCode;
-const detailOf = (p: FoundPlace) => [p.region, countryOf(p)].filter(Boolean).join(', ');
+export const countryOf = (p: Pick<FoundPlace, 'country' | 'countryCode'>) => (p.countryCode && countryName(p.countryCode)) || p.country || p.countryCode;
+const isCountry = (p: FoundPlace) => COUNTRY_FEATURE.test(p.featureCode ?? '');
+const detailOf = (p: FoundPlace) => (isCountry(p) ? 'Country' : [p.region, countryOf(p)].filter(Boolean).join(', '));
 const labelOf = (p: FoundPlace) => [p.name, detailOf(p)].filter(Boolean).join(', ');
 /** What the city text leaves unsaid; every name `addPicked` gives is the start of the label. */
 const restOf = (city: string, p: FoundPlace) => labelOf(p).slice(city.length).replace(/^, /, '');
 
+/** Whether a row stands for a whole country. A place read back from a trip has no feature, so there its name decides. */
+function namesCountry({ city, match, countryCode, stop }: ChosenPlace): boolean {
+  if (match?.featureCode) return isCountry(match);
+  const code = match?.countryCode ?? countryCode ?? stop?.countryCode;
+  return !!code && countryCodeOf(city) === code;
+}
+
+const FIRST_YEAR = 1900;
+/** Why the text is not the year of a trip that is over. */
+export function pastYearProblem(text: string): string | undefined {
+  if (!/^\d{4}$/.test(text)) return 'Enter the year, like 2014.';
+  if (Number(text) > getNow().getFullYear()) return 'That year is still to come.';
+  if (Number(text) < FIRST_YEAR) return `The earliest year is ${FIRST_YEAR}.`;
+}
+
 /** Adds comma-separated names as typed. Repeating a chosen name means the same place again. */
-export function addTyped(places: ChosenPlace[], text: string): ChosenPlace[] {
+export function addTyped(places: ChosenPlace[], text: string, countries = false): ChosenPlace[] {
   return text
     .split(',')
     .flatMap((name) => {
       const tidy = tidyPlaceName(name);
       return tidy.ok ? [tidy.value] : [];
     })
-    .reduce((list, city) => [...list, { city, match: list.find((p) => p.city === city)?.match }], places);
+    .reduce((list, city) => {
+      const match = list.find((p) => p.city === city)?.match;
+      const countryCode = countries && !match ? countryCodeOf(city) : undefined;
+      return [...list, { city, match, ...(countryCode ? { countryCode } : {}) }];
+    }, places);
 }
 
 /** Why a name in the text cannot be stored. `addTyped` leaves such a name out, so ask first. */
@@ -68,11 +91,11 @@ function addPicked(places: ChosenPlace[], match: FoundPlace): ChosenPlace[] {
   return [...places, { city, match }];
 }
 
-/** Towns and islands that say where they are, one row per visible text, in the order of the reply. */
-function optionsFrom(places: FoundPlace[]): FoundPlace[] {
+/** Towns, islands and maybe countries that say where they are, one row per visible text, in the order of the reply. */
+function optionsFrom(places: FoundPlace[], countries: boolean): FoundPlace[] {
   const labels = new Set<string>();
   return places
-    .filter((p) => /^(PPL|ISL)/.test(p.featureCode ?? '') && detailOf(p))
+    .filter((p) => (/^(PPL|ISL)/.test(p.featureCode ?? '') || (countries && isCountry(p))) && detailOf(p))
     .filter((p) => !labels.has(labelOf(p)) && labels.add(labelOf(p)))
     .slice(0, OPTIONS_MAX);
 }
@@ -124,6 +147,8 @@ export default function DestinationPicker({
   schedule,
   problem,
   guesses = {},
+  label = 'Destinations (comma-separated)',
+  countries = false,
 }: {
   places: ChosenPlace[];
   onPlaces: (places: ChosenPlace[]) => void;
@@ -135,6 +160,9 @@ export default function DestinationPicker({
   problem?: { field: string; text: string; row?: number } | null;
   /** By name, the places an edited trip has a position for. Without a match it is only a guess. */
   guesses?: object;
+  label?: string;
+  /** A whole country counts as a place too, picked or typed. */
+  countries?: boolean;
 }) {
   const [answer, setAnswer] = useState<{ to: string; search: Search }>();
   const [active, setActive] = useState(-1);
@@ -161,7 +189,7 @@ export default function DestinationPicker({
       if (controller.signal.aborted) return;
       setAnswer({
         to: text,
-        search: reply.status === 'ok' ? { status: 'ok', options: optionsFrom(reply.places) } : reply,
+        search: reply.status === 'ok' ? { status: 'ok', options: optionsFrom(reply.places, countries) } : reply,
       });
     }, SEARCH_DELAY_MS);
     const stop = () => {
@@ -172,7 +200,7 @@ export default function DestinationPicker({
     };
     stopSearch.current = stop;
     return stop;
-  }, [text]);
+  }, [text, countries]);
 
   useEffect(() => {
     listRef.current?.children[active]?.scrollIntoView?.({ block: 'nearest' });
@@ -187,7 +215,9 @@ export default function DestinationPicker({
 
   const options = focused && search?.status === 'ok' ? search.options : [];
   const open = options.length > 0;
-  const listed = text.includes(',') ? addTyped([], text).length : 0;
+  const listed = text.includes(',')
+    ? addTyped([], text).filter((p) => !countries || pastYearProblem(p.city)).length
+    : 0;
 
   const add = (next: ChosenPlace[]) => {
     onPlaces(next);
@@ -240,7 +270,7 @@ export default function DestinationPicker({
       if (picked) return pick(picked);
       const refused = typedNameProblem(text);
       if (refused) return setNote(refused);
-      const next = addTyped(places, text);
+      const next = addTyped(places, text, countries);
       if (next.length > places.length) add(next);
     } else if (e.key === 'Escape') {
       e.preventDefault();
@@ -257,7 +287,7 @@ export default function DestinationPicker({
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={INPUT_ID} className="pr pr--lo">
-        Destinations (comma-separated)
+        {label}
       </label>
       <div className="relative">
         <input
@@ -338,11 +368,13 @@ export default function DestinationPicker({
               >
                 {city}{' '}
                 <span className="text-t-sm text-ink-mid">
-                  {match
-                    ? restOf(city, match)
-                    : Object.prototype.hasOwnProperty.call(guesses, city)
-                      ? 'Best guess. Search for it again to set its country and time zone.'
-                      : `Not found yet. No weather, map position or time zone until it is.${online ? '' : ' We look it up when you are online.'}`}
+                  {namesCountry(places[i])
+                    ? 'Country'
+                    : match
+                      ? restOf(city, match)
+                      : Object.prototype.hasOwnProperty.call(guesses, city)
+                        ? 'Best guess. Search for it again to set its country and time zone.'
+                        : `Not found yet. No weather, map position or time zone until it is.${online ? '' : ' We look it up when you are online.'}`}
                 </span>
               </span>
               {schedule && i < places.length - 1 && (

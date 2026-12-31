@@ -17,7 +17,7 @@ import {
 } from '@/lib/trip-draft';
 import DestinationPicker, { problemProps, ProblemText } from '@/components/destination-picker';
 
-const CONTROL =
+export const CONTROL =
   'min-h-tap min-w-0 rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 text-t-body text-ink-hi focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60';
 
 /** Built once: 153 names are slow to look up on every key press. */

@@ -100,6 +100,19 @@ describe('countries', () => {
     expect(legNames(d)).toEqual(['Bolivia', 'Bolivia', 'Bolivia', 'Peru']);
   });
 
+  it('counts a typed country like a picked place in it', () => {
+    const peru: ChosenPlace = { city: 'Peru', countryCode: 'PE' };
+    const d = draft([peru, LA_PAZ, CUSCO], { undated: true });
+    expect(draftCountries(d).map((c) => [c.name, c.currency])).toEqual([['Peru', 'PEN'], ['Bolivia', 'BOB']]);
+    expect(legNames(d)).toEqual(['Peru', 'Bolivia', 'Peru']);
+    expect(config(d).stops!.map((s) => s.countryCode)).toEqual(['PE', 'BO', 'PE']);
+    const stored = sanitizeTripConfig(config(draft([CUSCO], { undated: true })))!;
+    const more = { ...configToDraft(stored), places: [...configToDraft(stored).places, { city: 'Bolivia', countryCode: 'BO' }] };
+    expect(editedConfig(more)!.stops![1]).toMatchObject({ city: 'Bolivia', countryCode: 'BO' });
+    // Found and picked later: the place decides.
+    expect(config(draft([{ ...LA_PAZ, countryCode: 'PE' }])).stops![0].countryCode).toBe('BO');
+  });
+
   it('tells countries apart by code, and names one outside our list as the search does', () => {
     const names = draftCountries(
       draft([

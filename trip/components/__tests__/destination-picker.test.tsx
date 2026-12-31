@@ -37,6 +37,10 @@ const REPLIES: Record<string, unknown[]> = {
     row('Springfield', 'Missouri', 'US', 'America/Chicago', 37.21533, -93.29824),
     row('Springfield', 'Illinois', 'US', 'America/Chicago', 39.80172, -89.64371),
   ],
+  Peru: [
+    row('Peru', undefined, 'PE', 'America/Lima', -10, -75.25, 'PCLI'),
+    row('Peru', 'Indiana', 'US', 'America/Indiana/Indianapolis', 40.75365, -86.06888, 'PPLA2'),
+  ],
   'Hong Kong': [
     row('Hong Kong', undefined, 'HK', 'Asia/Hong_Kong', 22.27832, 114.17469, 'PPLC'),
     row('Hong Kong', undefined, 'HK', 'Asia/Hong_Kong', 22.25, 114.16667, 'PCLS'),
@@ -184,6 +188,14 @@ describe('picking a destination', () => {
   it('shows one line for places that read the same, and none for one that does not say where it is', async () => {
     await search('Hong Kong');
     expect(options()).toEqual(['Hong Kong Hong Kong']);
+  });
+
+  it('offers no country and reads none in a typed name: a plan needs a place to stay', async () => {
+    await search('Peru');
+    expect(options()).toEqual(['Peru Indiana, United States']);
+    await press('Enter');
+    expect(chosen()[0]).toMatch(/^Peru Not found yet\./);
+    expect((await createTrip()).stops).toEqual([{ date: '2027-02-01', city: 'Peru' }]);
   });
 });
 
