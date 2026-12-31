@@ -38,7 +38,7 @@ export default function HomeTripStrip() {
   const [activeId, setActiveId] = useState<string>(DEFAULT_TRIP_ID);
 
   useEffect(() => {
-    setTrips(listKnownTrips());
+    setTrips(listKnownTrips().filter((t) => !t.listOnly));
     setActiveId(getActiveTripId());
   }, []);
 
