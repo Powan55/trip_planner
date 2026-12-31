@@ -654,7 +654,7 @@ function TokenGateWall({
       }`}
     >
       {/* ── #25 · THE COVER, STILL MOUNTED ───────────────────────────────────────────────
-          The design rule puts the auth panel's scrim `rgba(10,7,20,.72)` OVER the cover, not
+          The design rule puts the auth panel's scrim (`.door-wall-scrim`) OVER the cover, not
           instead of it: the front door is photographic in BOTH views, and the auth card is a
           Tier-3 form floating on the picture. This layer is what the wall used to lose when a
           CTA swapped the view — the landing (which owns the cover inside the panel) unmounts,
@@ -678,7 +678,7 @@ function TokenGateWall({
           `sizes` deliberately matches the cover's rather than saying `100vw`: the landing has
           already fetched that derivative by the time any CTA can be pressed, so the second view
           re-uses the bytes in cache instead of asking the network for a wider variant of a
-          picture that is about to sit under a .72 scrim. No `priority`: the LCP image of this
+          picture that is about to sit under a dark scrim. No `priority`: the LCP image of this
           door is the cover on the first view, and this mounts on a click. */}
       {view === 'auth' && (
         <div

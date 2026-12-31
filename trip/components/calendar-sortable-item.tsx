@@ -254,7 +254,7 @@ export function SortableItem({ item, date, clashes, sunsetMin, selectMode, selec
           data-testid={`calendar-item-locate-${item.id}`}
           className={`shrink-0 mt-0.5 inline-flex min-h-tap min-w-tap items-start justify-center pt-1.5 rounded hover:bg-white/10 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${highlighted ? 'text-primary' : 'text-ink-mid hover:text-primary'}`}
         >
-          <MapPin className="w-3.5 h-3.5" />
+          <MapPin className={`w-3.5 h-3.5${highlighted ? ' fill-current [&>circle]:fill-surface-raised' : ''}`} />
         </button>
       )}
       {/* Hidden only where a mouse can hover to reveal them (touch tablets and landscape phones
