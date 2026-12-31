@@ -150,6 +150,8 @@ export default function TripsHub() {
   const [logging, setLogging] = useState<TripMeta | 'new' | null>(null);
   const [status, setStatus] = useState('');
   const openerRef = useRef<HTMLButtonElement | null>(null);
+  const logButtonRef = useRef<HTMLButtonElement>(null);
+  const deleted = useRef(false);
   /** The row that gets focus once it is in the list. */
   const focusRow = useRef('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -431,6 +433,8 @@ export default function TripsHub() {
     const wasActive = id === activeId;
     removeKnownTrip(id);
     void pushSyncList();
+    deleted.current = true;
+    setStatus(`${forgetTrip?.listOnly ? 'Deleted' : 'Forgot'} ${forgetTrip?.name ?? 'the trip'}.`);
     setForgetId(null);
     setLogging((open) => (open !== 'new' && open?.id === id ? null : open));
     if (wasActive) {
@@ -481,7 +485,13 @@ export default function TripsHub() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="pr pr--l text-ink-hi">Your trips</h3>
             {canManage && (
-              <button type="button" onClick={(e) => openLog(e)} data-testid="trips-hub-log" className="btn btn--2 px-4">
+              <button
+                ref={logButtonRef}
+                type="button"
+                onClick={(e) => openLog(e)}
+                data-testid="trips-hub-log"
+                className="btn btn--2 px-4"
+              >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Add an old trip
               </button>
@@ -886,7 +896,17 @@ export default function TripsHub() {
 
       {/* forget confirm (reused Radix AlertDialog, mirrors the calendar clear/delete gate). */}
       <AlertDialog open={forgetId !== null} onOpenChange={(open) => { if (!open) setForgetId(null); }}>
-        <AlertDialogContent className="rounded-r3 border-2 border-border bg-surface-low text-ink-hi" data-testid="trips-hub-forget-confirm">
+        <AlertDialogContent
+          className="rounded-r3 border-2 border-border bg-surface-low text-ink-hi"
+          data-testid="trips-hub-forget-confirm"
+          onCloseAutoFocus={(e) => {
+            if (!deleted.current) return;
+            deleted.current = false;
+            // The button that opened the dialog went with its row.
+            e.preventDefault();
+            logButtonRef.current?.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>
               {forgetTrip?.listOnly ? 'Delete' : 'Forget'} {forgetTrip?.name ?? 'this trip'}?

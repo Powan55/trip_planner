@@ -42,6 +42,13 @@ const REPLIES: Record<string, object[]> = {
   ],
   Cusco: [place('Cusco', 'Cuzco Department', 'Peru', 'PE', 'PPLA', 'America/Lima', 428450, -13.53188, -71.96701)],
   'La Paz': [place('La Paz', 'La Paz Department', 'Bolivia', 'BO', 'PPLA', 'America/La_Paz', 812799, -16.5, -68.15)],
+  UK: [
+    place('Uk', 'Irkutsk Oblast', 'Russia', 'RU', 'PPL', 'Asia/Irkutsk', 2342, 55.079, 98.8586),
+    place('Uk', 'Chelyabinsk Oblast', 'Russia', 'RU', 'PPL', 'Asia/Yekaterinburg', undefined, 54.9426, 57.2634),
+  ],
+  'United Kingdom': [
+    place('United Kingdom', undefined, 'United Kingdom', 'GB', 'PCLI', 'Europe/London', 69487000, 54.75844, -2.69531),
+  ],
   Bolivia: [place('Bolivia', undefined, 'Bolivia', 'BO', 'PCLI', 'America/La_Paz', 11353142, -17, -65)],
 };
 
@@ -199,6 +206,15 @@ describe('adding an old trip', () => {
     } else await fill(box(), 'Peru, 2014');
     await click(at('log-trip-save'));
     expect(logged()[0].config).toMatchObject({ destinations: ['Peru'], when: '2014' });
+  });
+
+  it('reads UK as the country, never as the town in Siberia', async () => {
+    await click(at('trips-hub-log'));
+    await fill(box(), 'UK, 2015');
+    await click(at('log-trip-save'));
+    await settle();
+    expect(row('UK').textContent).toContain('2015 · United Kingdom');
+    expect(logged()[0].config!.stops).toEqual([{ city: 'UK', countryCode: 'GB', lat: 54.75844, lng: -2.69531 }]);
   });
 
   it('keeps a number that is no year of the past as a place', async () => {
@@ -371,6 +387,61 @@ describe('an entry nobody opened', () => {
     expect(app.getKnownTrip(id)).toMatchObject({ config: { when: '2012' }, note: { text: 'Sun' } });
   });
 
+  /** The account's list as another device left it, with a newer note and maybe another year. */
+  const elsewhereNoted = (id: string, when?: string) => {
+    const trip = app.getKnownTrip(id)!;
+    app.importRemoteTrips([
+      {
+        ...trip,
+        config: { ...trip.config!, ...(when ? { when, updatedAt: Date.now() } : {}) },
+        note: { text: 'Newer', updatedAt: Date.now() + 1000 },
+      },
+    ]);
+  };
+
+  it.each([undefined, '2012'])('keeps a newer note from another device when the note was not touched (year there: %s)', async (when) => {
+    const id = await withEntry('Peru', {}, 'Old');
+    await click(main('Peru'));
+    elsewhereNoted(id, when);
+    await fill(at('log-trip-days'), '12');
+    await click(at('log-trip-save'));
+    if (when) {
+      expect(at('log-trip-note').value).toBe('Newer');
+      await click(at('log-trip-save'));
+    }
+    expect(app.getKnownTrip(id)).toMatchObject({ note: { text: 'Newer' }, config: when ? { when } : { days: 12 } });
+  });
+
+  it('says that the trip is gone when it was deleted meanwhile', async () => {
+    const id = await withEntry('Peru', {});
+    await click(main('Peru'));
+    app.removeKnownTrip(id);
+    await click(at('log-trip-save'));
+    expect(problem()).toBe('This trip was deleted, so it cannot be saved.');
+    expect(app.getKnownTrip(id)).toBeUndefined();
+  });
+
+  it('can be saved again after storage refused a part of it, or the opening', async () => {
+    const id = await withEntry('Peru', {});
+    await click(main('Peru'));
+    await fill(at('log-trip-year'), '2015');
+    await fill(at('log-trip-note'), 'Sun');
+    const real = Storage.prototype.setItem;
+    let refuse: (key: string, value: string) => boolean = (_key, value) => value.includes('Sun');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (refuse(key, value)) throw new DOMException('full', 'QuotaExceededError');
+      real.call(this, key, value);
+    });
+    await click(at('log-trip-save'));
+    expect(problem()).toBe('Could not save. Please try again.');
+    refuse = (key) => key === 'tripPlannerActiveTrip';
+    await click(at('log-trip-open'));
+    expect(problem()).toBe('Could not open it. Please try again.');
+    await click(at('log-trip-save'));
+    expect(problem()).toBeUndefined();
+    expect(app.getKnownTrip(id)).toMatchObject({ listOnly: true, note: { text: 'Sun' }, config: { when: '2015' } });
+  });
+
   it('becomes a trip only with "Open as a trip", with the changes in the form', async () => {
     const id = await withEntry('Peru', { stops: [{ city: 'Peru', countryCode: 'PE' }] }, 'Rain');
     await click(main('Peru'));
@@ -408,6 +479,8 @@ describe('an entry nobody opened', () => {
     await settle();
     expect(logged()).toEqual([]);
     expect(app.listRemovedTrips()).toHaveLength(1);
+    expect(at('trips-hub-status').textContent).toBe('Deleted Peru.');
+    expect(document.activeElement).toBe(at('trips-hub-log'));
     expect(elsewhere()).toEqual([]);
     expect(await stampsCollected()).toBe('0countries');
   }, 30_000);

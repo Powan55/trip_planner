@@ -3,7 +3,7 @@
  * forbid automatic lookups. Outside /trips it is loaded with a dynamic import to stay off the first-load bundle.
  */
 import { foldPlaceName, tidyPlaceName } from '@/core/places/visited';
-import { countryCodeOf } from '@/lib/iso-countries';
+import { countryCodeOf, countryNames } from '@/lib/iso-countries';
 import {
   COUNTRY_CODE,
   getKnownTrip,
@@ -172,14 +172,10 @@ function configMissing(tripId: string, city: string): TripConfigBlock | undefine
   return config?.destinations.includes(city) && !hasCoord(config, city) ? config : undefined;
 }
 
-/** What a city of the trip is in the reply. A country the person typed is never a town of that name. */
-function matchStop(config: TripConfigBlock, city: string, { places, full }: { places: FoundPlace[]; full: boolean }) {
+/** The code of a country the person typed as a place. It is never a town of that name. */
+function typedCountry(config: TripConfigBlock, city: string): string | undefined {
   const code = config.stops?.find((s) => s.city === city && s.lat === undefined)?.countryCode;
-  const country = code && places.find((p) => p.countryCode === code && COUNTRY_FEATURE.test(p.featureCode ?? ''));
-  if (country) return { place: country, certain: true };
-  if (code && countryCodeOf(city) === code) return undefined;
-  const match = matchPlaceName(city, places);
-  return match && { ...match, certain: match.certain && !full };
+  return code && countryCodeOf(city) === code ? code : undefined;
 }
 
 async function lookUpCities(tripId: string, destinations: string[], options: PlaceSearchOptions): Promise<void> {
@@ -188,10 +184,22 @@ async function lookUpCities(tripId: string, destinations: string[], options: Pla
   for (const city of cities.slice(0, LOOKUPS_PER_RUN)) {
     const before = configMissing(tripId, city);
     if (!before) continue;
-    const found = await searchPlaces(city, { ...options, count: 100 });
-    if (found.status !== 'ok') return;
+    const code = typedCountry(before, city);
+    let match: ReturnType<typeof matchPlaceName>;
+    for (const name of code ? countryNames(code) : [city]) {
+      const found = await searchPlaces(name, { ...options, count: 100 });
+      if (found.status !== 'ok') return;
+      if (!code) {
+        match = matchPlaceName(city, found.places);
+        if (found.full && match) match.certain = false;
+        continue;
+      }
+      const place = found.places.find((p) => p.countryCode === code && COUNTRY_FEATURE.test(p.featureCode ?? ''));
+      if (!place) continue;
+      match = { place, certain: true };
+      break;
+    }
     answered.add(key(city));
-    const match = matchStop(before, city, found);
     // Read again after the wait: writing to a trip forgotten meanwhile would bring it back.
     const config = configMissing(tripId, city);
     // No stamp and no push: a lookup is not an edit, and every device does its own.

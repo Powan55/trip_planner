@@ -141,10 +141,13 @@ export default function LogTripForm({
     }
 
     const now = getKnownTrip(base.id);
-    if (!now?.config) return void failed();
+    if (!now) return void refuse('form', 'This trip was deleted, so it cannot be saved.');
+    if (!now.config) return void failed();
+    // Untouched, it may be older than the stored one.
+    const noteTyped = ready.note !== (base.note?.text ?? '');
     if (now.config.updatedAt !== base.config?.updatedAt || now.listOnly !== base.listOnly) {
       setBase(now);
-      setFields({ ...fieldsOf(now), note: ready.note });
+      setFields({ ...fieldsOf(now), ...(noteTyped ? { note: ready.note } : {}) });
       return void refuse('form', 'This trip was changed on another device. Check it and save again.');
     }
     const { stored } = ready.draft;
@@ -154,11 +157,12 @@ export default function LogTripForm({
     const when = now.config.when?.startsWith(typedYear) ? now.config.when : typedYear;
     const config = places && (withYear ? sanitizeTripConfig({ ...places, when, days: length }) : places);
     if (!config) return void failed();
+    // Before the config: refused after it, the next try would take the new config for someone else's.
+    if (noteTyped && !setTripNote(now.id, text)) return void failed();
     const configChanged = JSON.stringify(config) !== JSON.stringify(now.config);
     if (configChanged && !editTripConfig(now.id, config)) return void failed();
     const name = nameFor(config.destinations);
     if (withPlaces && name !== now.name && now.name === nameFor(now.config.destinations)) renameKnownTrip(now.id, name);
-    if (!setTripNote(now.id, text)) return void failed();
     return { trip: getKnownTrip(now.id)!, configChanged };
   };
 
@@ -170,7 +174,10 @@ export default function LogTripForm({
 
   const open = () => {
     const saved = store();
-    if (saved && !onOpen(saved.trip.id)) setProblem({ field: 'form', text: 'Could not open it. Please try again.' });
+    if (!saved || onOpen(saved.trip.id)) return;
+    setBase(saved.trip);
+    setFields(fieldsOf(saved.trip));
+    setProblem({ field: 'form', text: 'Could not open it. Please try again.' });
   };
 
   return (

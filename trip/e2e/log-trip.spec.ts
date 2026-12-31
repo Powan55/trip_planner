@@ -101,3 +101,15 @@ test('an old trip has no chip on Home until it is opened', async ({ page }) => {
   await page.waitForURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
   await expect(strip.locator('[aria-current="true"]')).toHaveText('Peru', { timeout: 15_000 });
 });
+
+test('deleting an old trip says so and leaves focus on the page', async ({ page }) => {
+  await page.goto('/trips/');
+  await page.getByTestId('trips-hub-log').click();
+  await page.getByTestId('trips-hub-create-destinations').fill('UK, 2015');
+  await page.getByTestId('log-trip-save').click();
+  await expect(page.getByTestId('trips-hub-row-1')).toContainText('2015 · United Kingdom');
+  await page.getByTestId('trips-hub-forget-1').press('Enter');
+  await page.getByTestId('trips-hub-forget-action').press('Enter');
+  await expect(page.getByTestId('trips-hub-status')).toHaveText('Deleted UK.');
+  await expect(page.getByTestId('trips-hub-log')).toBeFocused();
+});

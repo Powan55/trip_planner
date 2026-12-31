@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ISO_COUNTRIES, ISO_COUNTRY_CODES, countryName } from '@/lib/iso-countries';
+import { ISO_COUNTRIES, ISO_COUNTRY_CODES, countryCodeOf, countryName } from '@/lib/iso-countries';
 
 /** Where our wording is not the one Intl gives. */
 const OURS: Record<string, string> = {
@@ -45,6 +45,25 @@ describe('country codes', () => {
     const intl = new Intl.DisplayNames(['en'], { type: 'region' });
     const different = ISO_COUNTRY_CODES.filter((code) => intl.of(code) !== countryName(code));
     expect(Object.fromEntries(different.map((code) => [code, countryName(code)]))).toEqual(OURS);
+  });
+
+  it('finds the code of a name as people type it', () => {
+    expect(ISO_COUNTRIES.map(countryCodeOf)).toEqual(ISO_COUNTRY_CODES);
+    const typed = {
+      US: ['USA', 'us', 'United States of America'],
+      GB: ['UK', ' great  britain', 'Britain', 'England', 'Scotland', 'Wales', 'Northern Ireland'],
+      AE: ['UAE'],
+      TR: ['Turkey'],
+      CZ: ['Czech Republic'],
+      NL: ['Holland', 'The Netherlands'],
+      CI: ['Ivory Coast'],
+      CV: ['Cape Verde'],
+      MO: ['Macau'],
+    };
+    expect(Object.fromEntries(Object.entries(typed).map(([code, names]) => [code, names.map(countryCodeOf)]))).toEqual(
+      Object.fromEntries(Object.entries(typed).map(([code, names]) => [code, names.map(() => code)])),
+    );
+    expect(['Korea', 'Congo', 'America', 'Paris', ''].map(countryCodeOf)).toEqual(Array(5).fill(undefined));
   });
 
   it('knows no name for a code outside the list', () => {

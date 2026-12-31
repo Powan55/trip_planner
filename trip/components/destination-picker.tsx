@@ -368,7 +368,7 @@ export default function DestinationPicker({
               >
                 {city}{' '}
                 <span className="text-t-sm text-ink-mid">
-                  {countries && namesCountry(places[i])
+                  {namesCountry(places[i])
                     ? 'Country'
                     : match
                       ? restOf(city, match)

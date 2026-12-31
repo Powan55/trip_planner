@@ -5433,7 +5433,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Why.** A separate kind of entry would need its own storage, sync, export and deletion, and adding days to it later would be a conversion. Made-up dates for "2014" would create a year of empty days. Counting from the list keeps mistakes correctable, which the lifetime record is not made for.
 
-**Limits.** The form stops at 500 trips, because the list is one document. A country name typed without picking it is read as the country, even where a state or town has the same name. A past trip with exact dates still adds its places to the lifetime record when it is opened, and they stay there if the trip is deleted. The app's own backup files do not contain the log; the account export does. A finished trip made by v7.10.3 with one city has no stops, so it adds nothing.
+**Limits.** The form stops at 500 trips, because the list is one document. A country name typed without picking it, or a common short name such as UK, is read as the country, even where a state or town has the same name. A past trip with exact dates still adds its places to the lifetime record when it is opened, and they stay there if the trip is deleted. The app's own backup files do not contain the log; the account export does. A finished trip made by v7.10.3 with one city has no stops, so it adds nothing.
 
 **Changes if:** the list outgrows one document, or people want to log trips together.
 

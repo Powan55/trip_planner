@@ -320,7 +320,28 @@ export function countryName(code: string): string | undefined {
   return ISO_COUNTRIES[ISO_COUNTRY_CODES.indexOf(code)];
 }
 
-/** The code of a country typed as we name it, whatever the case. */
+/**
+ * Other names people type, by code. Not Korea, Congo or America: each can mean two places.
+ * The place search knows some countries by one of these only, "Republic of Turkey" among them.
+ */
+const OTHER_NAMES: Record<string, string[]> = {
+  AE: ['UAE'],
+  CI: ['Ivory Coast'],
+  CV: ['Cape Verde'],
+  CZ: ['Czech Republic'],
+  GB: ['UK', 'Great Britain', 'Britain', 'England', 'Scotland', 'Wales', 'Northern Ireland'],
+  MO: ['Macau'],
+  NL: ['The Netherlands', 'Holland'],
+  TR: ['Republic of Turkey', 'Turkey'],
+  US: ['USA', 'US', 'United States of America'],
+};
+
+/** Our name for a code first, then the others. */
+export const countryNames = (code: string): string[] =>
+  [countryName(code), ...(OTHER_NAMES[code] ?? [])].flatMap((name) => name ?? []);
+
+/** The code of a country typed by any of its names, whatever the case. */
 export function countryCodeOf(name: string): string | undefined {
-  return ISO_COUNTRY_CODES[ISO_COUNTRIES.findIndex((c) => foldPlaceName(c) === foldPlaceName(name))];
+  const typed = foldPlaceName(name);
+  return ISO_COUNTRY_CODES.find((code) => countryNames(code).some((n) => foldPlaceName(n) === typed));
 }
