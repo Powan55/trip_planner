@@ -228,7 +228,7 @@ const DOMAINS = {
   myPlaces: {
     read: () => myPlacesStore.get<unknown>(ABSENT),
     write: (v) => myPlacesStore.set(v),
-    validate: (v) => (Array.isArray(v) ? sanitizePlaces(v) : null),
+    validate: (v) => (Array.isArray(v) ? sanitizePlaces(v, { keepUnknownKeys: true }) : null),
     enqueueRestore: enqueueRestored(placesSyncPort, myPlacesStoragePort),
   },
 } satisfies Record<string, DomainSpec>;

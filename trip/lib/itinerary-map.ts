@@ -68,7 +68,7 @@ export type Placement =
       lat: number;
       lng: number;
       marker: MapMarker;
-      via: 'pin' | 'source' | 'name';
+      via: 'pin' | 'place' | 'source' | 'name';
     }
   | {
       kind: 'approximate';
@@ -164,8 +164,8 @@ const PIN_CATEGORY: Partial<Record<ItineraryCategory, MarkerCategory>> = {
   hotel: 'Hotel',
 };
 
-// Synthesize a MapMarker from an item's manual pin. Only called when BOTH lat/lng are
-// defined (see stopMarkerFor). `x`/`y` are the legacy 0-100% mock-panel fields — harmless
+// Synthesize a MapMarker from an item's manual pin or its saved place. Only called when BOTH
+// lat/lng are defined (see exactPlacement). `x`/`y` are the legacy 0-100% mock-panel fields — harmless
 // zeros, same as every real curated marker post- (nothing renders them anymore).
 function pinMarker(item: ItineraryItem, country: string): MapMarker {
   return {
@@ -182,30 +182,63 @@ function pinMarker(item: ItineraryItem, country: string): MapMarker {
   };
 }
 
-// Resolve the map marker a plan item plots at: a manual pin (lat/lng BOTH set)
-// BEATS the curated name/sourceId match — an explicit pin is unambiguous intent, so it
-// wins even if the title also happens to contain a curated marker's name. An un-pinned
-// item falls back to the existing `matchMarker` join, byte-identical to pre-
-// behavior. `country` comes from the item's own day (DayPlan.country), the correct
-// source of truth for a synthesized marker's cosmetic country styling.
-export function stopMarkerFor(item: ItineraryItem, country: string): MapMarker | null {
+/** Saved-place coordinates by `sourceId` — `placePins` (core/places/model.ts). */
+export type PlacePins = ReadonlyMap<string, { lat: number; lng: number }>;
+const NO_PINS: PlacePins = new Map();
+
+type ExactPlacement = Extract<Placement, { kind: 'exact' }>;
+
+// Rungs 1-4 of the ladder below, shared so a row and its map stop always agree.
+function exactPlacement(item: ItineraryItem, country: string, pins: PlacePins): ExactPlacement | null {
+  const exact = (marker: MapMarker, via: ExactPlacement['via']): ExactPlacement => ({
+    kind: 'exact',
+    lat: marker.lat,
+    lng: marker.lng,
+    marker,
+    via,
+  });
+
+  // 1 — an explicit pin is unambiguous intent and beats everything else.
   if (typeof item.lat === 'number' && typeof item.lng === 'number') {
-    return pinMarker(item, country);
+    return exact(pinMarker(item, country), 'pin');
   }
-  return matchMarker(item);
+  // 2 — the saved place. The marker keeps the ITEM's id: a place visited on two days is two pins.
+  const place = item.sourceId ? pins.get(item.sourceId) : undefined;
+  if (place) return exact(pinMarker({ ...item, ...place }, country), 'place');
+  // 3 — sourceId join, built-in trip only.
+  if (item.sourceId && isDefaultTrip() && MARKER_BY_ID.has(item.sourceId)) {
+    return exact(MARKER_BY_ID.get(item.sourceId)!, 'source');
+  }
+  // 4 — name join against the curated vocabulary (-tightened: an alias that merely names
+  // the marker's own city is dropped, so "Check out of Osaka hotel" no longer claims a pin
+  // at Osaka Castle).
+  const named = matchMarker(item);
+  return named && exact(named, 'name');
+}
+
+// The map marker a plan item plots at exactly, or null. `country` comes from the item's own
+// day (DayPlan.country), the correct source of truth for a synthesized marker's cosmetic
+// country styling.
+export function stopMarkerFor(
+  item: ItineraryItem,
+  country: string,
+  pins: PlacePins = NO_PINS,
+): MapMarker | null {
+  return exactPlacement(item, country, pins)?.marker ?? null;
 }
 
 // ── The placement ladder ──────────────────────────────────────────────
 // ONE pure function is the single answer to "where does this item sit on the map", so there
 // is never a second join to drift. Precedence, highest first:
 // 1 explicit pin → exact, via 'pin' (the user asserted this point)
-// 2 sourceId join → exact, via 'source' (a curated marker, by id)
-// 3 name join → exact, via 'name' (a curated marker, by its full name/alias)
-// 4 area join → APPROXIMATE, via 'area' (the item's own `location` names a curated area)
-// 5 day city → APPROXIMATE, via 'city' (the day's city centroid)
+// 2 saved place → exact, via 'place' (the place the item was added from)
+// 3 sourceId join → exact, via 'source' (a curated marker, by id)
+// 4 name join → exact, via 'name' (a curated marker, by its full name/alias)
+// 5 area join → APPROXIMATE, via 'area' (the item's own `location` names a curated area)
+// 6 day city → APPROXIMATE, via 'city' (the day's city centroid)
 // — otherwise none
 //
-// 🔴 — RUNGS 4 AND 5 ARE A RUNTIME PROJECTION ONLY. Nothing here writes a derived
+// 🔴 — RUNGS 2, 5 AND 6 ARE A RUNTIME PROJECTION ONLY. Nothing here writes a derived
 // coordinate into `item.lat`/`item.lng`, into the Vault, or into Firestore. `resolvePlacement`
 // takes a readonly item and returns a new object; it never mutates its argument. If a derived
 // centroid were persisted it would (a) become indistinguishable from a real pin, making
@@ -213,16 +246,16 @@ export function stopMarkerFor(item: ItineraryItem, country: string): MapMarker |
 // traveller as a deliberate edit, and (c) turn a CONTENT edit to the city table into a
 // USER-DATA rewrite, against hard invariant.
 
-// The key for rung 4's `AREA_INDEX`. Normalisation is case + whitespace only, deliberately: the three areas carrying a
+// The key for rung 5's `AREA_INDEX`. Normalisation is case + whitespace only, deliberately: the three areas carrying a
 // parenthetical ("Nagarkot (~32 km)", "Nara (~45 min from Kyoto)", "Hakone (~85 min from
 // Tokyo)") are each named by their own marker too, so an item saying "Hakone" is already taken
-// by rung 3 — a parenthetical-stripping normaliser here was measured to be unreachable, and
+// by rung 4 — a parenthetical-stripping normaliser here was measured to be unreachable, and
 // unreachable code is a lie about what the ladder does.
 export function normalizeArea(s: string): string {
   return s.toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-// A DERIVED marker for rungs 4/5: deliberately NOT the curated marker whose area/city supplied
+// A DERIVED marker for rungs 5/6: deliberately NOT the curated marker whose area/city supplied
 // the coordinate — an approximate pin must not present itself as that place. It carries the
 // item's own name and the verbatim text the coordinate came from, so the popup can quote it.
 function derivedMarker(
@@ -248,29 +281,16 @@ function derivedMarker(
 
 /**
  * Resolve where an item sits, and how confident that is. PURE: reads `item` and
- * `day`, writes nothing anywhere. `day` supplies the city (rung 5) and the
+ * `day`, writes nothing anywhere. `day` supplies the city (rung 6) and the
  * country used for a synthesized marker's cosmetic styling.
  */
-export function resolvePlacement(item: ItineraryItem, day: DayPlan): Placement {
+export function resolvePlacement(item: ItineraryItem, day: DayPlan, pins: PlacePins = NO_PINS): Placement {
   const country = legLabel(day.country);
 
-  // 1 — an explicit pin is unambiguous intent and beats every curated match.
-  if (typeof item.lat === 'number' && typeof item.lng === 'number') {
-    const marker = pinMarker(item, country);
-    return { kind: 'exact', lat: marker.lat, lng: marker.lng, marker, via: 'pin' };
-  }
-  // 2 — sourceId join, built-in trip only.
-  if (item.sourceId && isDefaultTrip() && MARKER_BY_ID.has(item.sourceId)) {
-    const marker = MARKER_BY_ID.get(item.sourceId)!;
-    return { kind: 'exact', lat: marker.lat, lng: marker.lng, marker, via: 'source' };
-  }
-  // 3 — name join against the curated vocabulary (-tightened: an alias that merely names
-  // the marker's own city is dropped, so "Check out of Osaka hotel" no longer claims a pin
-  // at Osaka Castle).
-  const named = matchMarker(item);
-  if (named) return { kind: 'exact', lat: named.lat, lng: named.lng, marker: named, via: 'name' };
+  const exact = exactPlacement(item, country, pins);
+  if (exact) return exact;
 
-  // 4 — the item's own `location` names a curated AREA. Approximate: it says the district,
+  // 5 — the item's own `location` names a curated AREA. Approximate: it says the district,
   // not the doorway.
   const area = item.location && isDefaultTrip() ? AREA_INDEX.get(normalizeArea(item.location)) : undefined;
   if (area) {
@@ -284,7 +304,7 @@ export function resolvePlacement(item: ItineraryItem, day: DayPlan): Placement {
     };
   }
 
-  // 5 — the day's city. Total over the DEFAULT pack by a build-time invariant:
+  // 6 — the day's city. Total over the DEFAULT pack by a build-time invariant:
   // content-validation's "every itinerary city is weather-known" fails if any day's city
   // is missing from the one city table.
   const coord = getActiveTripCityCoord(day.city) ?? cityCoord(day.city);
@@ -338,7 +358,7 @@ export function tripDayNumber(date: string): number | null {
 // disagreement: the numbered route would start at a row halfway down the list. The parameter
 // stays because it is what makes that coupling explicit and testable — the day a surface wants
 // stored order back, it asks for it here rather than silently inheriting it.
-function buildRows(plans: DayPlan[], chrono: boolean): PlacementRow[] {
+function buildRows(plans: DayPlan[], chrono: boolean, pins: PlacePins = NO_PINS): PlacementRow[] {
   const sorted = [...plans].sort((a, b) => a.date.localeCompare(b.date));
   const rows: PlacementRow[] = [];
   sorted.forEach((plan, idx) => {
@@ -351,7 +371,7 @@ function buildRows(plans: DayPlan[], chrono: boolean): PlacementRow[] {
       ? sortItemsByTime(items, plan.date, offsetForDate(plan.date))
       : items;
     for (const item of ordered) {
-      rows.push({ day: dayNo, date: plan.date, item, placement: resolvePlacement(item, plan) });
+      rows.push({ day: dayNo, date: plan.date, item, placement: resolvePlacement(item, plan, pins) });
     }
   });
   return rows;
@@ -362,8 +382,8 @@ function buildRows(plans: DayPlan[], chrono: boolean): PlacementRow[] {
  * `kind:'none'`). The /map day list renders these rows 1:1 — that is what "every plan is on
  * the map" means, and the `kind` is what keeps it honest.
  */
-export function buildItineraryPlacements(plans: DayPlan[]): PlacementRow[] {
-  return buildRows(plans, true);
+export function buildItineraryPlacements(plans: DayPlan[], pins: PlacePins = NO_PINS): PlacementRow[] {
+  return buildRows(plans, true, pins);
 }
 
 /**
@@ -435,7 +455,7 @@ export function stopsForDay(stops: DayStop[], date: string | null): DayStop[] {
 }
 
 /**
- * The EXACT-only stops (ladder rungs 1–3), in stored order — byte-equivalent to the join this
+ * The EXACT-only stops (ladder rungs 1–4), in stored order — byte-equivalent to the join this
  * function has always performed (same per-marker dedupe), now carrying the resolved
  * `placement` and every `item` that shares each pin. Used by the day maps on /plan and /travel.
  *
@@ -445,9 +465,9 @@ export function stopsForDay(stops: DayStop[], date: string | null): DayStop[] {
  * that ratio N === M — the exact vacuous-counter defect exists to prevent. Extending
  * the ladder to them needs their counters re-pointed at exact-vs-total in the same change.
  */
-export function buildItineraryStops(plans: DayPlan[]): DayStop[] {
+export function buildItineraryStops(plans: DayPlan[], pins: PlacePins = NO_PINS): DayStop[] {
   // `true` — CHRONOLOGICAL, so the drawn stop numbers and the polyline follow the same order as
   // the day list these maps sit beside (see `buildRows`). It was `false` while those lists were
   // in stored order.
-  return placementStops(buildRows(plans, true).filter((r) => r.placement.kind === 'exact'));
+  return placementStops(buildRows(plans, true, pins).filter((r) => r.placement.kind === 'exact'));
 }

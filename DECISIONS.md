@@ -5434,15 +5434,21 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** bookings are imported from email, or need attachments or their own access rules.
 
-### D-923 · Amends D-278, D-279 · Only the built-in trip loads the built-in place list (issue #1228, 2026-12-31)
+### D-923 · Amends D-278, D-279, D-403; cites D-374, D-671 · A plan item takes its pin from the saved place it links to, and only the built-in trip loads the built-in place list (issue #1228, 2026-12-31)
 
-**Decision.** Plan, Map and Travel fetch the built-in place list only when the built-in trip is open, before the screen first renders. On any other trip an item is no longer matched to a built-in place by its id either.
+**Saved places.** An item added from a saved place already stores `sourceId: 'myplace-' + id`. The maps now read it. An item's own pin comes first, then the saved place, then the built-in trip's place list, then the day's city. The coordinate is no longer copied onto the item, so the pin follows the place, and a coordinate on an item means it was set there.
+
+**Deleting a place** writes nothing to the plan. On a synced trip the deleted row keeps its coordinate for a year, so linked items keep their pin.
+
+**Amends D-403.** A saved place keeps fields this version does not know in local storage and in backups too, not only on the server. Expenses and documents stay strict.
+
+**Built-in place list.** Plan, Map and Travel fetch the built-in place list only when the built-in trip is open, before the screen first renders. On any other trip an item is no longer matched to a built-in place by its id either.
 
 **Offline.** The offline files still include the list on every trip, so the built-in trip keeps its pins without a connection. The build fails if anything else loads the list, if it is missing from the offline files, or if the check can no longer find it.
 
-**Limits.** An item that was added to another trip from a built-in place now shows at its city on Map and no longer on the day maps in Plan and Travel, which draw exact spots only. A day anchored to such a place shows no distances.
+**Limits.** An item that was added to another trip from a built-in place now shows at its city on Map and no longer on the day maps in Plan and Travel, which draw exact spots only. A day anchored to such a place shows no distances. Items added from the import sheet before this keep their copied pin. When a 201st place is saved the oldest drops out, and items linked to it lose the exact pin.
 
-**Changes if:** the built-in trip's content leaves the app.
+**Changes if:** the built-in trip's content leaves the app, an item needs more than one place, or places get ids from an outside service.
 
 ### D-912 · The new site has its own project, accounts only, and access decided by the member list (issue #1216, 2026-12-25)
 

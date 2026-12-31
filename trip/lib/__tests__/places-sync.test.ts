@@ -224,7 +224,7 @@ describe('pushPlacesMerged — the transactional read→merge→set on trips/{id
     expect(writeLog).toEqual([`tx-set:${DOC_PATH}`]);
   });
 
-  it('docToPlaceRows RETAINS an undeclared key from a newer build; the local sanitizer still strips it (#138 / D-374)', () => {
+  it('docToPlaceRows RETAINS an undeclared key from a newer build; the default sanitizer still strips it (#138 / D-374)', () => {
     // The read boundary is the one place a `MyPlace` written by a future build is seen before it is
     // merged and written straight back up. `sanitizePlace`'s declared-field rebuild dropped that
     // build's keys here, so an older client erased them from `places/list` for everyone.
@@ -233,8 +233,7 @@ describe('pushPlacesMerged — the transactional read→merge→set on trips/{id
     expect(remote[0].vibeTag).toBe('sunset');
     expect(remote[0].id).toBe('fushimi'); // declared fields validated exactly as before
 
-    // Default-strict is the load-bearing half (D-374): every LOCAL caller takes it, which is what
-    // keeps the zero-egress guarantee structural rather than a discipline.
+    // The default stays strict; storage and backup ask for retention like the remote read does.
     const local = sanitizePlaces([forward]) as unknown as Record<string, unknown>[];
     expect(local[0]).not.toHaveProperty('vibeTag');
     expect(local[0].id).toBe('fushimi');
@@ -259,7 +258,7 @@ describe('pushPlacesMerged — the transactional read→merge→set on trips/{id
         { id: 'legacy', name: 'legacy', legId: 'main', addedAt: '2026-07-01T10:00:00.000Z' },
       ],
     });
-    // Built through the LOCAL (strict) sanitizer — what this device actually holds on disk.
+    // Built through the strict sanitizer — what a device on an older build holds on disk.
     const localRows = sanitizePlaces([{ ...place('fushimi'), vibeTag: 'sunset' }]);
     expect(localRows[0]).not.toHaveProperty('vibeTag'); // the asymmetry the merge has to resolve
 
