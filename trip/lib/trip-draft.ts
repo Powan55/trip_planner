@@ -1,4 +1,4 @@
-import { STOPS_MAX, TRIP_DAYS_MAX, type TripConfigBlock } from '@/core/trips/registry';
+import { sanitizeTripConfig, STOPS_MAX, TRIP_DAYS_MAX, type TripConfigBlock } from '@/core/trips/registry';
 import { addTyped, countryOf, typedNameProblem, type ChosenPlace } from '@/components/destination-picker';
 import { withPlace } from '@/lib/city-geocode';
 import { currencyForCountry } from '@/lib/country-currency';
@@ -14,11 +14,15 @@ export interface TripDraft {
   text: string;
   /** Currencies chosen by the person, by country code; '' is the choice made before any country was known. */
   currencies: Record<string, string>;
+  /** The config being edited. Absent on a new trip. */
+  stored?: TripConfigBlock;
 }
 
 export interface DraftProblem {
-  field: 'end' | 'places' | 'days';
+  field: 'start' | 'end' | 'places' | 'days';
   text: string;
+  /** The place it is about. Without it, the one where the typed days run out. */
+  row?: number;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -40,6 +44,7 @@ export const spanDays = (start: string, end: string): number => {
 };
 
 export function draftDates(draft: TripDraft): { start: string; end: string } {
+  if (draft.stored) return { start: draft.start, end: draft.end };
   const start = draft.start || todayIso();
   return { start, end: draft.end || addDaysIso(start, 30) };
 }
@@ -57,7 +62,7 @@ export function draftDays(draft: TripDraft): number[] | null {
   const total = spanDays(start, end);
   const typed = typedDays(placesOf(draft));
   const left = total - sum(typed);
-  if (draft.undated || total < 1 || total > TRIP_DAYS_MAX || left < 0) return null;
+  if (draft.undated || !(total >= 1) || total > TRIP_DAYS_MAX || left < 0) return null;
   const sharing = Math.min(typed.filter((n) => n === undefined).length, left);
   let k = 0;
   return typed.map((n) => {
@@ -106,6 +111,9 @@ export function draftCountries(
 export function draftProblem(draft: TripDraft): DraftProblem | null {
   const { start, end } = draftDates(draft);
   const total = spanDays(start, end);
+  if (!draft.undated && (!start || !end)) {
+    return { field: start ? 'end' : 'start', text: 'Choose both dates, or tick No dates yet.' };
+  }
   if (!draft.undated && end < start) return { field: 'end', text: 'End date must be on or after the start date.' };
   if (!draft.undated && total > TRIP_DAYS_MAX) {
     return { field: 'end', text: `A trip can cover at most ${TRIP_DAYS_MAX} days (about two years).` };
@@ -120,7 +128,16 @@ export function draftProblem(draft: TripDraft): DraftProblem | null {
   if (!draft.undated && needed > total) {
     return { field: 'days', text: `These places need ${needed} days, but the trip has ${total}.` };
   }
-  return null;
+  // Without a day it would lose its stop, and with it the time zone, country and money section.
+  const days = draftDays(draft);
+  const empty = places.findIndex((p, i) => p.stop && days?.[i] === 0);
+  if (empty < 0) return null;
+  const last = empty === places.length - 1;
+  return {
+    field: 'days',
+    row: last ? empty - 1 : empty,
+    text: `${places[empty].city} has no days left. Give the ${last ? 'places before it' : 'other places'} fewer days.`,
+  };
 }
 
 /** The config to store. Call it once, on submit: every call makes new leg ids. */
@@ -148,4 +165,55 @@ export function draftConfig(draft: TripDraft, vibe: string): TripConfigBlock {
     updatedAt: 0, // not edited yet, so the first edit on any device is later
   };
   return places.reduce((c, p) => (p.match ? withPlace(c, p.city, p.match, true) : c), config);
+}
+
+type Stop = NonNullable<TripConfigBlock['stops']>[number];
+
+/** The draft that edits a stored trip: its stops in order with their days, then the places without one. */
+export function configToDraft(stored: TripConfigBlock): TripDraft & { stored: TripConfigBlock } {
+  const { start = '', end = '', stops = [] } = stored;
+  const left = [...stored.destinations];
+  /** Where the days of place `i` begin. The first also has the days before its stop. */
+  const from = (i: number) =>
+    i === stops.length ? addDaysIso(end, 1) : i === 0 || stops[i].date! < start ? start : stops[i].date!;
+  const placed = stops.map((stop, i): ChosenPlace => {
+    const { city, countryCode, tz, lat, lng } = stop;
+    if (left.includes(city)) left.splice(left.indexOf(city), 1);
+    return {
+      city,
+      stop,
+      ...(lat !== undefined && lng !== undefined ? { match: { name: city, countryCode, timezone: tz, lat, lng } } : {}),
+      ...(start ? { days: spanDays(from(i), from(i + 1)) - 1 } : {}),
+    };
+  });
+  const others = left.map((city, i): ChosenPlace => ({
+    city,
+    ...(start && i === 0 && stops.length === 0 ? { days: spanDays(start, end) } : {}),
+  }));
+  return { undated: !start, start, end, places: [...placed, ...others], text: '', currencies: {}, stored };
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The stored config with the dates and places of the draft that edits it, or `stored` itself when
+ * nothing changed. `latest` is the same edit of the config read again: a lookup may have filled in places since.
+ */
+export function editedConfig(
+  draft: TripDraft & { stored: TripConfigBlock },
+  latest = draft.stored,
+): TripConfigBlock | undefined {
+  const { stored, undated, start, end } = draft;
+  if (same(draft, configToDraft(stored))) return stored;
+  let legId: string | undefined;
+  const stops = draftStops(draft).map(({ place, from }) => {
+    const known = place.stop && latest.stops?.[stored.stops!.indexOf(place.stop)];
+    const { date: _date, ...stop }: Stop = known ?? { city: place.city, ...(legId ? { legId } : {}) };
+    legId = stop.legId;
+    return { ...(undated ? {} : { date: addDaysIso(start, from) }), ...stop };
+  });
+  const { start: _start, end: _end, ...rest } = latest;
+  const destinations = placesOf(draft).map((p) => p.city);
+  const next = sanitizeTripConfig({ ...rest, ...(undated ? {} : { start, end }), destinations, stops });
+  return same(next, latest) ? stored : next;
 }

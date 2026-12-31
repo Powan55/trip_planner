@@ -1,7 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { draftConfig, draftCountries, draftDays, draftProblem, type TripDraft } from '@/lib/trip-draft';
+import {
+  configToDraft,
+  draftConfig,
+  draftCountries,
+  draftDays,
+  draftProblem,
+  editedConfig,
+  type TripDraft,
+} from '@/lib/trip-draft';
 import type { ChosenPlace } from '@/components/destination-picker';
-import { sanitizeTripConfig } from '@/core/trips/registry';
+import { sanitizeTripConfig, type TripConfigBlock } from '@/core/trips/registry';
 
 const place = (name: string, countryCode: string | undefined, lat: number, lng: number, country?: string): ChosenPlace => ({
   city: name,
@@ -184,5 +192,134 @@ describe('what is refused', () => {
   ])('%s', (_label, d, expected) => {
     const found = draftProblem(d);
     expect(found ? `${found.field}: ${found.text}` : undefined).toBe(expected);
+  });
+});
+
+describe('editing a stored trip', () => {
+  const ANDES: TripConfigBlock = sanitizeTripConfig({
+    start: '2027-05-01',
+    end: '2027-05-09',
+    destinations: ['Lima', 'La Paz', 'Cusco'],
+    vibe: 'none',
+    currency: 'PEN',
+    cityCoords: { Lima: { latitude: -12.04, longitude: -77.03 } },
+    legs: [
+      { id: 'main', name: 'Peru', currency: 'PEN', colour: 'red' },
+      { id: 'bo', name: 'Bolivia', currency: 'BOB' },
+    ],
+    stops: [
+      { date: '2027-05-01', city: 'Lima', legId: 'main', tz: 'America/Lima', countryCode: 'PE', lat: -12.04, lng: -77.03 },
+      { date: '2027-05-04', city: 'La Paz', legId: 'bo', tz: 'America/La_Paz', note: 'high up' },
+      { date: '2027-05-07', city: 'Cusco', legId: 'main' },
+    ],
+    updatedAt: 7,
+    later: { shape: 'new' },
+  })!;
+  const stopsAt = (days: string[], c = ANDES) => c.stops!.map((s, i) => ({ ...s, date: `2027-05-${days[i]}` }));
+  const EUROPE: TripConfigBlock = {
+    ...ANDES,
+    destinations: ['Porto', 'Madrid', 'Paris'],
+    stops: [
+      { date: '2027-05-03', city: 'Porto' },
+      { date: '2027-05-04', city: 'Madrid', legId: 'bo' },
+      { date: '2027-05-06', city: 'Paris' },
+    ],
+  };
+  const { start: _start, end: _end, ...noDates } = ANDES;
+  const UNDATED: TripConfigBlock = { ...noDates, stops: ANDES.stops!.map(({ date: _date, ...s }) => s) };
+  const { stops: _stops, legs: _legs, ...ONE_LEG } = ANDES;
+  const SAMPLES: Record<string, TripConfigBlock> = {
+    'several countries': ANDES,
+    'a first stop after the start': EUROPE,
+    'one place': { ...ONE_LEG, destinations: ['Lima'], stops: [{ date: '2027-05-01', city: 'Lima', tz: 'America/Lima' }] },
+    'a city visited twice': { ...ANDES, destinations: ['Lima', 'La Paz', 'Lima'], stops: [ANDES.stops![0], ANDES.stops![1], { ...ANDES.stops![2], city: 'Lima' }] },
+    'no dates': UNDATED,
+    'no stops': ONE_LEG,
+  };
+  const edit = (c: TripConfigBlock, change: Partial<TripDraft>) => ({ ...configToDraft(c), ...change });
+
+  it.each(Object.entries(SAMPLES))('is the stored config itself when nothing changed: %s', (_label, stored) => {
+    expect(editedConfig(configToDraft(stored))).toBe(stored);
+    const there = edit(stored, { places: configToDraft(stored).places.map((p) => ({ ...p })) });
+    expect(editedConfig(there)).toBe(stored);
+  });
+
+  it.each(Object.entries(SAMPLES).filter(([label]) => label !== 'no dates' && label !== 'no stops'))(
+    'changes only the end when only that is edited: %s',
+    (_label, stored) => {
+      const first = { ...stored.stops![0], date: '2027-05-01' }; // the first place starts with the trip
+      expect(editedConfig(edit(stored, { end: '2027-05-20' }))).toEqual({
+        ...stored,
+        end: '2027-05-20',
+        stops: [first, ...stored.stops!.slice(1)],
+      });
+    },
+  );
+
+  it('keeps the days of every place, and everything newer versions stored, when it moves', () => {
+    const moved = editedConfig(edit(ANDES, { start: '2027-05-11', end: '2027-05-19' }))!;
+    expect(moved).toEqual({ ...ANDES, start: '2027-05-11', end: '2027-05-19', stops: stopsAt(['11', '14', '17']) });
+    expect(editedConfig(edit(moved, { start: '2027-05-01', end: '2027-05-09' }))).toEqual(ANDES);
+  });
+
+  it('keeps each stop with its place, and its days, when the order changes', () => {
+    const [lima, laPaz, cusco] = configToDraft(ANDES).places;
+    const [a, b, c] = ANDES.stops!;
+    expect(editedConfig(edit(ANDES, { places: [lima, cusco, laPaz], end: '2027-05-10' }))!.stops).toEqual([
+      a,
+      { ...c, date: '2027-05-04' },
+      { ...b, date: '2027-05-07' },
+    ]);
+  });
+
+  it('gives an undated trip its days evenly, and takes them away again in order', () => {
+    const dated = editedConfig(edit(UNDATED, { undated: false, start: '2027-05-01', end: '2027-05-09' }))!;
+    expect(dated).toEqual(ANDES);
+    expect(editedConfig(edit(dated, { undated: true }))).toEqual(UNDATED);
+  });
+
+  it('gives a place that had no days the section of the place before it, and no country', () => {
+    const stored = { ...ANDES, destinations: ['Lima', 'La Paz', 'Puno'], stops: ANDES.stops!.slice(0, 2) };
+    const draft = configToDraft(stored);
+    expect(draftProblem({ ...draft })).toBeNull();
+    expect(draftDays(draft)).toEqual([3, 6, 0]);
+    expect(editedConfig({ ...draft, end: '2027-05-11' })!.stops).toEqual([
+      ...stored.stops,
+      { date: '2027-05-10', city: 'Puno', legId: 'bo' },
+    ]);
+  });
+
+  it('puts all days of a trip without stops on its first place', () => {
+    expect(draftDays(configToDraft(ONE_LEG))).toEqual([9, 0, 0]);
+  });
+
+  it('keeps what a lookup stored while the form was open', () => {
+    const found = { ...ANDES, stops: ANDES.stops!.map((s, i) => (i === 2 ? { ...s, tz: 'America/Lima', countryCode: 'PE' } : s)) };
+    const saved = editedConfig(edit(ANDES, { end: '2027-05-10' }), found)!;
+    expect(saved).toEqual({ ...found, end: '2027-05-10' });
+  });
+
+  it.each<[string, TripConfigBlock, Partial<TripDraft>, string | undefined]>([
+    ['no change', ANDES, {}, undefined],
+    ['no start', ANDES, { start: '' }, 'start: Choose both dates, or tick No dates yet.'],
+    ['no end', ANDES, { end: '' }, 'end: Choose both dates, or tick No dates yet.'],
+    ['neither date, unticked', UNDATED, { undated: false }, 'start: Choose both dates, or tick No dates yet.'],
+    ['fewer days than the places need', ANDES, { end: '2027-05-05' }, 'days: These places need 6 days, but the trip has 5.'],
+    ['a last place without days', ANDES, { end: '2027-05-06' }, 'days 1: Cusco has no days left. Give the places before it fewer days.'],
+    [
+      'a middle place without days',
+      ANDES,
+      { places: configToDraft(ANDES).places.map((p, i) => ({ ...p, days: [9, undefined, 3][i] })) },
+      'days 1: La Paz has no days left. Give the other places fewer days.',
+    ],
+    [
+      'more places than days',
+      UNDATED,
+      { undated: false, start: '2027-05-01', end: '2027-05-02' },
+      'days 1: Cusco has no days left. Give the places before it fewer days.',
+    ],
+  ])('%s', (_label, stored, change, expected) => {
+    const found = draftProblem(edit(stored, change));
+    expect(found ? `${found.field}${found.row === undefined ? '' : ` ${found.row}`}: ${found.text}` : undefined).toBe(expected);
   });
 });

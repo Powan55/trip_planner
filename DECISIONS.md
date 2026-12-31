@@ -5392,7 +5392,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - D-005: destinations are no longer two fixed ones.
 - D-012: only `DayPlan.country`, which is a leg id and not a two-value union.
 - D-797: "one `main` leg" and "create-time only" end. Its stop rules stay: city in `destinations`, first per date wins, 50 at most.
-- D-511: the local-first merge stays. Day documents still carry city and country, but a custom trip with several legs does not use them for display on days inside the trip.
+- D-511: the local-first merge stays. Day documents still carry city and country, but a custom trip does not use them (D-925) for display on days inside the trip.
 - D-339 and D-340: money on an unknown leg counts as unassigned, in USD, and syncs like any other. "No leg check in a sanitizer" stays. See the amendment there for the known limit.
 - D-303 stands: `country` is still written and passes through unchanged.
 
@@ -5413,7 +5413,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - Seen from New York, day 1 in Auckland shows the countdown until New York reaches that date.
 - On an arrival day the trip day can step back if the phone leaves the next stop's time, or if its own clock changes then.
 
-**Trips without dates (issue #1218; changes D-342).** A trip may have no dates: `start` and `end` are both absent, and its stops keep their order without a `date` (dates left on the stops are dropped). One missing, empty or malformed date is still refused, and destinations stay required. The trip opens on D-342's placeholder day, marked `undated`, and `tripPhase` reads it as an idea, or as over when it has a `when` (D-907). That day is never shown as a date, and a new expense gets none. Plans, map anchors and shared links set to that day stay there until dates are set, and must all be moved then. A trip whose details are still loading uses the same day but is labelled differently. D-342's rule stands: such a trip is never in progress. Versions before this one drop an undated config, v7.10.3 included, so no released build may create one before this ships. The calendar file leaves that day out.
+**Trips without dates (issue #1218; changes D-342).** A trip may have no dates: `start` and `end` are both absent, and its stops keep their order without a `date` (dates left on the stops are dropped). One missing, empty or malformed date is still refused, and destinations stay required. The trip opens on D-342's placeholder day, marked `undated`, and `tripPhase` reads it as an idea, or as over when it has a `when` (D-907). That day is never shown as a date, and a new expense gets none. Plans, map anchors and shared links set to that day stay there until dates are set, and are moved to the first day by the device that sets them (D-925). A trip whose details are still loading uses the same day but is labelled differently. D-342's rule stands: such a trip is never in progress. Versions before this one drop an undated config, v7.10.3 included, so no released build may create one before this ships. The calendar file leaves that day out.
 
 **Changes if:** an item gets its own zone control, or a trip must cross more than 24 hours of offset.
 
@@ -5532,7 +5532,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Changes if:** two countries must share one budget, or a typed place needs its own country.
 
-### D-925 · Amends D-600, D-693, D-880; cites D-916, D-924 · A trip's name and its config are compared separately (issue #1225, 2026-12-31)
+### D-925 · Amends D-600, D-693, D-880, D-905, D-906; cites D-316, D-908, D-916, D-924 · A trip's name and its config are compared separately, and its dates can be changed after it is made (issue #1225, 2026-12-31)
 
 **Who wins.** A trip's name and its config are compared separately: the name by the entry's `updatedAt`, the config by its own. This holds for the shared trip document, the synced trip list and a retried push. An edit stamps only the config, with a time later than the one it replaces, so a rename on one device and a date change on another both survive. The config is one unit: of two edits the later one wins whole. A tie keeps the local copy, and a missing config is older than any.
 
@@ -5542,9 +5542,15 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 **Older versions.** A version that renames a trip from an old copy can still put old dates in the shared document; the next device that opens the trip with newer ones puts them back. It does not see a date change until it is updated. If v7.10.3 renames an edited trip, the shared copy loses its legs until the next edit.
 
+**Dates.** Any member can change them for the trip they have open. Each place keeps its number of days and the last one takes the rest; a place that is on the route keeps at least one day. Changing the start moves the end along until the end is set by hand. Before saving, the form reads the shared copy, and shows it instead of saving if someone else changed it meanwhile. Pages already open keep the dates they loaded and offer a reload.
+
+**Plans.** Changing dates never deletes a day or a plan. When the start moves, the person chooses whether the plans move too; the box starts ticked if the trip keeps its length. All dated plans then move by the same number of days, with the last night of a stay. Plans outside the dates are listed on the Plan page and can be moved from there. Setting dates on a trip without any puts its plans without a day on the first day, along with this device's map anchors and shared links. Removing the dates leaves the plans on their days. Only the device that saves moves plans, because two would make two copies. Expenses, journal entries and photos keep their dates.
+
+**City per day.** On every trip people make, a day's city and section now come from the stops, not only on trips with several sections.
+
 **Why.** One stamp for name and config meant that a rename from an old copy restored old dates for everyone.
 
-**Limits.** Of two config edits made offline at the same time, the later one wins whole.
+**Limits.** Of two config edits made offline at the same time, the later one wins whole. Two people moving the plans at the same moment get each plan twice. A calendar file exported earlier is not updated.
 
 **Changes if:** two people often edit the same trip at once.
 

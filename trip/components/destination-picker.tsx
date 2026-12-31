@@ -6,6 +6,7 @@ import { useOnline } from '@/hooks/use-online';
 import { searchPlaces, type FoundPlace } from '@/lib/city-geocode';
 import { countryName } from '@/lib/iso-countries';
 import { PLACE_NAME_MAX, tidyPlaceName } from '@/core/places/visited';
+import type { TripConfigBlock } from '@/core/trips/registry';
 
 const SEARCH_DELAY_MS = 300;
 const OPTIONS_MAX = 8;
@@ -17,6 +18,8 @@ export interface ChosenPlace {
   match?: FoundPlace;
   /** Only when typed by the person. Without it the place shares the days that are left. */
   days?: number;
+  /** The stored stop this place came from, when a trip is edited. */
+  stop?: NonNullable<TripConfigBlock['stops']>[number];
 }
 
 export const countryOf = (p: FoundPlace) => (p.countryCode && countryName(p.countryCode)) || p.country || p.countryCode;
@@ -101,7 +104,7 @@ const keyOf = (places: ChosenPlace[], i: number) =>
 const ROW_BUTTON =
   'inline-flex min-h-tap min-w-tap shrink-0 items-center justify-center rounded-r1 text-ink-mid hover:text-ink-hi outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
-/** The destinations box of the create form: search and pick, or type a name and keep it. */
+/** The destinations box of the trip form: search and pick, or type a name and keep it. `fixed` shows only the chosen ones. */
 export default function DestinationPicker({
   places,
   onPlaces,
@@ -110,6 +113,7 @@ export default function DestinationPicker({
   hint,
   schedule,
   problem,
+  fixed = false,
 }: {
   places: ChosenPlace[];
   onPlaces: (places: ChosenPlace[]) => void;
@@ -118,7 +122,8 @@ export default function DestinationPicker({
   hint: string;
   /** Present when the places share the days of the trip: its length, and per place its days and dates. */
   schedule?: { total: number; rows: { days?: number; when: string }[] };
-  problem?: { field: string; text: string } | null;
+  problem?: { field: string; text: string; row?: number } | null;
+  fixed?: boolean;
 }) {
   const [answer, setAnswer] = useState<{ to: string; search: Search }>();
   const [active, setActive] = useState(-1);
@@ -203,7 +208,8 @@ export default function DestinationPicker({
 
   let left = schedule?.total ?? 0;
   /** The row where the typed days run out. */
-  const problemRow = problem?.field === 'days' ? places.findIndex((p) => (left -= p.days ?? 0) < 0) : -1;
+  const problemRow =
+    problem?.field === 'days' ? (problem.row ?? places.findIndex((p) => (left -= p.days ?? 0) < 0)) : -1;
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     // Safari reports the Enter that ends a composition as keyCode 229 with isComposing false.
@@ -230,6 +236,10 @@ export default function DestinationPicker({
 
   return (
     <div className="flex flex-col gap-1">
+      {fixed ? (
+        <p className="pr pr--lo">Destinations</p>
+      ) : (
+      <>
       <label htmlFor={INPUT_ID} className="pr pr--lo">
         Destinations (comma-separated)
       </label>
@@ -290,6 +300,8 @@ export default function DestinationPicker({
           </ul>
         )}
       </div>
+      </>
+      )}
       {problem?.field === 'places' && <ProblemText text={problem.text} />}
       <p role="status" data-testid="destination-status" className="text-t-sm text-ink-mid">
         {note || (search ? searchText(search) : listed ? `Commas separate places. This adds ${listed}.` : '')}
@@ -362,18 +374,23 @@ export default function DestinationPicker({
                     <ArrowUp className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
-                <button type="button" aria-label={`Remove ${city}`} onClick={() => remove(i)} className={ROW_BUTTON}>
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
+                {!fixed && (
+                  <button type="button" aria-label={`Remove ${city}`} onClick={() => remove(i)} className={ROW_BUTTON}>
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
               </span>
               {i === problemRow && problem && <ProblemText text={problem.text} />}
             </li>
           ))}
         </ol>
       )}
-      <p id={`${INPUT_ID}-hint`} className="text-t-sm text-ink-lo">
-        {hint}
-      </p>
+      {(!fixed || places.length > 1) && (
+        <p id={`${INPUT_ID}-hint`} className="text-t-sm text-ink-lo">
+          {hint}
+        </p>
+      )}
+      {!fixed && (
       <p className="pr pr--lo">
         Place search by{' '}
         <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className={CREDIT_LINK}>
@@ -384,6 +401,7 @@ export default function DestinationPicker({
           GeoNames
         </a>
       </p>
+      )}
     </div>
   );
 }
