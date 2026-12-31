@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { STORAGE_KEYS, readString } from '@/core/storage/gateway';
+import { STORAGE_KEYS, demoStart, isDemo, readString } from '@/core/storage/gateway';
 
 let retiring = false;
 
@@ -29,12 +29,13 @@ export function useCrossTabReload() {
       window.location.reload();
     };
     const onStorage = (e: StorageEvent) => {
-      if (shouldReload(e.key, e.oldValue, e.newValue)) retire();
+      if (!isDemo() && shouldReload(e.key, e.oldValue, e.newValue)) retire();
     };
     // A bfcache restore gets no storage events for what changed while frozen, so diff against boot.
     const boot = snapshot();
     const onPageShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
+      if (readString('session', STORAGE_KEYS.demo) !== demoStart()) return retire();
       const now = snapshot();
       if (WATCHED.some((k, i) => boot[i] !== now[i] && shouldReload(k, boot[i], now[i]))) retire();
     };

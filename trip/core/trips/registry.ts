@@ -7,6 +7,7 @@ import {
   DEFAULT_TRIP_ID,
   defaultShareReloadGuard,
   getActiveTripId,
+  isDemo,
   setActiveTripId,
   markTripCreatedHere,
   getKnownTripsRaw,
@@ -418,6 +419,7 @@ function mergeRemovedSets(...lists: unknown[][]): Map<string, number> {
  * missing from the list is added back as 'Shared trip'.
  */
 export function listKnownTrips(): TripMeta[] {
+  if (isDemo()) return readStored();
   const active = getActiveTripId();
   if (active !== DEFAULT_TRIP_ID && !readStored().some((t) => t.id === active)) {
     upsertKnownTrip(active, SHARED_NAME); // self-heal: persist the pre-registry trip

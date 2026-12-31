@@ -1,11 +1,20 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { LOCAL_CURRENCIES } from '@/core/budget/model';
 import { formatDate } from '@/core/dates/trip-dates';
 import { TRIP_DAYS_MAX } from '@/core/trips/registry';
 import { currencyLabel } from '@/lib/country-currency';
-import { addDaysIso, draftCountries, draftDates, draftDays, spanDays, todayIso, type TripDraft } from '@/lib/trip-draft';
+import {
+  addDaysIso,
+  draftCountries,
+  draftDates,
+  draftDays,
+  spanDays,
+  todayIso,
+  type DraftCountry,
+  type TripDraft,
+} from '@/lib/trip-draft';
 import DestinationPicker, { problemProps, ProblemText } from '@/components/destination-picker';
 
 const CONTROL =
@@ -18,15 +27,25 @@ const CURRENCY_OPTIONS = LOCAL_CURRENCIES.map((cur) => (
   </option>
 ));
 
-/** Dates, places and currencies of a trip draft. `problem` is shown under the field it names, which gets focus. */
+/**
+ * Dates, places and currencies of a trip draft. `problem` is shown under the field it names, which gets focus.
+ * `children` go under the dates. An edited trip also has `money`, the legs that hold any, and
+ * `currencyNote`, what a new currency does to it.
+ */
 export default function TripFields({
   draft,
   onDraft,
   problem,
+  money,
+  currencyNote,
+  children,
 }: {
   draft: TripDraft;
   onDraft: (change: Partial<TripDraft>) => void;
-  problem: { field: string; text: string } | null;
+  problem: { field: string; text: string; row?: number } | null;
+  money?: ReadonlySet<string>;
+  currencyNote?: (country: DraftCountry) => string;
+  children?: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -45,24 +64,29 @@ export default function TripFields({
     return { days: days[i], when: days[i] === 1 ? first : `${first} – ${last}` };
   });
 
-  const countries = draftCountries(draft);
-  const currencySelect = (i: number) => {
-    const { code, currency, unknown } = countries[i];
-    const id = i === 0 ? 'trips-hub-create-currency' : `trips-hub-create-currency-${code}`;
-    const covers = countries.length > 1 && unknown.length > 0;
+  const countries = draftCountries(draft, money);
+  const several = countries.length > 1;
+  const currencySelect = (country: DraftCountry, i: number) => {
+    const { key, name, currency, unknown } = country;
+    const id = i === 0 ? 'trips-hub-create-currency' : `trips-hub-create-currency-${key}`;
+    const covers = several && unknown.length > 0;
+    const refused = problem?.field === `currency-${key}`;
+    const about = [covers && `${id}-covers`, currencyNote && !refused && `${id}-note`].filter(Boolean).join(' ');
     return (
-      <div key={code} className="flex min-w-0 flex-col gap-1">
-        <label htmlFor={id} className={countries.length > 1 ? 'text-t-sm text-ink-mid' : 'pr pr--lo'}>
-          {countries.length > 1 ? countries[i].name : 'Local currency'}
+      <div key={key} className="flex min-w-0 flex-col gap-1">
+        <label htmlFor={id} className={several ? 'break-words text-t-sm text-ink-mid' : 'pr pr--lo'}>
+          {several ? name : 'Local currency'}
         </label>
         <select
           id={id}
           data-testid={id}
           value={currency}
-          onChange={(e) => onDraft({ currencies: { ...draft.currencies, [code]: e.target.value } })}
-          aria-describedby={covers ? `${id}-covers` : undefined}
+          onChange={(e) => onDraft({ currencies: { ...draft.currencies, [key]: e.target.value } })}
+          aria-describedby={about || undefined}
+          {...(refused && problemProps(about))}
           className={`${CONTROL} max-w-full self-start`}
         >
+          {!LOCAL_CURRENCIES.includes(currency) && <option value={currency}>{currency}</option>}
           {CURRENCY_OPTIONS}
         </select>
         {covers && (
@@ -70,9 +94,17 @@ export default function TripFields({
             Also covers {unknown.join(', ')}.
           </p>
         )}
+        {refused && problem && <ProblemText text={problem.text} />}
+        {currencyNote && (
+          <p role="status" id={`${id}-note`} data-testid={`${id}-note`} className="text-t-sm text-ink-mid">
+            {refused ? '' : currencyNote(country)}
+          </p>
+        )}
       </div>
     );
   };
+  const selects = countries.filter((c) => !c.stays).map(currencySelect);
+  const staying = countries.filter((c) => c.stays);
 
   return (
     <div ref={ref} className="flex flex-col gap-3">
@@ -91,21 +123,24 @@ export default function TripFields({
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <label htmlFor="trips-hub-create-start" className="pr pr--lo">
-              Start date (optional, defaults to today)
+              Start date{!draft.stored && ' (optional, defaults to today)'}
             </label>
             <input
               id="trips-hub-create-start"
               data-testid="trips-hub-create-start"
               type="date"
               value={draft.start}
-              max={draft.end || undefined}
+              // An existing trip often moves past its old end.
+              max={(!draft.stored && draft.end) || undefined}
               onChange={(e) => onDraft({ start: e.target.value })}
+              {...(problem?.field === 'start' && problemProps())}
               className={CONTROL}
             />
+            {problem?.field === 'start' && <ProblemText text={problem.text} />}
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <label htmlFor="trips-hub-create-end" className="pr pr--lo">
-              End date (optional, defaults to +30 days)
+              End date{!draft.stored && ' (optional, defaults to +30 days)'}
             </label>
             {/* min/max express the span cap natively, so the date picker cannot even offer a
                 year that would mint 73k trip days; `draftProblem` still re-checks it. */}
@@ -125,7 +160,10 @@ export default function TripFields({
         </div>
       )}
 
+      {children}
+
       <DestinationPicker
+        guesses={draft.stored?.cityCoords}
         places={draft.places}
         onPlaces={(places) => onDraft({ places })}
         text={draft.text}
@@ -141,13 +179,18 @@ export default function TripFields({
         problem={problem}
       />
 
-      {countries.length > 1 ? (
+      {several ? (
         <fieldset className="flex min-w-0 flex-col gap-2">
           <legend className="pr pr--lo">Local currency</legend>
-          {countries.map((_, i) => currencySelect(i))}
+          {selects}
         </fieldset>
       ) : (
-        currencySelect(0)
+        selects
+      )}
+      {draft.stored && (
+        <p role="status" data-testid="trip-edit-stays" className="break-words text-t-sm text-ink-mid">
+          {staying.map((c) => `${c.name} stays in Money because it has expenses or a budget.`).join(' ')}
+        </p>
       )}
     </div>
   );

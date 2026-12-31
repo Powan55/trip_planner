@@ -125,7 +125,7 @@ import { expensesSyncPort } from '@/lib/expenses-ports';
 import { isReadDenied, setReadDenied } from '@/core/sync/read-denied';
 import type { Firestore } from 'firebase/firestore';
 import * as fs from 'firebase/firestore';
-import { saveExpenses, loadExpenses } from '@/core/budget/storage';
+import { expensesStoragePort, saveExpenses, loadExpenses } from '@/core/budget/storage';
 import { expensesToSpent } from '@/core/budget/expenses';
 import { keyFor } from '@/core/storage/gateway';
 
@@ -412,6 +412,21 @@ describe('#532 — moving an expense to another leg leaves one row, not two', ()
     const live = rows.filter((r) => r.deleted !== true);
     expect(live).toHaveLength(1);
     expect(live[0]).toMatchObject({ id: 'X', leg: 'japan' });
+  });
+});
+
+describe('a trip without any expenses', () => {
+  it('is stored here as loaded by the first server snapshot', async () => {
+    localStorage.clear();
+    const unsub = subscribeRemoteExpenses();
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(expensesStoragePort.has()).toBe(false);
+    fake.docs.clear();
+    fake.emitServerSnapshot();
+    expect(expensesStoragePort.has()).toBe(true);
+    expect(loadExpenses()).toEqual([]);
+    unsub();
   });
 });
 

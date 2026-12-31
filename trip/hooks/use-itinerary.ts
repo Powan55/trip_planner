@@ -13,6 +13,7 @@ import {
   stampSyncUpdated,
   stampSyncDeleted,
   stampFieldHlc,
+  nextSyncStamp,
   reorderSyncStamps,
 } from '@/core/sync/stamp';
 import { doneKey } from '@/core/sync/merge-items';
@@ -22,7 +23,7 @@ import { generateItemId } from '@/lib/item-id';
 import * as itinerary from '@/core/itinerary';
 import { listConflicts, dismissConflict } from '@/core/sync/conflict-store';
 import { TRIP_DATES, getCityForDate, getCountryForDate } from '@/core/dates';
-import { getActiveTrip, isDefaultTrip } from '@/core/trips';
+import { isDefaultTrip } from '@/core/trips';
 
 /**
  * Shared reactive itinerary store.
@@ -72,6 +73,9 @@ export interface ItineraryStore {
    * refused — fresh ids under sync, the original ids under dormant (the plural of
    * `moveItem`'s contract). Anything building an INVERSE must address these. */
   moveItems(targets: Array<{ itemId: string; fromDate: string }>, toDate: string): string[];
+  /** Moves plans along with the dates of the trip, each to its own day, in ONE commit. The last day
+   * of a stay moves too; nobody is recorded as editor. False when the write was refused. */
+  moveItemsTo(moves: Array<{ itemId: string; fromDate: string; toDate: string }>): boolean;
   /** Rewrite stored attribution: every LIVE item whose `createdBy`/`updatedBy`/`doneBy` equals
    * `fromName` gets the current display name instead. Returns how many items were rewritten.
    * ONE commit. Owner-initiated only — see the impl for why this is not a migration. */
@@ -125,8 +129,8 @@ function syncEnabled(): boolean {
   return isTripRemoteConfigured();
 }
 
-// Module load, like lib/leg-label.ts. The built-in trip has two legs but no stops: its stored days stand.
-const PLACE_FROM_STOPS = !isDefaultTrip() && getActiveTrip().legs.length > 1;
+// Module load, like lib/leg-label.ts. The built-in trip has no stops: its stored days stand.
+const PLACE_FROM_STOPS = !isDefaultTrip();
 const FIRST_DAY = TRIP_DATES[0];
 const LAST_DAY = TRIP_DATES[TRIP_DATES.length - 1];
 
@@ -148,6 +152,12 @@ function syncActor(): string {
 export function freshCopyOf(item: ItineraryItem): ItineraryItem {
   const { id: _id, deleted: _deleted, rev: _rev, hlc: _hlc, ord: _ord, doneHlc: _dh, fieldHlc: _fh, ...content } = item;
   return { ...content, id: generateItemId() } as ItineraryItem;
+}
+
+/** `day` moved by as many days as `from` is from `to`; unchanged when it is not a real day. */
+function shiftDay(day: string, from: string, to: string): string {
+  const ms = Date.parse(day) + Date.parse(to) - Date.parse(from);
+  return Number.isNaN(ms) ? day : new Date(ms).toISOString().slice(0, 10);
 }
 
 /** Is this LIVE item attributed to `name` on any of the three author fields `itemAuthors`
@@ -549,6 +559,40 @@ export function useItinerary(): ItineraryStore {
     [commit],
   );
 
+  const moveItemsTo = useCallback(
+    (moves: Array<{ itemId: string; fromDate: string; toDate: string }>): boolean => {
+      if (moves.length === 0) return true;
+      return commit((current) => {
+        const sync = syncEnabled();
+        const now = realClock.now().getTime();
+        const actor = syncActor();
+        let last: string | undefined;
+        // Read from the days as they were, so a plan that lands on the next day is not moved again.
+        const moved = moves.flatMap(({ itemId, fromDate, toDate }) => {
+          const item = current
+            .find((d) => d.date === fromDate)
+            ?.items.find((i) => i.id === itemId && i.deleted !== true);
+          if (!item || fromDate === toDate) return [];
+          const landed = item.endDate ? { ...item, endDate: shiftDay(item.endDate, fromDate, toDate) } : item;
+          if (!sync) return [{ itemId, fromDate, toDate, landed }];
+          // Each stamp is later than the one before: a merge sorts a day by it.
+          const stamp = nextSyncStamp({ rev: 0, hlc: last }, now, actor);
+          last = stamp.hlc;
+          return [{ itemId, fromDate, toDate, landed: { ...freshCopyOf(landed), ...stamp } }];
+        });
+        const cleared = moved.reduce(
+          (acc, { itemId, fromDate }) =>
+            sync
+              ? itinerary.updateItem(acc, fromDate, itemId, {}, (i) => stampSyncDeleted(i, now, actor))
+              : itinerary.removeItem(acc, fromDate, itemId),
+          current,
+        );
+        return moved.reduce((acc, { toDate, landed }) => itinerary.addItem(acc, toDate, landed), cleared);
+      });
+    },
+    [commit],
+  );
+
   // ── (Q3) — claim the items stamped with a name you used to go by ────────────────────
   //
   // Rewrites `createdBy` / `updatedBy` / `doneBy` — ALL THREE, because `itemAuthors` in
@@ -683,7 +727,7 @@ export function useItinerary(): ItineraryStore {
   // consumer edits (this is the ONLY selector change the whole change makes). Dormant items
   // never carry `deleted` (physical remove, gated), so `visiblePlans === plans` byte-for-byte
   // in the dormant build; the filter only ever removes anything when sync is on.
-  // On a trip with several stored legs a day's place comes from the stops, not from the stored day.
+  // On a trip people made, a day's place comes from the stops, not from the stored day.
   const visiblePlans = useCallback(
     (source: DayPlan[]): DayPlan[] =>
       source.map((d) => ({
@@ -739,6 +783,7 @@ export function useItinerary(): ItineraryStore {
       moveItem,
       deleteItems,
       moveItems,
+      moveItemsTo,
       claimAuthorship,
       copyDay,
       reorderItems,
@@ -761,6 +806,7 @@ export function useItinerary(): ItineraryStore {
       moveItem,
       deleteItems,
       moveItems,
+      moveItemsTo,
       claimAuthorship,
       copyDay,
       reorderItems,

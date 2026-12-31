@@ -238,8 +238,8 @@
     "plans": [
       {
         "date": "2027-03-05",
-        "city": "Java",
-        "country": "nepal",
+        "city": "Bali",
+        "country": "main",
         "items": []
       }
     ]
@@ -302,7 +302,7 @@
     "plans": [
       {
         "date": "2027-03-03",
-        "city": "Java",
+        "city": "Lombok",
         "country": "main",
         "items": []
       }

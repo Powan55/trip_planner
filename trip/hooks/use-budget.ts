@@ -45,9 +45,9 @@ export interface BudgetStore {
    * Commit a change against the FRESHEST persisted model: persists via the StoragePort,
    * updates React state, fires `'budget:changed'`, and (under sync) stamps the changed leaf paths
    * with a fresh HLC + fans the merged singleton out to Firestore. `compute` receives the
-   * current persisted model; return the next one.
+   * current persisted model; return the next one. False when the write was refused.
    */
-  commit(compute: (current: BudgetModel) => BudgetModel): void;
+  commit(compute: (current: BudgetModel) => BudgetModel): boolean;
   /**
    * Pick the display currency. With an account it is a per-person pref (D-599) and the shared
    * budget is not written; without one it stays in the budget model on this device, as before.
@@ -155,7 +155,7 @@ export function useBudget(): BudgetStore {
   // With an account, budget.homeCurrency is pinned to its stored value: new clients never write it
   // (older clients still read it), even when a caller spreads the personal-overlaid `model`.
   const commitShared = useCallback((compute: (current: BudgetModel) => BudgetModel, pinHome: boolean) => {
-    rawCommit((current) => {
+    return rawCommit((current) => {
       let next = compute(current);
       if (pinHome && next.homeCurrency !== current.homeCurrency) next = { ...next, homeCurrency: current.homeCurrency };
       if (!syncEnabled()) return next; // dormant: no sync.fieldHlc, byte-identical to

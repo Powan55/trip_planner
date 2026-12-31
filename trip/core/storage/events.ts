@@ -31,3 +31,4 @@ export const PRIOR_NAMES_CHANGED_EVENT = 'prior-names:changed';
 export const RATES_CHANGED_EVENT = 'rates:changed';
 export const SHARE_CHANGED_EVENT = 'share:changed';
 export const VISITS_CHANGED_EVENT = 'visits:changed';
+export const TRIPS_CHANGED_EVENT = 'trips:changed';

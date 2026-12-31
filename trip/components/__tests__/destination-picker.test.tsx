@@ -156,14 +156,29 @@ describe('picking a destination', () => {
     expect(config.stops?.map((s) => s.lat)).toEqual([37.21533, 39.80172, 37.21533]);
   });
 
-  it('gives a picked place its own name when the same one was typed before', async () => {
-    await type('Springfield');
+  it('fills in the name that was typed before, and keeps its place in the list and its days', async () => {
+    await type('springfield, Lima');
+    await press('Enter');
+    const days = document.querySelector<HTMLInputElement>('input[type="number"]')!;
+    await act(async () => setValue(days, '5'));
+    await search('Springfield');
+    await press('ArrowUp');
+    await press('Enter');
+    expect(chosen()[0]).toBe('springfield Illinois, United States');
+    expect(chosen()).toHaveLength(2);
+    expect(document.querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe('5');
+    expect(status()).toBe('Found springfield.');
+    expect(box().value).toBe('');
+  });
+
+  it('gives a picked place its own name when the same one was typed twice, or found somewhere else', async () => {
+    await type('Springfield, Springfield');
     await press('Enter');
     await search('Springfield');
     await press('ArrowUp');
     await press('Enter');
-    expect(chosen()[0]).toContain('Not found yet.');
-    expect(chosen()[1]).toBe('Springfield, Illinois United States');
+    expect(chosen().slice(0, 2).every((c) => c!.includes('Not found yet.'))).toBe(true);
+    expect(chosen()[2]).toBe('Springfield, Illinois United States');
   });
 
   it('shows one line for places that read the same, and none for one that does not say where it is', async () => {

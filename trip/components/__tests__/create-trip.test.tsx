@@ -140,6 +140,8 @@ describe('a trip over two countries', () => {
     const { id, meta, stored } = await save();
     const config = stored.config!;
     expect(JSON.stringify(meta.config)).toBe(JSON.stringify(config));
+    // The first colour that the built-in trip, which is blue, does not have.
+    expect(config.colour).toBe('vermilion');
     const bolivia = config.legs![1].id;
     expect(bolivia).toMatch(/^l[0-9a-f]{8}$/);
     expect(config).toMatchObject({

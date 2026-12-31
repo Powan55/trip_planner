@@ -38,7 +38,7 @@ vi.mock('@/lib/token-auth', async (orig) => ({
   getActiveTraveler: () => ({ name: 'Alex', token: 'tok-alex' }),
 }));
 
-import { TRIP_COLOURS, tripColour } from '@/core/trips/colour';
+import { nextTripColour, TRIP_COLOURS, tripColour } from '@/core/trips/colour';
 import {
   applyRemoteTripMeta,
   getKnownTrip,
@@ -92,6 +92,23 @@ describe('tripColour', () => {
     for (const colour of [undefined, '', 'Blue', 'constructor', 42, 'coral-9']) {
       expect(tripColour({ id, config: { colour: colour as string } })).toBe(expected);
     }
+  });
+});
+
+describe('nextTripColour', () => {
+  const trips = (...colours: string[]) => colours.map((colour, i) => ({ id: `t${i}`, joinedAt: i, config: { colour } }));
+  it.each([
+    ['the first when there are no trips', [], 'vermilion'],
+    ['the first one nobody has', ['blue', 'vermilion', 'teal'], 'green'],
+    ['the one used longest ago when all are used', ['green', 'blue', 'vermilion', 'ochre', 'magenta', 'teal', 'violet', 'green'], 'blue'],
+  ])('is %s', (_label, used, expected) => {
+    expect(nextTripColour(trips(...used))).toBe(expected);
+    expect(nextTripColour(trips(...used).reverse())).toBe(expected);
+  });
+
+  it('counts the colour a trip without its own is shown in', () => {
+    const shown = { id: 'nepal-japan-2026', joinedAt: 0 };
+    expect(nextTripColour([shown, ...trips('vermilion')])).toBe('green');
   });
 });
 

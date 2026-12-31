@@ -20,6 +20,7 @@ import {
   nameHintFlag,
 } from '@/core/storage/gateway';
 import { getKnownTrip, applyRemoteTripMeta, SHARED_NAME } from '@/core/trips/registry';
+import { TRIPS_CHANGED_EVENT } from '@/core/storage/events';
 import { itineraryStoragePort, itineraryOutboxSync, itinerarySyncPort } from '@/lib/itinerary-ports';
 import { expensesSyncPort, expensesOutboxSync, expensesStoragePort } from '@/lib/expenses-ports';
 import { budgetSyncPort, budgetOutboxSync, budgetStoragePort } from '@/lib/budget-ports';
@@ -252,6 +253,7 @@ export function createSyncCodeTripListSync(): { activate: () => void; teardown: 
         // module evaluation (core/trips/registry).
         unsubscribe = subscribeTripList(code, (activeTripChanged) => {
           if (activeTripChanged) window.location.reload();
+          else window.dispatchEvent(new CustomEvent(TRIPS_CHANGED_EVENT));
         });
       })
       .catch((err) => {
@@ -262,12 +264,21 @@ export function createSyncCodeTripListSync(): { activate: () => void; teardown: 
   return { activate, teardown };
 }
 
+/** Says that the open trip was changed elsewhere. The page keeps the dates it loaded until it reloads. */
+export function showTripChanged(): void {
+  toast("This trip's dates or places changed.", {
+    id: 'trip-changed',
+    duration: Infinity,
+    action: { label: 'Reload', onClick: () => window.location.reload() },
+  });
+}
+
 /**
  * TRIP-META PULL. On every load of a non-default trip, fetches its remote name/config and folds it
  * in via `applyRemoteTripMeta` (D-600: the later stamp wins, name and config apart, plus the joiner
  * heal for a trip with no local name/config yet). When that changed anything it reloads, at most once
- * per session, so every config-reading surface (countdown target, dashboard dates, destinations)
- * picks it up. A peer's rename therefore lands on the next load. Unlike the domain subscribes it does
+ * per session (after that it only says so), so every config-reading surface (countdown target,
+ * dashboard dates, destinations) picks it up. A peer's rename therefore lands on the next load. Unlike the domain subscribes it does
  * NOT gate on an active traveler: it is a single READ of public trip identity (the whole point is to orient a
  * brand-new joiner who has nothing local yet), not a continuous sync channel. Dynamically imports
  * `lib/trips-remote` so the dormant/default-pack build pulls no firebase — every gate is
@@ -305,7 +316,11 @@ export function runTripMetaSelfHeal(): () => void {
       }
       // D-600: runs on every boot and applies a peer's later rename or config.
       if (!applyRemoteTripMeta(activeId, remote)) return;
-      if (tripMetaSelfHealGuard.hasRun(activeId)) return; // one reload per session, even if a write keeps failing
+      if (tripMetaSelfHealGuard.hasRun(activeId)) {
+        // one reload per session, even if a write keeps failing
+        if (getKnownTrip(activeId)?.config?.updatedAt !== local?.config?.updatedAt) showTripChanged();
+        return;
+      }
       tripMetaSelfHealGuard.markRun(activeId);
       window.location.reload(); // so every config-reading surface re-hydrates
     })

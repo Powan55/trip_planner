@@ -247,7 +247,7 @@ export function buildTripDigest(): string {
     const day = byDate.get(date);
     const items = (day?.items ?? []).filter((i) => i.deleted !== true);
     if (items.length === 0) continue; // omit unplanned days (frame already covers them)
-    const city = day?.city ?? getCityForDate(date);
+    const city = (isDefaultTrip() ? day?.city : undefined) ?? getCityForDate(date);
     days.push({ date, full: renderDay(date, city, items, false), condensed: renderDay(date, city, items, true) });
   }
 

@@ -29,7 +29,7 @@
 
 import { TRIP_DATES, getCityForDate } from '@/core/dates';
 import { addVisit, confirmVisit, getVisitConfirmations, markVisitCheck } from '@/core/places/visited';
-import { getStoredDefaultTripShareId } from '@/core/storage/gateway';
+import { getStoredDefaultTripShareId, isDemo } from '@/core/storage/gateway';
 import { getActiveTrip, isDefaultTrip } from '@/core/trips';
 import { stopForDate } from '@/core/trips/model';
 import { getActiveTripCityCoord } from '@/core/trips/registry';
@@ -191,7 +191,7 @@ export function runVisitAutocount(): void {
     // Off-trip is a hard stop, and it is what keeps this feature invisible to anyone who never
     // travels: no trip day, no prompt, ever. Someone who reads the app at home in August is never
     // asked for their location by this code.
-    if (getTodayInTrip() === null) return;
+    if (isDemo() || getTodayInTrip() === null) return;
     if (getVisitConfirmations().checkedOn === today) return; // already asked today — one shot means one
 
     const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;

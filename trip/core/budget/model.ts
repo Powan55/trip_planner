@@ -261,6 +261,33 @@ export function codesWithoutRate(from: CurrencyCode, to: CurrencyCode, rates: Ra
   return from === to ? [] : [from, to].filter((c) => ratePerUsd(rates, c) === null);
 }
 
+/**
+ * The model with one leg's budgets converted, each rounded to what `to` is shown with. The same model
+ * when that leg has none; `null` without a rate.
+ */
+export function convertLegBudget(
+  model: BudgetModel,
+  leg: Leg,
+  from: CurrencyCode,
+  to: CurrencyCode,
+  rates: Rates | undefined,
+): BudgetModel | null {
+  const total = safeAmount(model.legBudgets[leg]);
+  const categories = Object.entries(model.categoryBudgets[leg] ?? {}).filter(([, amount]) => safeAmount(amount) > 0);
+  if (total === 0 && categories.length === 0) return model;
+  if (codesWithoutRate(from, to, rates).length > 0) return null;
+  const unit = 10 ** currencyDigits(to);
+  const converted = (amount: number) => Math.round((convert(amount, from, to, rates) ?? 0) * unit) / unit;
+  return {
+    ...model,
+    legBudgets: { ...model.legBudgets, [leg]: converted(total) },
+    categoryBudgets: {
+      ...model.categoryBudgets,
+      [leg]: Object.fromEntries(categories.map(([category, amount]) => [category, converted(amount)])),
+    },
+  };
+}
+
 /** Convert a leg-local amount into the home/display currency. `null` without a rate. */
 export function legLocalToHome(
   amount: unknown,
