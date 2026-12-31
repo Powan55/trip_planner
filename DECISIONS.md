@@ -4594,7 +4594,7 @@ A creator offline at create loses `createTripDoc`, so whichever device first sna
 **Decision.** On the first server snapshot a clean, present leg is merged with local, then local rows absent from remote and older than `DEFAULT_GC_HORIZON_MS` are dropped; unstamped rows stay. If a kept row is missing from remote or newer than it, the leg is pushed right away. Same rule as places (#539).
 
 **Why.** Signed-out adds and backup restores stamp an `hlc` but never reach the outbox, so the verbatim apply wiped them on the first sign-in. A cross-leg move is still safe: the old leg's move tombstone wins the merge, and `dedupeAcrossLegs` covers a peer that never wrote one.
-### D-569 · (issue #541, 2026-09-24) · The done tick merges on its own stamp, apart from the rest of the row
+### D-569 · Amended by D-930 · (issue #541, 2026-09-24) · The done tick merges on its own stamp, apart from the rest of the row
 
 **Decision.** Itinerary items and docs checklist rows carry an optional `doneHlc`, set to the row's new `hlc` on every done/checked toggle (tick and untick) under sync. `resolvePair` takes `done`/`doneBy`/`doneAt`/`checked`/`doneHlc` as one unit from the row with the higher `doneHlc`, the same way it already joins `ord`. A tombstone winner is returned untouched; a tie, or no `doneHlc` on either side, keeps the body winner as before. A row with no `doneHlc` compares by its `hlc` instead, so an older build's untick still beats an older tick; to keep that fallback from letting a plain edit claim the tick, current builds write the pre-edit key into `doneHlc` on every non-toggle edit.
 
@@ -5014,7 +5014,7 @@ The `ok` gate stays: a refused local write pushes nothing.
 **Why.** The id list comes from the drag render. A peer row that arrives before the commit was dropped by the core reorder, and a drop that had already been pushed is not healed from remote.
 
 **Not changed.** The core drop of unlisted rows and the cross-day branch in `use-calendar-dnd.ts` (unreachable today).
-### D-705 · Extends D-103, D-106 · extended by D-908 · (issue #847, 2026-10-05) · Concurrent edits to different fields of one item both survive
+### D-705 · Extends D-103, D-106 · extended by D-908, amended by D-930 · (issue #847, 2026-10-05) · Concurrent edits to different fields of one item both survive
 
 **Decision.** Itinerary items carry an optional `fieldHlc`, a map from field group to the `hlc` of that group's last change. The groups are `title`, `time` (`time` + `startMinutes`), `duration` (`duration` + `durationMinutes`), `notes` and `location`. `resolvePair` joins each group from the row with the higher stamp, apart from the body winner, the same way it already joins `ord` and the done state (D-569); the merged `fieldHlc` is the per-group max. A tie keeps the body winner, a tombstone on either side is left to the body winner, and a group with no stamp compares by the row's `hlc`. Under sync, `updateItem` stamps a group with the new `hlc` only when its value actually changed (compared against the stored item, since the editors send the whole form on every save) and writes the pre-edit key for the rest; the rename-and-claim pass writes pre-edit keys for all. Everything else on the row (category, pin, source link, ...) still follows the body winner. No migration, no Vault version bump; `freshCopyOf` strips `fieldHlc` like the other stamps.
 
@@ -5452,7 +5452,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 - With an arrival time, the form works out the duration from both zones and refuses an arrival before the departure. With neither zone set it uses the plain clock difference; with only one it stores no duration.
 - The reference is on the bookings page and in print. It is left out of the calendar file, and the assistant neither sees nor writes a booking.
 
-**Limits.** Moving a stay to another day keeps its old last night until it is edited. Changing a departure time in the planner moves the calendar entry's end but not the stored arrival. A build from before this decision keeps a booking but drops its merge stamp when it edits the item, so an older value can then win. When a deletion is merged with edits from two other devices, the order of the merges can still decide the result, as before.
+**Limits.** Moving a stay to another day keeps its old last night until it is edited. Changing a departure time in the planner moves the calendar entry's end but not the stored arrival. A build from before this decision keeps a booking but drops its merge stamp when it edits the item, so an older value can then win.
 
 **Changes if:** bookings are imported from email, or need attachments or their own access rules.
 
@@ -5585,3 +5585,18 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Limits.** v7.10.3 still replaces a home currency it does not know. A trip whose rate was already lost by an earlier build has to have it typed again.
 
 **Changes if:** an expense gets its own currency picker, or debts are ever settled across currencies.
+
+### D-930 · Amends D-705, D-569 and a limit of D-908 · A deleted item keeps the newest value of each field (2026-12-31)
+
+**Decision.** When a deleted row is merged with another copy, it takes the newest value and stamp of each field group, and of the done tick, the same way a live row does. A deleted row with no stamp of its own for a group counts as the oldest: its `hlc` is when it was deleted, not when its content was written. Whether the item is deleted still depends only on `hlc`. A done tick taken from a row with no stamp is now stored with the time it was compared by.
+
+**Why.** The deleted row used to be left as it was, so an edit merged into it was dropped. If a third device then brought the item back with a later edit, the first edit was gone in some merge orders and kept in others.
+
+**Limits.**
+- Rows from builds that write no field stamps, and bookings edited by 7.10.3, can still depend on the order.
+- While a 7.10.3 device is on the trip, a day with a deleted item can be rewritten once per app start. It stops when that device updates.
+- Edits dropped before this change are not recovered.
+
+**Proof.** `core-merge-order.test.ts` builds random histories for four devices with the real stamping code and checks that every merge order gives the same item.
+
+**Changes if:** a content field is added outside the field groups, or deletes stop keeping the item's content.
