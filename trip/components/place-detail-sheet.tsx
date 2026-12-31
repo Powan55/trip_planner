@@ -158,8 +158,6 @@ export default function PlaceDetailSheet({
   // consistency with the other two link-out sites (add-to-itinerary-dialog, calendar-planner).
   const mapsUrl = place ? buildMapsPlaceUrl(place.name, undefined, undefined, place.location) : null;
   const bodyText = place?.longDescription || place?.description;
-  // Country identity is the leg channel, scoped to this sheet by `data-leg` on the panel —
-  // the sheet portals to <body>, so it cannot inherit the route's leg and has to declare it.
   const leg = isNepal ? 'nepal' : 'japan';
 
   const handleCustomAdd = () => {

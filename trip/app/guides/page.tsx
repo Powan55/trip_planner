@@ -26,8 +26,8 @@ const ENTRY_POINTS = [
   { label: 'Essentials', hash: '#essentials', icon: BookOpen },
 ] as const;
 
-// Country identity is the `--now` leg channel resolved from `data-leg` and screened at the
-// --now-screen ceiling, so a ramp or channel change reaches this page on its own.
+// The no-photo field is the trip's colour at the --now-screen ceiling, so a ramp or colour change
+// reaches this page on its own.
 //
 // Both photographs already ship and are already precached; neither is added here.
 // Every printed figure is a real fact: the day counts are the inclusive spans of the
@@ -107,7 +107,7 @@ export default function GuidesPage() {
                   </div>
                   <div className="ramp" />
                   <div className="lay">
-                    <span className="pr text-now">
+                    <span className="pr">
                       Leg {i + 1} · {c.dates}
                     </span>
                     {/* The 44px floor (#363) is a PSEUDO-ELEMENT, not min-h-tap: the caption row

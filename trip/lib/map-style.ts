@@ -23,17 +23,12 @@ import { withBasePath } from '@/lib/utils';
 // THE RULE FOR THIS OBJECT:
 //   · navy900 FOLLOWS --background. It is the map's own background layer, the label halo and
 //     the approx-marker fill/stroke, so leaving it behind frames the map in an old palette.
-//   · BRAND HUES ARE FROZEN. gold400/gold500/sakura400/himalaya500 are the map's own
-//     identity colours — route line, stop stroke, label halo, marker stroke, and the
-//     CATEGORY_COLOR pins below. They stay at the retired values until /map's palette
-//     is designed. D-292 is where that is open: it asserted /map into a tier without
-//     designing the route, so choosing new pin and route hues is that slice's call,
-//     not a token slice's. Moving one of these without the others is what produces a
-//     map whose line disagrees with its own legend.
+//   · The route line and its stops take --trip, read in trip-map.tsx. gold400 is only the
+//     visited wash, which /map describes in words as gold. The CATEGORY_COLOR pins below
+//     keep their own colours.
 export const BRAND = {
   navy900: '#0E1B20',
   gold400: '#f0c760',
-  gold500: '#d4a843',
   sakura400: '#f7a0b3',
   himalaya500: '#e67635',
   white: '#ffffff',

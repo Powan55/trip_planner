@@ -241,7 +241,6 @@ export function FlightJourneyCard({ journey }: { journey: Journey }) {
   const routeFrom = journey.legs[0]?.fromCode ?? '';
   const routeTo = journey.legs[journey.legs.length - 1]?.toCode ?? '';
   // The leg this journey DEPARTS on, from the authored date-only anchor — never a booking label.
-  // It is what inks the spine and the nodes: one `--now`, set from `data-leg`.
   const legId = getCountryForDate(journey.departDate);
 
   return (
