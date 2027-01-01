@@ -1170,6 +1170,18 @@ The wall has two paths and one extra state; the claim step is a state of the wal
 | `log-trip-year` / `log-trip-days` / `log-trip-note` | its text fields | Year and days are missing on a trip that has dates. |
 | `log-trip-save` / `log-trip-cancel` | "Add to log" or "Save", and "Cancel" | After adding, focus goes to the new row's main button. |
 | `log-trip-open` | "Open as a trip" `<button>` | Only on an old trip that was never opened. Saves the form, switches to the trip and loads Home. |
+| `open-backup` | the "Open a backup" block (`open-backup.tsx`) | Last block for a signed-in person, hidden but still mounted while `trip-edit` or `log-trip` is open. Not in the demo. |
+| `open-backup-choose` / `open-backup-input` | "Choose backup file" and the real file input | E2E drives the input with `setInputFiles`. Both are disabled while an import runs. |
+| `open-backup-error` | the one problem message, `role="alert"` | Under the field it names, which gets focus. A problem without a field gets focus itself. |
+| `open-backup-preview` | what is in the chosen file, and the form | Its heading gets focus. |
+| `open-backup-new` / `open-backup-mine` | the two radio buttons | Disabled when the file was opened before, or when its trip is not the open one. |
+| `open-backup-name` / `-place` / `-currency-{leg id}` | fields of a new trip | The place only when the file names none, a currency only for a section whose currency is not known. |
+| `open-backup-photos` / `open-backup-space` | "Photos" tick box, and the line above it when space is short | Only when the file has photos. |
+| `open-backup-submit` | "Open as a new trip" or "Add my things" | Missing until one of the two ways can be used and is chosen. |
+| `open-backup-progress` | `role="status"` line "Photo 12 of 41" | Always mounted with the form, empty when no photo is being stored. |
+| `open-backup-result` | the counts afterwards | Takes the place of the form. Its heading gets focus. |
+| `open-backup-added` | what of one's own things was added and what stayed | In the result, and under the form when adding stopped halfway. |
+| `open-backup-go` / `open-backup-reload` | "Go to the trip" or "Go to X", and the button that reloads the page | |
 
 Deleted by D-660: `token-gate-user-token`, `token-gate-use-saved`, `trips-hub-finish-account*`,
 `trips-hub-sync-link`, `settings-group-sync`, `settings-sync-card` / `-code` / `-reveal` / `-copy`

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Calendar, Check, Copy, NotebookPen, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
 import {
@@ -56,6 +57,8 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
+
+const OpenBackup = dynamic(() => import('@/components/open-backup'), { ssr: false });
 
 /**
 /** Where a trip went: its countries, or its places as long as no country is known. */
@@ -805,6 +808,13 @@ export default function TripsHub() {
             mistyped or the trip is brand new.
           </p>
         </form>
+        )}
+
+        {/* Hidden, not unmounted, while another form is open: an import may be running. */}
+        {canManage && (
+          <div hidden={Boolean(editing || logging)}>
+            <OpenBackup onOpened={() => setTrips(listKnownTrips())} onGo={switchTo} />
+          </div>
         )}
       </div>
 
