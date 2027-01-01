@@ -85,6 +85,12 @@ export const test = anonTest.extend({
       window.localStorage.setItem('tripPlannerToken', token);
       window.localStorage.setItem('tripPlannerUserName', token);
       window.localStorage.setItem('nepal_japan_install_hint_dismissed', '1'); // dismiss the app-wide install-to-Home toast (duration:Infinity would poison every axe scan)
+      // The built-in trip, unless the spec opens another. Once per tab, so a spec can leave it.
+      if (window.sessionStorage.getItem('__e2e_open_trip__') !== null) return;
+      window.sessionStorage.setItem('__e2e_open_trip__', '1');
+      if (window.localStorage.getItem('tripPlannerActiveTrip') === null) {
+        window.localStorage.setItem('tripPlannerActiveTrip', 'nepal-japan-2026');
+      }
     }, DEFAULT_TOKEN);
     /**
      * Regression hunt (2026-08-01): HARNESS ARTIFACT, not app behaviour. Kept as the
