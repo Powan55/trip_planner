@@ -25,7 +25,7 @@ import {
 import type { ItineraryCategory } from '@/lib/trip-data';
 import { isSafeTripSegment } from '@/core/storage/gateway';
 import { seedHlcFromLegacy } from '@/core/sync/hlc';
-import { nextSyncStamp } from '@/core/sync/stamp';
+import { firstSyncStamp, nextSyncStamp } from '@/core/sync/stamp';
 import type { BudgetFields } from '@/core/sync/merge-budget';
 
 /** A leaf value carried in the flattened map. */
@@ -170,6 +170,23 @@ export function fieldsToModel(fields: BudgetFields): BudgetModel {
     if ((path in held ? held[path] : unknownLegAmount(out, path)) !== v) delete out.sync!.fieldHlc[path];
   }
   return out;
+}
+
+/**
+ * Stamp every value the model holds, whatever legs this device knows, dropping older stamps. For a
+ * model that is new to its trip: unstamped, it ties with the defaults of another device.
+ */
+export function stampWholeBudget(model: BudgetModel, physicalNow: number, actor: string): BudgetModel {
+  const { hlc } = firstSyncStamp(physicalNow, actor);
+  const paths = [
+    'homeCurrency',
+    ...Object.keys(model.rates).map((code) => `rates.${code}`),
+    ...Object.keys(model.legBudgets).map((leg) => `legBudgets.${leg}`),
+    ...Object.entries(model.categoryBudgets).flatMap(([leg, amounts]) =>
+      Object.keys(amounts ?? {}).map((cat) => `categoryBudgets.${leg}.${cat}`),
+    ),
+  ];
+  return { ...model, sync: { fieldHlc: Object.fromEntries(paths.map((path) => [path, hlc])) } };
 }
 
 /**

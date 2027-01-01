@@ -261,6 +261,11 @@ export const STORAGE_KEYS = {
   theme: 'tripPlannerTheme',
   /** session (key 61): the demo trip is open in this tab. The value is its first day, YYYY-MM-DD. */
   demo: 'tripPlannerDemo',
+  /**
+   * local, JSON { id, photos } (key 60): a backup is being written as a new trip that is not in the
+   * trip list yet; `photos` are the rows whose pictures go if it stops. Removed once it is listed. App-scoped. lib/open-backup.ts.
+   */
+  tripImport: 'tripPlannerImport',
 } as const;
 
 /** The open demo's first day, or null. An invitation or a shared link closes the demo. */
@@ -320,6 +325,11 @@ export function markTripCreatedHere(id: string): void {
   if (id === SHARED_TRIP_ID) return; // the shared trip has no owner device
   const ids = tripsCreatedHere();
   if (!ids.includes(id)) writeJson('local', STORAGE_KEYS.tripsCreatedHere, [...ids, id]);
+}
+
+export function unmarkTripCreatedHere(id: string): void {
+  const ids = tripsCreatedHere();
+  if (ids.includes(id)) writeJson('local', STORAGE_KEYS.tripsCreatedHere, ids.filter((i) => i !== id));
 }
 
 export function wasTripCreatedHere(id: string): boolean {
@@ -575,6 +585,7 @@ export function wipeAllTripData(): void {
   removeKey('local', STORAGE_KEYS.tripsCreatedHere);
   removeKey('local', STORAGE_KEYS.personPrefs);
   removeKey('local', STORAGE_KEYS.tripSyncQueue);
+  removeKey('local', STORAGE_KEYS.tripImport);
 }
 
 /**

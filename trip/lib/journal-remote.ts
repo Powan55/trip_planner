@@ -13,15 +13,14 @@
 'use client';
 
 import { JOURNAL_CHANGED_EVENT } from '@/core/storage/events';
-import { deviceStore } from '@/core/storage/gateway';
 import { loadJournal, saveJournal } from '@/core/journal/storage';
 import { JOURNAL_TEXT_MAX, getEntry, sanitizeEntry, type JournalEntry } from '@/core/journal/model';
-import { compareHlc, parse, serialize } from '@/core/sync/hlc';
+import { compareHlc, parse } from '@/core/sync/hlc';
 import { isPermissionDenied } from '@/core/sync/denied';
 import { isJournalDenied, markJournalDenied } from '@/core/sync/read-denied';
 import { getRemote } from './firebase-remote';
 import { realClock } from './trip-now';
-import { markJournalDirty, readMeta, stamp, stampedMap, target, writeMeta, type Meta, type Target } from './journal-dirty';
+import { markJournalDirty, ownTimeMeta, readMeta, stamp, stampedMap, target, writeMeta, type Meta, type Target } from './journal-dirty';
 
 type Row = { hlc: string; deletedAt?: string } & Partial<Omit<JournalEntry, 'date'>>;
 
@@ -84,10 +83,7 @@ function applyRemote(rows: Record<string, Row>, t: Target): void {
   if (!sameTarget(t)) return;
   const meta = readMeta();
   for (const e of loadJournal()) {
-    if (!meta[e.date]) {
-      const pt = Date.parse(e.updatedAt);
-      meta[e.date] = { hlc: serialize({ pt: Number.isFinite(pt) ? pt : 0, ct: 0, actor: deviceStore.getId() }), dirty: true };
-    }
+    if (!meta[e.date]) meta[e.date] = ownTimeMeta(e);
   }
   adopt(
     Object.entries(rows).filter(([d, r]) => !meta[d] || newer(r.hlc, meta[d].hlc)),

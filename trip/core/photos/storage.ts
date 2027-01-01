@@ -30,6 +30,17 @@ export function photoIndexKeys(): string[] {
   return [...keys];
 }
 
+/** Whether a trip other than the open one names this photo. True when that cannot be told. */
+export function photoUsedElsewhere(id: string): boolean {
+  try {
+    return photoIndexKeys().some(
+      (key) => key !== keyFor('photos') && window.localStorage.getItem(key)?.includes(JSON.stringify(id)),
+    );
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Delete the blobs named by a photo-meta index the caller has already dropped, except those another
  * index on this device still names: trips can share a photo id.
