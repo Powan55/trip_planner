@@ -47,7 +47,7 @@ import { sanitizeItems as sanitizePacking } from '@/core/packing/model';
 import { sanitizeItems as sanitizeShare } from '@/core/share/model';
 import { sanitizePlaces, type MyPlace } from '@/core/places/model';
 import { sanitizePhotos, repointExpenseOwner, type PhotoMeta } from '@/core/photos/model';
-import { loadPhotos, savePhotos, deletePhotoBlobs } from '@/core/photos/storage';
+import { loadPhotos, savePhotos, deletePhotoBlobs, photoUsedElsewhere } from '@/core/photos/storage';
 import { defaultBlobStore, type BlobStorePort } from '@/core/photos/blob-store';
 import { compressToBlob, decompressBlobOrText, supportsCompression, MAX_IMPORT_BYTES } from '@/core/vault/compression';
 import { downloadBlob } from '@/lib/download-blob';
@@ -158,7 +158,7 @@ function enqueueRestored<T>(port: SyncPort<T>, storage: StoragePort<T>): (cleane
 // Declared with `satisfies` rather than a `: Record<string, DomainSpec>` annotation so `keyof typeof
 // DOMAINS` below stays the literal key union instead of widening to `string` — the annotation would
 // make the exhaustiveness guard below vacuously true regardless of which keys actually exist.
-const DOMAINS = {
+export const DOMAINS = {
   journal: {
     read: () => journalStore.get<unknown>(ABSENT),
     write: (v) => {
@@ -281,12 +281,13 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 const PHOTO_TYPE = /^image\/(jpeg|png|webp|gif|avif|heic|heif)$/;
 
 /** Data URL to Blob, always typed as an image: the file is untrusted, and a blob URL typed as HTML
- * would open as a page of this site. Throws on a malformed URL; the caller skips it. */
-function dataUrlToBlob(dataUrl: string): Blob {
+ * would open as a page of this site. Throws on a malformed or empty URL; the caller skips it. */
+export function dataUrlToBlob(dataUrl: string): Blob {
   const comma = dataUrl.indexOf(',');
   if (comma < 0 || !dataUrl.startsWith('data:')) throw new Error('not a data URL');
   const mime = /^data:([^;,]+)/.exec(dataUrl)?.[1].toLowerCase() ?? '';
   const bin = atob(dataUrl.slice(comma + 1));
+  if (bin.length === 0) throw new Error('no picture');
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new Blob([bytes], { type: PHOTO_TYPE.test(mime) ? mime : 'image/jpeg' });
@@ -408,12 +409,29 @@ export async function downloadTripBackup(
 
 // ── Import ──────────────────────────────────────────────────────────────────
 /** Narrow an unknown parse to a full-trip backup envelope by its magic `format`. */
-function isTripBackup(v: unknown): v is TripBackup {
+export function isTripBackup(v: unknown): v is TripBackup {
   return isPlainObject(v) && v.format === BACKUP_FORMAT && isPlainObject(v.domains);
 }
 
 /** A backup this many days old or older earns the "made on" warning in the restore confirm. */
 export const STALE_BACKUP_DAYS = 7;
+
+export const NEWER_VERSION =
+  'That backup was made by a newer version of this app, so this version cannot read it safely. No changes were made to your trip.';
+
+/** The text of a chosen file, unpacked, or why it cannot be read. Never rejects. */
+export async function readBackupText(file: Blob): Promise<{ text: string } | { error: string }> {
+  try {
+    return { text: await decompressBlobOrText(file) };
+  } catch (e) {
+    const tooLarge = e instanceof Error && e.message.startsWith('That file is too large');
+    return {
+      error: tooLarge
+        ? `${e.message} No changes were made to your trip.`
+        : 'Could not read that backup file. No changes were made to your trip.',
+    };
+  }
+}
 
 /** Age of a backup in whole days, or null if unreadable. Best-effort, only drives a warning. */
 export async function backupAgeDays(file: Blob, now: number = Date.now()): Promise<number | null> {
@@ -449,18 +467,9 @@ export async function importTripBackup(
     error:
       "This backup isn't tied to this shared trip (it was made before trip matching, or on an unshared copy), so restoring it here could overwrite everyone's data. Restore it on an unshared copy instead. No changes were made to your trip.",
   };
-  let text: string;
-  try {
-    text = await decompressBlobOrText(file);
-  } catch (e) {
-    const tooLarge = e instanceof Error && e.message.startsWith('That file is too large');
-    return {
-      ok: false,
-      error: tooLarge
-        ? `${e.message} No changes were made to your trip.`
-        : 'Could not read that backup file. No changes were made to your trip.',
-    };
-  }
+  const read = await readBackupText(file);
+  if ('error' in read) return { ok: false, error: read.error };
+  const { text } = read;
 
   let parsed: unknown;
   try {
@@ -493,11 +502,7 @@ export async function importTripBackup(
   // Checked before tripId: don't read fields of a format this build doesn't know. The copy says
   // "newer", not "corrupt", because that's what the user needs to act on.
   if (env.version > BACKUP_VERSION) {
-    return {
-      ok: false,
-      error:
-        'That backup was made by a newer version of this app, so this version cannot read it safely. No changes were made to your trip.',
-    };
+    return { ok: false, error: NEWER_VERSION };
   }
 
   if (env.tripId !== getActiveTripId()) {
@@ -589,6 +594,7 @@ export async function importTripBackup(
   const originals = new Map<string, Blob>();
   for (const [id, blob] of decoded) {
     const prev = await blobStore.get(id);
+    if (prev?.size && photoUsedElsewhere(id)) continue;
     if (prev) originals.set(id, prev);
     const res = await blobStore.putWithId(id, blob);
     if (res.ok) putIds.add(id);

@@ -120,7 +120,10 @@ export function subscribeRemoteDocs(onDead?: () => void): () => void {
   // #10: trip-scoped gate — the default pack is a local-only sample and never opens this.
   if (!isTripRemoteConfigured()) return () => {};
 
+  const tripId = getTripId();
   let cancelled = false;
+  // Every save below writes to the active trip, which can move while this listener is open (#1302).
+  const gone = () => cancelled || getTripId() !== tripId;
   let firestoreUnsub: (() => void) | null = null;
   let established = false;
   let settingUp = false;
@@ -149,17 +152,18 @@ export function subscribeRemoteDocs(onDead?: () => void): () => void {
   };
 
   const attemptSetup = async () => {
-    if (cancelled || established || settingUp) return;
+    if (gone() || established || settingUp) return;
     settingUp = true;
     try {
       const { db, fs } = await getSharedRemote();
-      if (cancelled || established) return;
+      if (gone() || established) return;
       const { doc, onSnapshot } = fs;
-      const ref = doc(db, 'trips', getTripId(), 'docs', 'checklist');
+      const ref = doc(db, 'trips', tripId, 'docs', 'checklist');
 
       firestoreUnsub = onSnapshot(
         ref,
         (snap) => {
+          if (gone()) return;
           // #345: any snapshot event reaching here proves this device's read is no longer
           // denied — clear whatever the error path below set (membership granted mid-session,
           // no reload needed). Mirrors itinerary-remote.ts's #271 handling.
@@ -178,10 +182,10 @@ export function subscribeRemoteDocs(onDead?: () => void): () => void {
             if (snap.exists()) {
               const remoteRows = docToRows(snap.data() as Record<string, unknown>);
               persistAndDispatch(mergeItems(local, remoteRows));
-            } else if (first && getTripId() !== SHARED_TRIP_ID) {
+            } else if (first && tripId !== SHARED_TRIP_ID) {
               // Never synced → seed the doc from local. Best-effort; a failure
               // stays local-only (local is untouched, so nothing is lost).
-              void pushChecklistMerged(db, fs, local).catch((err) =>
+              void pushChecklistMerged(db, fs, local, tripId).catch((err) =>
                 console.warn('[docs-remote] doc seed failed, staying local-only:', err),
               );
             }
@@ -193,6 +197,7 @@ export function subscribeRemoteDocs(onDead?: () => void): () => void {
           console.warn('[docs-remote] snapshot stream error:', err);
           established = false;
           firestoreUnsub = null;
+          if (gone()) return;
           // #345: a permission-denied read answers IDENTICALLY on every retry — arming the
           // `online` retry here is the forever-loop, not resilience. Record it and stop; the
           // snapshot handler above clears the flag itself on a later working reconnect.
@@ -200,7 +205,7 @@ export function subscribeRemoteDocs(onDead?: () => void): () => void {
             setReadDenied('docs', true);
             return;
           }
-          if (!cancelled) retry();
+          retry();
         },
       );
 
@@ -213,7 +218,7 @@ export function subscribeRemoteDocs(onDead?: () => void): () => void {
       }
     } catch (err) {
       console.warn('[docs-remote] remote sync unavailable, staying local-only:', err);
-      if (!cancelled) retry();
+      if (!gone()) retry();
     } finally {
       settingUp = false;
     }

@@ -160,6 +160,9 @@ export function subscribeRemote(onDead?: () => void): () => void {
   // The real Firestore unsubscribe, once the async setup resolves. Until then,
   // `cancelled` lets a synchronous unmount cancel the in-flight subscribe.
   let cancelled = false;
+  const tripId = getTripId();
+  // Every save below writes to the active trip, which can move while this listener is open (#1302).
+  const gone = () => cancelled || getTripId() !== tripId;
   let firestoreUnsub: (() => void) | null = null;
 
   // True once an `onSnapshot` listener is live. Guards the offline→online retry from
@@ -290,18 +293,19 @@ export function subscribeRemote(onDead?: () => void): () => void {
 
   // Idempotent; on failure arms the `online` retry.
   const attemptSetup = async () => {
-    if (cancelled || established || settingUp) return;
+    if (gone() || established || settingUp) return;
     settingUp = true;
     try {
       const { db, fs, uid } = await getSharedRemote();
-      if (cancelled || established) return;
+      if (gone() || established) return;
 
       const { collection, onSnapshot, doc, getDoc, getDocFromServer, setDoc, serverTimestamp } = fs;
-      const daysCol = collection(db, 'trips', getTripId(), 'days');
+      const daysCol = collection(db, 'trips', tripId, 'days');
 
       firestoreUnsub = onSnapshot(
         daysCol,
         (snapshot) => {
+          if (gone()) return;
           // #271: any snapshot event reaching here proves this device's read is no longer
           // denied — clear whatever the error path below set (membership granted mid-session,
           // no reload needed). Unconditional and cheap (a Set check that only writes on a flip).
@@ -323,14 +327,11 @@ export function subscribeRemote(onDead?: () => void): () => void {
 
               if (!firstSnapshotHandled) {
                 firstSnapshotHandled = true;
-                // Sign-out can cancel during the awaits; re-check when the callback fires so a
-                // wiped account's plan is never written back.
                 await reconcileFirstSnapshot(
                   remoteDays,
-                  { db, doc, getDoc, getDocFromServer, setDoc, serverTimestamp, uid },
-                  // Cancelled counts as handled (write nothing, seed nothing). Uses the newest
-                  // snapshot, since one may have arrived during the await.
-                  () => (cancelled ? true : applyRemoteAuthoritative(latestRemoteDays)),
+                  { db, doc, getDoc, getDocFromServer, setDoc, serverTimestamp, uid, tripId, gone },
+                  // Uses the newest snapshot, since one may have arrived during the await.
+                  () => applyRemoteAuthoritative(latestRemoteDays),
                 );
                 return;
               }
@@ -349,12 +350,13 @@ export function subscribeRemote(onDead?: () => void): () => void {
           console.warn('[itinerary-remote] snapshot stream error:', err);
           established = false;
           firestoreUnsub = null;
+          if (gone()) return;
           // Permission denied fails the same way every time, so record it and don't retry.
           if (isPermissionDenied(err)) {
             setReadDenied('itinerary', true);
             return;
           }
-          if (!cancelled) retry();
+          retry();
         },
       );
 
@@ -372,7 +374,7 @@ export function subscribeRemote(onDead?: () => void): () => void {
     } catch (err) {
       // Usually a cold start offline. getRemote() resets on failure, so the retry starts fresh.
       console.warn('[itinerary-remote] remote sync unavailable, staying local-only:', err);
-      if (!cancelled) retry();
+      if (!gone()) retry();
     } finally {
       settingUp = false;
     }
@@ -408,13 +410,15 @@ async function reconcileFirstSnapshot(
     serverTimestamp: FirestoreMod['serverTimestamp'];
     /** This device's uid — named `owner` in the seed marker's members map (#10). */
     uid: string;
+    tripId: string;
+    /** Signed out or switched trips: write nothing more. Checked after every await. */
+    gone: () => boolean;
   },
   // Not the merging applier: merging here would resurrect items in a cleared plan. False means
   // it refused (D-544) and the seed should run.
   applyRemote: (plans: DayPlan[]) => boolean,
 ): Promise<void> {
-  const { db, doc, getDoc, getDocFromServer, setDoc, serverTimestamp, uid } = ctx;
-  const tripId = getTripId();
+  const { db, doc, getDoc, getDocFromServer, setDoc, serverTimestamp, uid, tripId, gone } = ctx;
   const tripRef = doc(db, 'trips', tripId);
 
   // Read the marker from the server: an empty cache would look like "never synced". Falls back
@@ -434,9 +438,11 @@ async function reconcileFirstSnapshot(
     // If the marker read fails, fall back to the safe interpretation: treat a non-empty
     // remote as authoritative, but NEVER wipe local with an empty remote.
     console.warn('[itinerary-remote] trip-doc marker read failed:', err);
-    if (remoteDays.length > 0) applyRemote(remoteDays);
+    if (!gone() && remoteDays.length > 0) applyRemote(remoteDays);
     return;
   }
+
+  if (gone()) return;
 
   // An unconfirmed absence must not seed: the non-merge marker setDoc would overwrite a members map.
   if (serverFailed && !tripExists) {
@@ -475,6 +481,7 @@ async function reconcileFirstSnapshot(
         seededFrom: localIsUserData ? 'local-edits' : 'sample',
         ...(wasTripCreatedHere(tripId) ? { members: { [uid]: 'owner' } } : {}),
       });
+      if (gone()) return;
     }
 
     // Through the outbox (D-544), so a half-landed seed stays dirty and retries rather than

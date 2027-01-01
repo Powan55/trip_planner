@@ -16,7 +16,7 @@
 import type { StoragePort, SyncPort } from '@/core/ports';
 import { DEFAULT_TRIP_ID, getActiveTripId, getDefaultTripShareId, getStoredDefaultTripShareId, keyForTrip, readJson, writeJson, removeKey } from '@/core/storage/gateway';
 import { isPermissionDenied } from '@/core/sync/denied';
-import { getTripId, isTripRemoteConfigured } from '@/lib/firebase-config';
+import { getTripId, isRemoteConfigured, isTripRemoteConfigured } from '@/lib/firebase-config';
 import { getActiveTraveler } from '@/lib/token-auth';
 
 export type SyncDomain = 'itinerary' | 'expenses' | 'budget' | 'docs' | 'places';
@@ -242,6 +242,18 @@ function enqueue(packId: string, domain: SyncDomain, chunks: string[]): Record<s
   return null;
 }
 
+/**
+ * Mark chunks of a trip that is not open as unsent, so its first load pushes them instead of taking
+ * another device's empty ones. False when the slot did not reach disk. True, writing nothing, when
+ * the outbox is off.
+ */
+export function markUnsent(packId: string, chunks: Partial<Record<SyncDomain, string[]>>): boolean {
+  if (!isRemoteConfigured() || getActiveTraveler() === null) return true;
+  return (Object.entries(chunks) as [SyncDomain, string[]][]).every(
+    ([domain, ids]) => ids.length === 0 || enqueue(packId, domain, ids) !== null,
+  );
+}
+
 /** Clear a confirmed chunk and stamp lastAckAt, but only if its counter still equals `seq`;
  * otherwise the push carried stale state and the chunk stays dirty. Same race caveat as enqueue. */
 function ack(packId: string, domain: SyncDomain, chunk: string, seq: number): void {
@@ -402,7 +414,8 @@ export async function flushOutbox<T>(cs: ChunkSync<T>, storage: StoragePort<T>):
         if (chunks.length === 0) break;
         // Counters before state, so the pushed state is at least as new as they are.
         await pushChunks(cs, t, storage.load(), chunks, { ...slot.seq?.[cs.domain] });
-      } while (entry.rerun);
+        // storage.load() reads the open trip, so stop once that is no longer this one (#1302).
+      } while (entry.rerun && getActiveTripId() === t.packId && getTripId() === t.remoteId);
     } finally {
       inFlight.delete(fk);
     }

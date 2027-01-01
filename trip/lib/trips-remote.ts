@@ -3,7 +3,7 @@
 //
 // Writes are best-effort and never reject; a failed push is queued in key 58 (D-880) and
 // retried by flushPendingTripSync. If you're about to navigate, await the push under a timeout
-// (CREATE_PUSH_BUDGET_MS in trips-hub): the lazy firebase load takes longer than a page unload,
+// (CREATE_PUSH_BUDGET_MS in publish-trip): the lazy firebase load takes longer than a page unload,
 // and an unawaited write dies in flight.
 // Reads are one-shot; the provider applies them once per load by their stamps (D-600).
 // Imported only dynamically, so dormant builds load no firebase.

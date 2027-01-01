@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, useEffect } from 'react';
+import Link from 'next/link';
 import { Download, Upload, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { downloadTripBackup, importTripBackup, backupAgeDays, STALE_BACKUP_DAYS } from '@/lib/trip-backup';
 import { savePlans } from '@/lib/itinerary-storage';
@@ -293,6 +294,15 @@ export default function BackupRestore() {
             <p className="text-t-body text-ink-mid">
               Restore everything from a backup — itinerary, journal and photos. This{' '}
               <strong className="font-semibold text-ink-hi">replaces your current trip</strong>.
+            </p>
+            <p className="text-t-body text-ink-mid">
+              A backup of another trip?{' '}
+              <Link
+                href="/trips/"
+                className="font-semibold text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Open it on the Trips page.
+              </Link>
             </p>
             <button
               ref={importTriggerRef}

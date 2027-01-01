@@ -22,8 +22,6 @@ const snapshot = () => WATCHED.map((k) => readString('local', k));
  * clears storage, so its open listeners stop writing into slots that now belong to someone else. */
 export function useCrossTabReload() {
   useEffect(() => {
-    // KNOWN CEILING: a Firestore snapshot landing between the storage event and unload can
-    // still persist into the new slots; closing it needs *-remote.ts edits.
     const retire = () => {
       retiring = true;
       window.location.reload();

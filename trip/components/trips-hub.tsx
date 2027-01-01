@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Calendar, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
@@ -28,7 +29,6 @@ import {
   getActiveTripId,
   getDefaultTripShareId,
   DEFAULT_TRIP_ID,
-  getSyncCode,
   markTripCreatedHere,
 } from '@/core/storage/gateway';
 import { TRIPS_CHANGED_EVENT } from '@/core/storage/events';
@@ -37,6 +37,7 @@ import { withBasePath } from '@/lib/utils';
 import { isRemoteConfigured } from '@/lib/firebase-config';
 import { resolveAndCacheCityCoords } from '@/lib/city-geocode';
 import { visitedCountryLine } from '@/lib/leg-label';
+import { CREATE_PUSH_BUDGET_MS, publishNewTrip, pushMetaFor, pushSyncList, settleWithin } from '@/lib/publish-trip';
 import { logPlaces } from '@/lib/travel-log';
 import { draftConfig, draftProblem, isoLocal, type TripDraft } from '@/lib/trip-draft';
 import { getNow } from '@/lib/trip-now';
@@ -57,33 +58,7 @@ import {
   AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
 
-/**
- * How long trip creation waits for its remote writes before navigating anyway.
- *
- * WHY A BUDGET AT ALL: `window.location.assign` unloads the page in 370–740 ms, which aborts an
- * unawaited `pushTripMeta` mid-flight (measured: the doc was absent after 20 s of polling on 5 of
- * 6 creates; the identical call WITHOUT navigating landed in 179 ms). So the create path must
- * await. But a dead or crawling network must never make "create a trip" hang, hence the cap.
- *
- * WHY 5 s: 179 ms is the WARM number and is NOT the case to size for. It is warm because creating
- * requires being logged in, so the provider's domain-sync effects have already pulled the ~456 kB
- * firebase chunk and opened the WebChannel by the time this form is submitted — the create-time
- * cost is then a few round-trips. 5 s covers ~10 round-trips at a 500 ms hotel-wifi RTT, and
- * leaves headroom for a partially-cold import. It does NOT cover a fully cold 456 kB fetch on a
- * throttled link (~9 s at 400 kbit/s); that case times out, navigates anyway, and falls back to
- * the two recovery paths in lib/trips-remote's header (the creator's next rename re-pushes; the
- * joiner's self-heal retries every page load).
- */
-const CREATE_PUSH_BUDGET_MS = 5000;
-
-/** Resolve when every push has settled, or when `ms` elapses — whichever is first. Never rejects
- * (`allSettled`), so a failing push can never leave the caller stranded before its navigation. */
-function settleWithin(pushes: Promise<unknown>[], ms: number): Promise<unknown> {
-  return Promise.race([
-    Promise.allSettled(pushes),
-    new Promise((resolve) => setTimeout(resolve, ms)),
-  ]);
-}
+const OpenBackup = dynamic(() => import('@/components/open-backup'), { ssr: false });
 
 /** Where a trip went: its countries, or its places as long as no country is known. */
 function whereLine(config: TripConfigBlock): string {
@@ -201,58 +176,6 @@ export default function TripsHub() {
     return () => window.removeEventListener('online', find);
   }, [canManage]);
 
-  /** The shareable capability token for a row, or null when none exists (see header). */
-  const shareTokenFor = (id: string): string | null => {
-    if (id !== DEFAULT_TRIP_ID) return id; // non-default pack: the id IS the token
-    return null; // default pack: the shared trip or a local-only sample — no token to hand out
-  };
-
-  /**
-   * Best-effort push of a row's name/config to its remote meta doc. Resolves the
-   * REMOTE token via `shareTokenFor` (not the local id verbatim) — the default pack's local id
-   * and its remote path differ; a null token (unconfigured default pack) is a silent
-   * no-op. Dynamically imported so the /trips route never pulls firebase eagerly.
-   *
-   * RETURNS the in-flight promise (and never rejects) so a caller that is about to navigate
-   * can await it under a budget — an unawaited push dies with the page. Callers that stay on the
-   * page (`saveRename`) keep voiding it; that path was never broken.
-   */
-  const pushMetaFor = (id: string, name: string, config?: TripConfigBlock): Promise<void> => {
-    const token = shareTokenFor(id);
-    if (!token) return Promise.resolve();
-    const updatedAt = getKnownTrip(id)?.updatedAt;
-    return import('@/lib/trips-remote')
-      .then(({ pushTripMeta }) => pushTripMeta(token, { name, config, updatedAt }))
-      .catch((err) => console.warn('[trips-hub] trip meta push unavailable:', err));
-  };
-
-  /**
-   * #10 — create the trip's remote doc, naming this device `owner`, BEFORE anything is written
-   * underneath it. Ordering is structural, not stylistic: the members map can only be minted on
-   * the create, and once it exists every write under `trips/{id}/**` is membership-gated. Same
-   * shape as `pushMetaFor` — dynamically imported, never rejects — so it composes into the same
-   * `settleWithin` budget below.
-   */
-  const createTripDocFor = (id: string): Promise<void> =>
-    import('@/lib/trips-remote')
-      .then(({ createTripDoc }) => createTripDoc(id))
-      .catch((err) => console.warn('[trips-hub] trip doc create unavailable:', err));
-
-  /**
-   * Best-effort mirror of the updated known-trips list to the owner's User Token doc (Sync
-   * Code, same key 28, same remote path) after any
-   * list-changing action, so the change reaches their other devices. No-op when no code is set.
-   * Dynamically imported so /trips never pulls firebase eagerly; self-gates dormant.
-   * returns the in-flight promise (never rejects), same reason as `pushMetaFor`.
-   */
-  const pushSyncList = (): Promise<void> => {
-    const code = getSyncCode();
-    if (!code) return Promise.resolve();
-    return import('@/lib/trips-remote')
-      .then(({ pushTripList }) => pushTripList(code))
-      .catch((err) => console.warn('[trips-hub] trip list push unavailable:', err));
-  };
-
   // switch primitive: register + write the pointer, then a FULL navigation to Home so the
   // pack re-hydrates fresh and the switcher lands oriented (same target as the ?trip= handshake).
   const switchTo = (id: string): boolean => {
@@ -341,21 +264,8 @@ export default function TripsHub() {
     // flight, so the joiner's /plan rendered no day cells at all. Await both pushes under one
     // shared budget, then navigate whatever happened (see CREATE_PUSH_BUDGET_MS).
     setCreating(true);
-    // #10 — the trip DOC first, THEN the pushes that live underneath it. The order is structural:
-    // the members map can only be minted on the create, and from the moment it exists every write
-    // under `trips/{id}/**` is membership-gated, so the creator has to already be in it. Chained
-    // inside ONE `settleWithin` rather than awaited twice, so the whole sequence still shares the
-    // single navigation budget — a dead network must not make "create a trip" hang for 2×.
-    await settleWithin(
-      [
-        createTripDocFor(id).then(() =>
-          Promise.allSettled([pushMetaFor(id, name, config), pushSyncList()]),
-        ),
-        // Typed names only. What is missed here components/city-lookup.tsx finds later.
-        resolveAndCacheCityCoords(id, config.destinations),
-      ],
-      CREATE_PUSH_BUDGET_MS,
-    );
+    // Typed names only. What is missed here components/city-lookup.tsx finds later.
+    await publishNewTrip(id, { name, config }, resolveAndCacheCityCoords(id, config.destinations));
     window.location.assign(withBasePath('/'));
   };
 
@@ -746,6 +656,13 @@ export default function TripsHub() {
             </p>
           )}
         </form>
+        )}
+
+        {/* Hidden, not unmounted, while another form is open: an import may be running. */}
+        {canManage && (
+          <div hidden={Boolean(editing || logging)}>
+            <OpenBackup onOpened={() => setTrips(listKnownTrips())} onGo={switchTo} />
+          </div>
         )}
       </div>
 

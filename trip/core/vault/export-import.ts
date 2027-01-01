@@ -127,17 +127,22 @@ function quarantineImport(raw: string): void {
  * ingest-overwrite that the first-snapshot apply reverted). Export stays always-available.
  */
 export function parseBackup(rawText: string): ParseResult {
+  const result = parsePlans(rawText);
+  if (!result.ok) quarantineImport(rawText);
+  return result;
+}
+
+/** The pipeline of `parseBackup` without the quarantine: writes nothing at all. */
+export function parsePlans(rawText: string): ParseResult {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    quarantineImport(rawText);
     return { ok: false, error: 'That file is not valid JSON. No changes were made to your trip.' };
   }
 
   const detected = detectVersion(parsed);
   if (detected === null) {
-    quarantineImport(rawText);
     return {
       ok: false,
       error: 'That file is not a recognized trip export. No changes were made to your trip.',
@@ -154,7 +159,6 @@ export function parseBackup(rawText: string): ParseResult {
     try {
       payload = runItineraryMigrations(toMigrate, detected);
     } catch {
-      quarantineImport(rawText);
       return {
         ok: false,
         error: 'That trip file could not be upgraded to the current format. No changes were made.',
@@ -166,7 +170,6 @@ export function parseBackup(rawText: string): ParseResult {
     // copy (and under sync `restorePlans` tombstoned the rest onto every device). The steps are
     // whole-array maps, so a shorter result means rows were dropped. All-or-nothing, D-098.
     if (Array.isArray(toMigrate) && Array.isArray(payload) && payload.length < toMigrate.length) {
-      quarantineImport(rawText);
       return {
         ok: false,
         error: 'That trip file is missing or has malformed data. No changes were made to your trip.',
@@ -180,7 +183,6 @@ export function parseBackup(rawText: string): ParseResult {
   // success, and under sync `restorePlans` propagates the missing rows as tombstones. D-098.
   const validated = parseItineraryPayloadStrict(payload);
   if (validated === null) {
-    quarantineImport(rawText);
     return {
       ok: false,
       error: 'That trip file is missing or has malformed data. No changes were made to your trip.',
