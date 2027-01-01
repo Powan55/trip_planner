@@ -4390,6 +4390,8 @@ The original length is kept because it is diagnostic in its own right: it is how
 **Changes if:** accounts gain a recovery path (email, a second factor, a server-side account record). Then existence stops being "one document is there" and the fallback, the nameless identity doc and the show-once screen all get re-derived together.
 ### D-542 · (2026-09-20) · The default pack can be shared, by minting a remote id on the device rather than moving the trip
 
+Replaced by D-910 for the new site.
+
 **Decision.** `getTripId()` on the default pack returns `getDefaultTripShareId()` (gateway key 45, `nepal_japan_default_trip_share`) instead of a hardcoded `''`. Absent ⇒ `''`, so a device that never opts in is byte-identical to #10. `ShareDefaultTripDialog` mints one with `crypto.randomUUID()`, or takes a pasted one to open someone else's plan; both write the key and reload. `wipeAllTripData()` clears it alongside `syncCode`.
 
 **The problem.** #10 retired `NEXT_PUBLIC_TRIP_ID` for a good reason — a `NEXT_PUBLIC_*` value inlines into the public bundle, so the "separately-minted secret" shipped to every visitor — but it left the sample pack with no remote path at all and no way to say so. Every edit to the built-in trip is device-only, forever, and the UI reported this as silence: the outbox is gated off, so `SyncStatusBadge` read the same neutral shape as "all synced" and rendered nothing. The id here is minted per device and only ever in localStorage, so it is a real capability token and the retirement stands.
@@ -4481,6 +4483,8 @@ _Renumbered from D-546; the id collided with the share-link entry._
 
 **Changes if:** the build artifact becomes reachable this early, at which point the JS/HTML half of the install payload should get its own row rather than the whole check moving after `npm ci`.
 ### D-546 · Amends D-542 · (2026-09-21) · A share link names its namespace, so the default pack's link keeps the pack
+
+Replaced by D-910 for the new site.
 
 **Decision.** A default-pack share id travels as `pack:<id>`. `core/trips/registry.ts` gains `parseTripToken` (wire form → `{ kind: 'default' | 'custom', id }`, or `null`) and `formatShareToken` (the inverse); `joinTrip` resolves through the first of those and, for a default-pack token, calls `setDefaultTripShareId` and points at `DEFAULT_TRIP_ID` instead of registering the id as a trip of its own. It now returns whether the switch actually landed. `settings-panel.tsx` emits the wire form in both the Trip Token card and the `?trip=` link.
 
@@ -4686,6 +4690,8 @@ Every load of a non-default trip re-fetches meta/info once (no listener) and app
 
 ### D-598 · (issue #601, 2026-09-24) · The default pack's share id lives in the account
 
+Replaced by D-910 for the new site.
+
 **Decision.** On each identified page load (`lib/account-share.ts`, run from `app/chrome-islands.tsx`), under a `default-share` Web Lock, the client settles `profile/prefs.defaultShare` through `claimField` alone, whose transaction is the server read (the local prefs mirror is never consulted). A device with no share id mints one, claims it, and adopts whichever id the claim returns; only a device whose own mint won marks the trip created-here. A device that already has an id claims with it: an empty account takes it, and if the account holds a different one the device keeps its own and only logs. Before adopting, every synced domain the pack holds (itinerary days, budget, docs, places, expense legs) is marked dirty so it merges into the trip's first snapshot rather than being replaced. The adopt then reloads in place, at most once per session (`defaultShareReload`, key 51). Other open tabs are not reloaded; they pick the id up on their next load. A failed or offline claim does nothing, and the trip doc is not pre-created. The share id is re-read right before writing, because writing a different one would wipe the pack's synced slots. `setPref` is never used for this field.
 
 **Why.** Minting per device (D-542) gave one person a separate trip on each device.
@@ -4829,6 +4835,8 @@ Amends D-296: the identity probe now runs only on the claim path (plus the displ
 
 ### D-663 · Supersedes D-542 minting and D-598 claimField for the default pack · Amends D-662 · (issue #728, 2026-09-28) · The shared trip belongs to three named accounts
 
+Replaced by D-910 for the new site.
+
 **Decision.** For the shared trip id (`isShared()` in `firestore.rules`) the rules ignore the trip doc and its roster. Read and write go to a token whose email is one of the three `SHARED_TRIP_USERNAMES` at `accounts.trip-planner.invalid`, and to nobody else. There is no `get()` on that path, so it holds when the trip doc or its members map does not exist, and a members map someone writes there grants nothing. Invites and the meta/profile carve-outs are closed for that id. Every other trip is unchanged.
 
 **Why.** Only people with trip access may see, read or write it. An absent doc read as open, so any signed-in device that knew the id was in.
@@ -4873,6 +4881,8 @@ Amends D-296: the identity probe now runs only on the claim path (plus the displ
 
 **Trade-off.** Receipts that were already orphaned stay that way. There is no clean-up of photos whose expense is gone, because the stores may not be hydrated when it would run and it would delete real receipts.
 
+Opening a file as a new trip keeps expense ids too (D-910).
+
 ### D-670 · Extends D-150 · (issue #748, 2026-10-03) · A failed push retries on a timer, and sign-out flushes first
 
 **Decision.** `useDomainSync` keeps one retry timer per domain, armed by `SYNC_OUTBOX_CHANGED_EVENT` while that domain has a dirty chunk the rules have not refused (`outboxRetryable`). Backoff starts at 10s, above the 8s remote write timeout so a timed flush never joins a slow commit push, and doubles to a 5 min cap, for at most 6 attempts. Mount, `online` and tab-visible reset the count; an edit pushes itself once. A clean outbox, unmount, an identity change, the sync gate closing, or `navigator.onLine === false` stops it. Refused chunks (#267) never arm it. `flushOutbox`'s in-flight guard is now a map of promises with a rerun flag: a flush landing mid-run makes the running one take one more pass instead of returning, so an `online` flush is not lost behind a failing offline one. `flushAllDomains()` flushes every mounted domain; the sign-out dialog awaits it, bounded at 8s (the remote write timeout), before clearing blobs, the remote cache, or local data, and shows "Syncing your last changes…" in a status region meanwhile.
@@ -4891,6 +4901,8 @@ Amends D-296: the identity probe now runs only on the claim path (plus the displ
 
 **Not done here.** `getNowAtTrip()` still reports the destination wall-clock date and minutes (concierge digest, weather, visit autocount). Its date and minutes have to agree with each other, so it does not hold. The flight chip's in-flight state already reads the journey's arrival day (#812).
 ### D-675 · Amends D-546 and D-504 · (issue #775, 2026-10-03) · A join refuses ids that are not trips, and the front door never switches trips
+
+Replaced by D-910 for the new site.
 
 **Decision.** `parseTripToken` reads the shared trip's id, bare or `pack:`-prefixed and in any case, as the default pack, and refuses any other `pack:` id and the legacy account names (`SHARED_TRIP_USERNAMES`, case-folded). `joinTrip` still switches to a row the registry already holds under such an id, and parse/merge never drop one, because its `trip:{id}:*` data lives under that id. The sign-in wall no longer calls `joinTrip`: after redeeming any invite it reloads to `/?trip=<token>` and the join dialog asks first, as it does for a signed-in device.
 
@@ -5224,6 +5236,8 @@ Updates are same-window only (a custom event); another open tab shows the notice
 
 ### D-811 · Amends D-663 · The default pack syncs only for the shared trip's accounts (issue #1107, 2026-11-10)
 
+Replaced by D-910 for the new site.
+
 **Decision.** `getDefaultTripShareId()` no longer writes the shared trip id on an untouched device; it returns the stored id or `''`. `lib/account-share.ts` writes it, and reloads once, only when the signed-in email is on the shared trip's allowlist (`SHARED_TRIP_USERNAMES`, the list `shared-trip.guard.test.ts` pins to `isAllowlisted()`). A non-member device already holding the id is cleared to `''`, even with writes queued: clearing drops nothing, and with no id the outbox goes dormant, whereas refused chunks never ack and would never drain. An anonymous or offline session decides nothing. Every page load re-checks, so a sign-in is picked up on the load after it. The once-per-session reload guard does not apply to a fresh member device, so signing out and back in within a session still records it; the next load holds the id, so it cannot loop.
 
 **Why.** Every other account was put on the shared trip: the hub said "Shared trip — synced", their edits queued and were refused, and each open spent denied reads.
@@ -5374,7 +5388,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 ### D-917 · Changes D-790, extends D-227 · One backup format that carries the trip (issue #1222, 2026-12-25)
 
-**Decision.** The backup file gains optional top-level keys: `trip` (name and stored config), `history` (visited cities, countries and confirmations, without the last-check day), `ice`, and `log` (past trips, used by the demo file only, no trip ids; D-907, D-926). `version` stays 1 and the keys stay outside `domains`, so v7.10.3 restores the file for the same trip and refuses it for another without writing anything. The built-in trip writes `trip` only once it was renamed or configured. No other trip's id goes in the file. The new keys count towards the size budget, ahead of the photos. Restore ignores them for now (#1243).
+**Decision.** The backup file gains optional top-level keys: `trip` (name and stored config), `history` (visited cities, countries and confirmations, without the last-check day), `ice`, and `log` (past trips, used by the demo file only, no trip ids; D-907, D-926). `version` stays 1 and the keys stay outside `domains`, so v7.10.3 restores the file for the same trip and refuses it for another without writing anything. The built-in trip writes `trip` only once it was renamed or configured. No other trip's id goes in the file. The new keys count towards the size budget, ahead of the photos. Restore ignores them; opening the file as a new trip uses them (D-910).
 
 **Changes D-790.** The emergency card may go in a backup, only when its box is ticked for that file. The box starts off and is never stored. The sign-out backup and the account export never include it, and the export also skips a quarantined file that holds one. Deleting the card does not reach such a quarantined copy; it goes with sign-out or with forgetting the trip.
 
@@ -5622,3 +5636,25 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Proof.** `core-merge-order.test.ts` builds random histories for four devices with the real stamping code and checks that every merge order gives the same item.
 
 **Changes if:** a content field is added outside the field groups, or deletes stop keeping the item's content.
+
+### D-910 · Replaces D-542, D-546, D-598, D-663, D-675 and D-811 for the new site · Extends D-917, D-671; cites D-098, D-905, D-922, D-923, D-925 · A backup opens as an ordinary trip under a fresh id (issue #1243, 2026-12-31)
+
+**Decision.** A backup file can be opened in two ways, besides restoring it into the trip it came from. As a new trip: it gets a fresh id, the person who opens it is its owner, and nobody else is a member until invited. Or only one's own things are added to the open trip: journal, photos, packing list, favourites, emergency card and travel history. The second way never writes the plan, money, documents or saved places. The trip that began as the built-in one is moved this way too. It has no id, link or account rule of its own on the new site. The replaced decisions apply until the built-in trip is removed.
+
+**What stays the same.** Ids of plan items, sections, expenses, saved places and photos, because receipts, pins and budgets refer to them. Authors, payers and edit times stay as they are in the file. An import is not an edit. Someone's own things are only added when the trip the file came from is the open one, or when no trip on the device matches it, after a warning.
+
+**A file without trip details** gets its dates, places and sections from its days. A section's currency comes from the file, or from its country when the section is one. Otherwise the person is asked. A country is never taken from the section for a single place, because a travel day can sit in the section of the next country.
+
+**Nothing half done.** The new trip is listed only after all its data is stored and counted again. Until then a record of the running import is kept (key 60), and the next visit removes what a stopped import left behind. If the space does not suffice, nothing is added. All parts are marked as unsent before the trip is listed, so another device that opens it first cannot replace them with empty days.
+
+**The same file twice.** The trip's config remembers a hash of the file and of the trip it came from, never the ids themselves. A file that was already opened is not opened as a second trip, on any device of the account. A later backup of the same trip can be, after a warning. Adding one's own things twice adds nothing.
+
+**Damaged files.** A restore still refuses a damaged plan (D-098), because it replaces data. Opening a new trip replaces nothing, so readable rows are taken and the rest is counted on the screen first.
+
+**Photos.** They stay on the device that opens the file. A picture's bytes are now deleted only when no trip on the device uses them. A photo the export left out for size keeps its caption and shows no picture.
+
+**Why.** Restoring needs the trip to exist already, so a file could not bring a trip to a new device or a new address.
+
+**Limits.** On a day that already has a journal entry with another text, the existing one stays and the day is named. A place from the built-in list has no pin of its own in the new trip. Shared links and map anchors come along only with a new trip.
+
+**Changes if:** a backup has to be larger than one file, or an import has to be undone after it was synced.
