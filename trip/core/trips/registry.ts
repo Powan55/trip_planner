@@ -63,6 +63,11 @@ export type TripConfigBlock = {
   when?: string;
   /** How long it was, in days, if the person said. Only with `when`. */
   days?: number;
+  /**
+   * The backup file this trip was opened from, and the trip that file was made of, as hashes: the
+   * config is shared, and a trip id works as a key. The second is absent when the file names no trip.
+   */
+  importedFrom?: { file: string; trip?: string };
   updatedAt: number;
 };
 
@@ -106,8 +111,13 @@ function isoDayMs(iso: string): number {
     : NaN;
 }
 
-const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'legs', 'stops', 'colour', 'when', 'days', 'updatedAt'];
+export function isRealDay(date: unknown): date is string {
+  return typeof date === 'string' && ISO_DATE.test(date) && !Number.isNaN(isoDayMs(date));
+}
+
+const CONFIG_KEYS = ['start', 'end', 'destinations', 'vibe', 'currency', 'cityCoords', 'legs', 'stops', 'colour', 'when', 'days', 'importedFrom', 'updatedAt'];
 const COLOUR_MAX = 40;
+const SOURCE_HASH = /^[0-9a-f]{32}$/;
 const WHEN = /^\d{4}(-(0[1-9]|1[0-2]))?$/;
 const LEG_KEYS = ['id', 'name', 'currency'];
 const STOP_KEYS = ['date', 'city', 'legId', 'tz', 'countryCode', 'lat', 'lng'];
@@ -179,12 +189,20 @@ export function sanitizeTripConfig(raw: unknown): TripConfigBlock | undefined {
     const days = c.days;
     if (typeof days === 'number' && Number.isInteger(days) && days >= 1 && days <= TRIP_DAYS_MAX) out.days = days;
   }
+  const { file, trip } = Object(c.importedFrom) as Record<string, unknown>;
+  if (typeof file === 'string' && SOURCE_HASH.test(file)) {
+    out.importedFrom = { file, ...(typeof trip === 'string' && SOURCE_HASH.test(trip) ? { trip } : {}) };
+  }
   return Object.assign(out, unknownKeys(c, CONFIG_KEYS, CONFIG_EXTRA_MAX));
 }
 
 const LEGS_MAX = 50;
 /** No dots: the id is also one segment of a budget field path. */
 const LEG_ID = /^[\w-]{1,40}$/;
+
+export function isLegId(id: unknown): id is string {
+  return typeof id === 'string' && LEG_ID.test(id) && isSafeTripSegment(id) && !(id in {});
+}
 
 /** Validate raw `legs`: unique safe ids, first wins. Money hangs off the id, so a bad name or
  *  currency gets a fallback instead of dropping the leg, and an unsupported currency is kept. */
@@ -196,7 +214,7 @@ function sanitizeLegs(raw: unknown, fallbackCurrency: string): TripConfigBlock['
     if (out.length === LEGS_MAX) break;
     if (l === null || typeof l !== 'object') continue;
     const { id, name, currency } = l as Record<string, unknown>;
-    if (typeof id !== 'string' || !LEG_ID.test(id) || !isSafeTripSegment(id) || id in {}) continue;
+    if (!isLegId(id)) continue;
     if (out.some((o) => o.id === id)) continue;
     out.push({
       id,
@@ -237,7 +255,7 @@ function sanitizeStops(
   for (const s of raw) {
     if (s === null || typeof s !== 'object') continue;
     const { date, city, legId, tz, countryCode, lat, lng } = s as Record<string, unknown>;
-    const day = typeof date === 'string' && ISO_DATE.test(date) && !Number.isNaN(isoDayMs(date)) ? date : '';
+    const day = isRealDay(date) ? date : '';
     if (dated && (!day || seen.has(day))) continue;
     // `__proto__` guard as in `sanitizeCityCoords`; `includes` already rejects it as a city, kept explicit.
     if (typeof city !== 'string' || city === '__proto__' || !destinations.includes(city)) continue;
@@ -534,6 +552,16 @@ export function logTrip(name: string, config: TripConfigBlock, note?: string): T
     },
   ]);
   return getKnownTrip(id);
+}
+
+/**
+ * List a trip whose data is already stored, in one write. The open trip stays open. False when the
+ * write was refused.
+ */
+export function addStoredTrip(id: string, name: string, config: TripConfigBlock): boolean {
+  const now = Date.now();
+  writeStored([...readStored(), { id, name, joinedAt: now, updatedAt: now, config }]);
+  return getKnownTrip(id)?.config !== undefined;
 }
 
 /** Change a trip's private note; '' removes it. False when the trip is unknown or the write was refused. */
@@ -841,22 +869,23 @@ export function removeKnownTrip(id: string): void {
   writeStored(readStored().filter((t) => t.id !== id));
   const removed = [{ id, removedAt: Date.now() }, ...readRemoved().filter((r) => r.id !== id)];
   writeRemoved(removed.slice(0, REMOVED_TRIPS_CAP)); // newest-first, drop-oldest cap
-  wipeForgottenTripData(id);
+  void wipeForgottenTripData(id);
 }
 
 /**
  * Wipes a forgotten trip's slots and photo blobs, for local forgets and synced tombstones alike.
- * The photo index is read before the wipe; blob deletion is fire-and-forget and imported lazily
- * to keep IndexedDB code off every route's first load. Never call for the sample pack.
+ * The photo index is read before the wipe; blob deletion is imported lazily to keep IndexedDB code
+ * off every route's first load. It settles when the photos are gone. Never call for the sample pack.
  */
-function wipeForgottenTripData(id: string): void {
-  const photoMeta = readJson<unknown>('local', keyForTrip(id, 'photos'), null);
+export function wipeForgottenTripData(
+  id: string,
+  photoMeta = readJson<unknown>('local', keyForTrip(id, 'photos'), null),
+): Promise<void> {
   wipeTripData(id);
-  if (photoMeta !== null) {
-    import('@/core/photos/storage')
-      .then((m) => m.deletePhotoBlobs(photoMeta))
-      .catch((err) => console.warn('[trips] could not clear the forgotten trip\'s photos:', err));
-  }
+  if (photoMeta === null) return Promise.resolve();
+  return import('@/core/photos/storage')
+    .then((m) => m.deletePhotoBlobs(photoMeta))
+    .catch((err) => console.warn('[trips] could not clear the forgotten trip\'s photos:', err));
 }
 
 /**
@@ -958,7 +987,7 @@ export function importRemoteTrips(
     if (t.id === DEFAULT_TRIP_ID || mergedIds.has(t.id)) continue;
     // Unsynced edits, photos and other device-only data survive another device's forget (#843, #983).
     if (unsyncedEditCountFor(t.id) > 0 || localPhotoCountFor(t.id) > 0 || hasDeviceOnlyData(t.id)) continue;
-    wipeForgottenTripData(t.id);
+    void wipeForgottenTripData(t.id);
   }
   return { localHadExtras };
 }
