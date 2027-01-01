@@ -49,7 +49,7 @@ export default function TravelSafetyKit() {
   return (
     <div data-testid="safety-kit" className="mx-auto w-full max-w-4xl pb-20">
       <div className="px-gut pb-6 print:hidden">
-        <Link href="/profile/" data-testid="safety-ice-link" className="btn btn--2 no-underline">
+        <Link href="/settings/#emergency-card" data-testid="safety-ice-link" className="btn btn--2 no-underline">
           Your emergency card
         </Link>
       </div>

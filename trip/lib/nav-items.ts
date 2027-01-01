@@ -9,10 +9,9 @@ import {
   Scroll,
   Luggage,
   Settings,
-  Backpack,
-  FileCheck2,
+  ListChecks,
+  Wallet,
   Inbox,
-  User,
   Stamp,
   type LucideIcon,
 } from 'lucide-react';
@@ -42,9 +41,9 @@ import { isDefaultTrip } from '@/core/trips';
  * The mobile IA is now 5 tabs —
  * Today · Plan · Map · Guides · More. `Home` relabels to `Today`; `Nepal`/`Japan` leave
  * NAV_ITEMS and a
- * single `Guides` primary takes their place; `Flights` drops to a companion; `Documents`
- * (`/checklist/`) and `Shared Links` (`/share/`), previously palette-only, join as
- * companions. `PRIMARY_NAV_ITEMS` now yields FOUR primaries (Today · Plan · Map · Guides),
+ * single `Guides` primary takes their place; `Flights` drops to a companion; `Shared Links`
+ * (`/share/`), previously palette-only, joins as a
+ * companion. `PRIMARY_NAV_ITEMS` now yields FOUR primaries (Today · Plan · Map · Guides),
  * consumed by BOTH the desktop top row AND the mobile tab bar (which appends one synthetic
  * `More → /more/` tab → 5). The `/more/` page renders `navItems − primary`.
  */
@@ -60,7 +59,7 @@ export type NavItem = {
   /**: on a CUSTOM trip this companion is promoted into the primary
    * set (tab bar + desktop top row) to fill the seat vacated by the defaultTripOnly
    * `Guides`. Ignored on the default trip (already full). Now only `Journal` carries it —
-   * Packing/Trips fell to the `/more/` page. */
+   * Lists/Trips fell to the `/more/` page. */
   customPrimary?: true;
 };
 
@@ -76,18 +75,13 @@ export const NAV_ITEMS: NavItem[] = [
   // trip's on a custom trip. `app/safety/page.tsx` carries the matching DefaultTripOnly wrapper.
   { label: 'Safety', href: '/safety/', icon: ShieldCheck, primary: false, defaultTripOnly: true },
   { label: 'Recap', href: '/recap/', icon: Scroll, primary: false },
-  { label: 'Packing', href: '/packing/', icon: Backpack, primary: false }, // →: no longer customPrimary
-  { label: 'Documents', href: '/checklist/', icon: FileCheck2, primary: false }, // — was palette-only
+  // Packing, with documents one link below it at /lists/documents/.
+  { label: 'Lists', href: '/lists/', icon: ListChecks, primary: false },
+  { label: 'Money', href: '/money/', icon: Wallet, primary: false },
   { label: 'Shared Links', href: '/share/', icon: Inbox, primary: false }, // — was palette-only
   { label: 'Trips', href: '/trips/', icon: Luggage, primary: false }, // →: no longer customPrimary
-  // Issue #4 — the lifetime travel record. A companion, never a primary: it is a
-  // write-once-in-a-while surface, and the four daily-use seats are spoken for.
-  { label: 'Profile', href: '/profile/', icon: User, primary: false },
-  // Issue #5 — the passport. Listed for the same reason #4's Profile is: it shipped with no
-  // nav entry at all and was reachable by typed URL only, which is indistinguishable from not
-  // existing. A companion, beside Journal and Recap in `/more/`: it is a keepsake you visit to
-  // look at, not a daily-use seat.
-  { label: 'Passport', href: '/passport/', icon: Stamp, primary: false },
+  // The passport stamps and the form for earlier visits. A companion: you look at it now and then.
+  { label: 'Log', href: '/log/', icon: Stamp, primary: false },
   { label: 'Settings', href: '/settings/', icon: Settings, primary: false }, // — companion (More page + palette)
 ];
 

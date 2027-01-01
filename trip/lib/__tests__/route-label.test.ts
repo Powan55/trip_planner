@@ -30,8 +30,8 @@ describe('routeLabel', () => {
 
   it('never returns a slug', () => {
     const routes = ['/', '/plan/', '/flights/', '/nepal/', '/japan/', '/map/', '/journal/',
-      '/safety/', '/packing/', '/checklist/', '/share/', '/recap/', '/trips/', '/profile/',
-      '/passport/', '/settings/'];
+      '/safety/', '/lists/', '/lists/documents/', '/money/', '/share/', '/recap/', '/trips/',
+      '/log/', '/settings/'];
     for (const route of routes) {
       expect(routeLabel(route)).toMatch(/^[A-Z]/);
       expect(routeLabel(route)).not.toContain('/');

@@ -2,9 +2,9 @@ import type { Page } from '@playwright/test';
 import { anonTest as test, expect, openPalette } from './fixtures';
 
 /**
- * Command-palette discoverability for `/checklist`. The route is deliberately off the navbar/
+ * Command-palette discoverability for `/lists/documents`. The route is deliberately off the navbar/
  * tab bar (same pattern as packing), so the palette is its desktop discovery path. Proves the
- * "Documents" entry in the "More" group navigates to /checklist on a real run.
+ * "Documents" entry in the "More" group navigates to /lists/documents on a real run.
  */
 
 async function gotoAsTraveler(page: Page, path: string, token = 'Alex') {
@@ -18,8 +18,8 @@ async function gotoAsTraveler(page: Page, path: string, token = 'Alex') {
   await expect(page.locator('h1').first()).toBeVisible();
 }
 
-test.describe('command palette — the Documents entry navigates to /checklist', () => {
-  test('open ⌘K, type "documents", select, land on /checklist', async ({ page }) => {
+test.describe('command palette — the Documents entry navigates to /lists/documents', () => {
+  test('open ⌘K, type "documents", select, land on /lists/documents', async ({ page }) => {
     await gotoAsTraveler(page, '/');
     await openPalette(page);
 
@@ -30,7 +30,7 @@ test.describe('command palette — the Documents entry navigates to /checklist',
     await expect(item.first()).toBeVisible();
     await item.first().click();
 
-    await expect(page).toHaveURL(/\/checklist\/?$/);
+    await expect(page).toHaveURL(/\/lists\/documents\/?$/);
     await expect(page.getByTestId('docs-checklist')).toBeVisible();
     await expect(page.getByTestId('docs-progress')).toHaveText('0/18 ready');
   });

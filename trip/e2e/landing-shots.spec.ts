@@ -321,7 +321,7 @@ test.describe('landing product shots', () => {
   });
 
   test('shot 2 — the shared expense list, splitting a dinner in Tokyo', async () => {
-    await gotoSettled(page, '/plan/');
+    await gotoSettled(page, '/money/');
     await expect(page.getByTestId('budget-panel')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('budget-view-tab-expenses').click();
     await expect(page.getByTestId('expense-list')).toBeVisible({ timeout: 20_000 });

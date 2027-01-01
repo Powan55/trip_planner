@@ -38,7 +38,7 @@ const EXPENSES_KEY = 'nepal_japan_expenses';
 async function gotoPlanSettled(page: Page) {
   await seedPinnedRates(page); // see the header — the USD roll-up figures are checked against these
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/plan/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/money/', { waitUntil: 'domcontentloaded' });
 }
 
 async function reloadSettled(page: Page) {
@@ -51,7 +51,7 @@ async function settleBudget(page: Page) {
   // used to cushion). The panel genuinely mounts under load; a real regression still fails, at 15s.
   await expect(page.getByTestId('budget-panel')).toBeVisible({ timeout: 15_000 });
   // The home-currency toggle relocated to /settings, so the readiness signal is now the
-  // grand-total value (always rendered on /plan once the panel has mounted + hydrated).
+  // grand-total value (always rendered on /money once the panel has mounted + hydrated).
   await expect(page.getByTestId('budget-grand-total-value')).toBeVisible({ timeout: 15_000 });
 }
 

@@ -45,9 +45,9 @@ import { openPalette } from '@/lib/palette-open';
 // (see lib/__tests__/nav-items-more-coverage.test.ts) — this file is the only mobile
 // path to a companion route, so a miss here is silent (#211).
 export const GROUPS: { title: string; hrefs: string[] }[] = [
-  { title: 'Plan & prep', hrefs: ['/flights/', '/packing/', '/checklist/', '/safety/', '/share/'] },
-  { title: 'Memories', hrefs: ['/journal/', '/recap/', '/passport/'] },
-  { title: 'Account', hrefs: ['/trips/', '/profile/', '/settings/'] },
+  { title: 'Plan & prep', hrefs: ['/flights/', '/lists/', '/money/', '/safety/', '/share/'] },
+  { title: 'Memories', hrefs: ['/journal/', '/recap/', '/log/'] },
+  { title: 'Account', hrefs: ['/trips/', '/settings/'] },
 ];
 
 export default function MoreList() {

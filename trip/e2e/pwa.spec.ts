@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { existsSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
@@ -228,8 +228,8 @@ async function expectRootShellRendered(page: Page, where: string): Promise<void>
 /**
  * The route list is DERIVED from the built output, never hand-written.
  *
- * Ground truth is `out/`: every directory holding an `index.html` is a real built
- * route. Deliberately NOT read from `out/sw.js`'s precache list — that would make
+ * Ground truth is `out/`: every directory holding an `index.html`, nested ones included,
+ * is a real built route. Deliberately NOT read from `out/sw.js`'s precache list — that would make
  * the guard blind in exactly the direction that matters, because a route wrongly
  * dropped FROM the precache would also vanish from the list of routes being checked
  * and the test would stay green. Reading the filesystem means a route that exists but
@@ -237,13 +237,11 @@ async function expectRootShellRendered(page: Page, where: string): Promise<void>
  */
 function discoverBuiltRoutes(): string[] {
   const outDir = join(process.cwd(), 'out');
-  const routes = existsSync(join(outDir, 'index.html')) ? ['/'] : [];
-  for (const entry of readdirSync(outDir, { withFileTypes: true })) {
-    if (entry.isDirectory() && existsSync(join(outDir, entry.name, 'index.html'))) {
-      routes.push(`/${entry.name}/`);
-    }
-  }
-  return routes.sort();
+  return readdirSync(outDir, { recursive: true, encoding: 'utf8' })
+    .map((file) => `/${file.replaceAll('\\', '/')}`)
+    .filter((file) => file.endsWith('/index.html'))
+    .map((file) => file.slice(0, -'index.html'.length))
+    .sort();
 }
 
 /**
@@ -291,9 +289,9 @@ const ROUTE_BODY_ANCHOR: Record<string, RouteBodyAnchor> = {
       'Its HTML is excluded from the precache alongside 404/index.html (NOT_FOUND_DUPLICATES in ' +
       'scripts/gen-sw.mjs), so it is not offline-navigable and asserting on it would fail.',
   },
-  '/checklist/': {
+  '/lists/documents/': {
     anchor: 'body:has([data-testid="docs-checklist"]) [data-testid="preflight-checks"]',
-    what: 'the DocsChecklist and PreflightChecks islands (app/checklist/sections.tsx -> @/components/docs-checklist, @/components/preflight-checks); the preflight chunk must be precached, not boundary-degraded',
+    what: 'the DocsChecklist and PreflightChecks islands (app/lists/documents/sections.tsx -> @/components/docs-checklist, @/components/preflight-checks); the preflight chunk must be precached, not boundary-degraded',
   },
   '/flights/': {
     anchor: '#flights',
@@ -349,21 +347,21 @@ const ROUTE_BODY_ANCHOR: Record<string, RouteBodyAnchor> = {
     anchor: '#nepal',
     what: 'the NepalSection island (app/nepal/sections.tsx -> @/components/nepal-section)',
   },
-  '/packing/': {
+  '/lists/': {
     anchor: '[data-testid="packing-checklist"]',
-    what: 'the PackingChecklist island (app/packing/sections.tsx -> @/components/packing-checklist)',
+    what: 'the PackingChecklist island (app/lists/sections.tsx -> @/components/packing-checklist)',
   },
-  '/passport/': {
-    anchor: '[data-testid="passport-stamps"]',
-    what: 'the PassportStamps island (app/passport/sections.tsx -> @/components/passport-stamps)',
+  '/log/': {
+    anchor: 'body:has([data-testid="passport-stamps"]) [data-testid="visited-places-panel"]',
+    what: 'the PassportStamps and VisitedPlacesPanel islands (app/log/sections.tsx -> @/components/passport-stamps, @/components/visited-places-panel)',
+  },
+  '/money/': {
+    anchor: '[data-testid="budget-panel"]',
+    what: 'the BudgetPanel island (app/money/sections.tsx -> @/components/budget-panel)',
   },
   '/plan/': {
     anchor: '[data-testid="calendar-toolbar"]',
     what: 'the CalendarPlanner island (app/plan/sections.tsx -> @/components/calendar-planner)',
-  },
-  '/profile/': {
-    anchor: '[data-testid="visited-places-panel"]',
-    what: 'the VisitedPlacesPanel island (app/profile/sections.tsx -> @/components/visited-places-panel)',
   },
   '/recap/': {
     anchor: '[data-testid="trip-story-recap"]',
@@ -386,8 +384,8 @@ const ROUTE_BODY_ANCHOR: Record<string, RouteBodyAnchor> = {
     what: 'the TravelSafetyKit island (app/safety/sections.tsx -> @/components/travel-safety-kit)',
   },
   '/settings/': {
-    anchor: '[data-testid="settings-panel"]',
-    what: 'the SettingsPanel island (app/settings/sections.tsx -> @/components/settings-panel)',
+    anchor: 'body:has([data-testid="ice-card"]) [data-testid="settings-panel"]',
+    what: 'the IceCard and SettingsPanel islands (app/settings/sections.tsx -> @/components/ice-card, @/components/settings-panel)',
   },
   '/share/': {
     anchor: '[data-testid="share-inbox"]',

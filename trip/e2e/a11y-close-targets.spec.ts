@@ -164,7 +164,7 @@ test.describe('dialog close-X >=44px touch targets + axe', () => {
   test('expense log dialog close-X (expense-cancel)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize(PHONE);
-    await page.goto('/plan/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/money/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('budget-panel')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('budget-grand-total-value')).toBeVisible({ timeout: 15_000 });
 

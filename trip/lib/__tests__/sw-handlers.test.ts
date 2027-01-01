@@ -3,7 +3,7 @@
 // `scripts/gen-sw.mjs` builds the worker as one template literal and writes it to
 // `out/sw.js` at build time, so the only browser-level coverage (`e2e/pwa*.spec.ts`)
 // needs a full `next build` first. This file closes that gap for the routing logic:
-// it lifts the same template out of the generator, fills in the seven build-time
+// it lifts the same template out of the generator, fills in the build-time
 // interpolations, and evaluates it with fake globals — the same technique
 // `e2e/pwa-torn-update.spec.ts` uses on the shipped file, minus the build.
 //
@@ -44,7 +44,9 @@ const PRECACHE_REVISIONS: Record<string, string> = {
 
 const genSwSrc = readFileSync(resolve(__dirname, '../../scripts/gen-sw.mjs'), 'utf8');
 
-function extractWorkerSource(): string {
+const OLD_ADDRESSES = { '/packing/': '/lists/' };
+
+function extractWorkerSource(basePath = ''): string {
   const startAnchor = 'return `/* AUTO-GENERATED';
   const start = genSwSrc.indexOf(startAnchor);
   const end = genSwSrc.search(/\r?\n`;\r?\n\}/);
@@ -70,8 +72,9 @@ function extractWorkerSource(): string {
     'RUNTIME_CACHE_NAME',
     'runtimeUrls',
     'precacheRevisions',
+    'oldAddresses',
     'return `' + template + '`'
-  )(PRECACHE, IMAGES_CACHE, 80, NAV_FALLBACK, PRECACHE_URLS, (p: string) => p, BUILD_ID, RUNTIME_CACHE, RUNTIME_URLS, PRECACHE_REVISIONS);
+  )(PRECACHE, IMAGES_CACHE, 80, NAV_FALLBACK, PRECACHE_URLS, (p: string) => basePath + p, BUILD_ID, RUNTIME_CACHE, RUNTIME_URLS, PRECACHE_REVISIONS, OLD_ADDRESSES);
 }
 
 const WORKER_SOURCE = extractWorkerSource();
@@ -113,6 +116,10 @@ class FakeResponse {
 
   async arrayBuffer(): Promise<ArrayBuffer> {
     return new TextEncoder().encode(this.body).buffer as ArrayBuffer;
+  }
+
+  static redirect(url: string, status: number): FakeResponse {
+    return new FakeResponse(url, { ok: false, status });
   }
 
   static error(): FakeResponse {
@@ -210,7 +217,8 @@ function instantiate(
   caches: FakeCacheStorage,
   fetchImpl: (req: Keyish) => Promise<FakeResponse>,
   registration: { waiting?: unknown; installing?: unknown } = {},
-  cryptoImpl: unknown = globalThis.crypto
+  cryptoImpl: unknown = globalThis.crypto,
+  source = WORKER_SOURCE
 ): Handlers {
   const handlers: Handlers = {};
   const self = {
@@ -222,7 +230,7 @@ function instantiate(
     skipWaiting: () => {},
     registration: { installing: null, waiting: null, update: async () => {}, ...registration },
   };
-  new Function('self', 'caches', 'fetch', 'Response', 'location', 'crypto', WORKER_SOURCE)(
+  new Function('self', 'caches', 'fetch', 'Response', 'location', 'crypto', source)(
     self,
     caches,
     fetchImpl,
@@ -387,6 +395,37 @@ describe('navigation: offline, an in-app link resolves to its own route shell', 
       makeRequest('/travel/', { mode: 'navigate', destination: 'document' })
     );
     expect(res?.body).toBe('HOME_SHELL');
+  });
+});
+
+describe('navigation: an old address redirects, offline too', () => {
+  const offline = async () => {
+    throw new TypeError('Failed to fetch');
+  };
+  const open = async (path: string, source?: string) =>
+    runFetch(
+      instantiate(makeCaches({ [PRECACHE]: { '/404.html': 'NOT_FOUND' } }).caches, offline, {}, undefined, source),
+      makeRequest(path, { mode: 'navigate', destination: 'document' })
+    );
+
+  it.each([
+    ['/packing/', '/lists/'],
+    ['/packing', '/lists/'],
+    ['/packing/?a=1', '/lists/?a=1'],
+    ['/packing/index.txt', '/lists/'],
+  ])('%s goes to %s', async (from, to) => {
+    expect(await open(from)).toMatchObject({ status: 302, body: ORIGIN + to });
+  });
+
+  it('works under a base path', async () => {
+    expect(await open('/base/packing/?a=1', extractWorkerSource('/base'))).toMatchObject({
+      status: 302,
+      body: ORIGIN + '/base/lists/?a=1',
+    });
+  });
+
+  it('an unknown address still gets the 404 page', async () => {
+    expect((await open('/packing-list/'))?.body).toBe('NOT_FOUND');
   });
 });
 

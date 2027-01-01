@@ -2,9 +2,9 @@
 import type { Page } from '@playwright/test';
 
 /**
- * The documents & readiness checklist (`/checklist`, `components/docs-checklist.tsx`) E2E pack.
+ * The documents & readiness checklist (`/lists/documents`, `components/docs-checklist.tsx`) E2E pack.
  *
- * Signs in with a real Trip Token EXPLICITLY (mirrors e2e/packing.spec.ts) â€” `/checklist` is a
+ * Signs in with a real Trip Token EXPLICITLY (mirrors e2e/packing.spec.ts) â€” `/lists/documents` is a
  * non-Home route, so an unidentified visitor would hit the front-door wall (no guest mode, D-241);
  * the signed-in token passes it.
  *
@@ -37,7 +37,7 @@ async function gotoAsTraveler(page: Page, path: string, token = 'Alex') {
 
 test.describe('docs checklist â€” the built-in template renders, no empty state', () => {
   test('Critical + Day-zero sections render 18 items, progress 0/18, per-section 0/10 & 0/8', async ({ page }) => {
-    await gotoAsTraveler(page, '/checklist/');
+    await gotoAsTraveler(page, '/lists/documents/');
     await expect(page.getByTestId('docs-checklist')).toBeVisible();
     await expect(page.getByTestId('docs-progress')).toHaveText('0/18 ready');
 
@@ -55,7 +55,7 @@ test.describe('docs checklist â€” the built-in template renders, no empty s
 
 test.describe('docs checklist â€” check/uncheck updates progress live', () => {
   test('checking items flips them and increments the progress counts', async ({ page }) => {
-    await gotoAsTraveler(page, '/checklist/');
+    await gotoAsTraveler(page, '/lists/documents/');
     await expect(page.getByTestId('docs-checklist')).toBeVisible();
 
     await page.getByTestId('docs-item-passport-validity').check();
@@ -74,7 +74,7 @@ test.describe('docs checklist â€” check/uncheck updates progress live', () 
 
 test.describe('docs checklist â€” check -> reload -> persists (the hard guarantee)', () => {
   test('a checked item survives a full page reload; untouched items stay unchecked', async ({ page }) => {
-    await gotoAsTraveler(page, '/checklist/');
+    await gotoAsTraveler(page, '/lists/documents/');
     await expect(page.getByTestId('docs-checklist')).toBeVisible();
 
     await page.getByTestId('docs-item-travel-insurance').check();
@@ -90,7 +90,7 @@ test.describe('docs checklist â€” check -> reload -> persists (the hard gua
   });
 
   test('a per-item note survives a full page reload', async ({ page }) => {
-    await gotoAsTraveler(page, '/checklist/');
+    await gotoAsTraveler(page, '/lists/documents/');
     await expect(page.getByTestId('docs-checklist')).toBeVisible();
 
     await page.getByTestId('docs-details-toggle-passport-validity').click();

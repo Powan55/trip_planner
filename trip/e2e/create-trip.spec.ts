@@ -69,7 +69,7 @@ test('two countries and back, with the keyboard at 320 px and 200% text', async 
 
   await page.getByTestId('trips-hub-create').press('Enter');
   await home(page);
-  await page.goto('/plan/');
+  await page.goto('/money/');
   await expect(page.getByRole('heading', { level: 3, name: / leg$/ })).toHaveText(['Peru leg', 'Bolivia leg']);
 });
 

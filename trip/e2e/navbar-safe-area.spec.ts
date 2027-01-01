@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 // Installed iOS app draws under the status bar. Force --safe-top and check nothing sits under the navbar.
 test.use({ viewport: { width: 390, height: 844 } });
 
-for (const path of ['/passport/', '/plan/', '/nepal/']) {
+for (const path of ['/log/', '/plan/', '/nepal/']) {
   test(`navbar clears the status bar and content on ${path}`, async ({ page }) => {
     await page.goto(path, { waitUntil: 'load' });
     await page.addStyleTag({ content: ':root{--safe-top:59px !important}' });

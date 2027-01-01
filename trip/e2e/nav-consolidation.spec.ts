@@ -221,16 +221,17 @@ test.describe('D-231 — the /more/ route re-homes the companions + sign-out', (
     for (const heading of ['Plan & prep', 'Memories', 'Account']) {
       await expect(page.getByRole('heading', { name: heading })).toBeVisible();
     }
-    // Catalog-sourced companion rows, incl. the two newly-homed palette-only routes
-    // (Documents = /checklist/, Shared Links = /share/) and the demoted Flights.
+    // Catalog-sourced companion rows, incl. Shared Links = /share/
+    // and the demoted Flights.
     for (const slug of [
       'flights',
-      'packing',
-      'documents',
+      'lists',
+      'money',
       'shared-links',
       'safety',
       'journal',
       'recap',
+      'log',
       'trips',
       'settings',
     ]) {

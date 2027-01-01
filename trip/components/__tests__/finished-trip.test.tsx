@@ -159,3 +159,40 @@ it('a trip still to come keeps "not yet valid", and one that began has arrived',
   await open(from('2027-01-30'));
   expect(await show('passport')).toContain('Arrived');
 }, 60_000);
+
+it('the passport follows countries added and removed while it is open, and keeps its "New" marks', async () => {
+  await open(IN_2014);
+  const { STORAGE_KEYS } = await import('@/core/storage/gateway');
+  const { addVisit, removeVisit } = await import('@/core/places/visited');
+  localStorage.setItem(STORAGE_KEYS.passportStamps, '[]');
+  addVisit({ country: 'Chile' });
+  await show('passport');
+  const fresh = (country: string) => byId(`passport-stamp-${country}`)?.dataset.fresh;
+  expect(byId('passport-count')!.textContent).toBe('2countries');
+  expect(fresh('Chile')).toBe('true');
+
+  act(() => void addVisit({ country: 'Fiji' }));
+  expect(byId('passport-count')!.textContent).toBe('3countries');
+  expect([fresh('Fiji'), fresh('Chile')]).toEqual(['true', 'true']);
+
+  act(() => void removeVisit({ country: 'Fiji' }));
+  expect(byId('passport-count')!.textContent).toBe('2countries');
+  expect(byId('passport-stamp-Fiji')).toBeNull();
+  expect(fresh('Chile')).toBe('true');
+});
+
+it('a visit that changes no country is not announced', async () => {
+  await open();
+  const { VISITS_CHANGED_EVENT } = await import('@/core/storage/events');
+  const { addVisit, removeVisit } = await import('@/core/places/visited');
+  const heard = vi.fn();
+  window.addEventListener(VISITS_CHANGED_EVENT, heard);
+  addVisit({ country: 'Chile' });
+  expect(heard).toHaveBeenCalledTimes(1);
+  addVisit({ country: 'chile', city: 'Santiago' });
+  removeVisit({ city: 'Santiago' });
+  expect(heard).toHaveBeenCalledTimes(1);
+  removeVisit({ country: 'Chile' });
+  expect(heard).toHaveBeenCalledTimes(2);
+  window.removeEventListener(VISITS_CHANGED_EVENT, heard);
+});

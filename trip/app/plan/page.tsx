@@ -11,7 +11,7 @@ import PlanHero from '@/components/plan-hero';
 // outer rail would squeeze the day-detail column at 1280 (see e2e/plan-map-split.spec.ts).
 // The one piece the timeline uniquely carried — the recent-changes ActivityFeed — survives as
 // PlanActivity.
-// (Next 15): the ssr:false planner/activity/budget islands live in ./sections
+// (Next 15): the ssr:false planner/activity islands live in ./sections
 // (client module); this Server Component page exports metadata. Same/ sized skeletons
 // keep the initial shell light. (A4): Backup & Restore moved OFF /plan into Settings
 // (components/settings-panel.tsx Data group — where it was already mounted), so /plan stays
@@ -19,7 +19,7 @@ import PlanHero from '@/components/plan-hero';
 // (#223): PrintItinerary rides the same ./sections client module. On screen it is a single
 // "Print itinerary" button; at `print` it becomes the whole 32-day sheet and everything else on
 // this route steps aside — see the `print:hidden` wrappers below.
-import { CalendarPlanner, PlanActivity, BudgetPanel, PrintItinerary } from './sections';
+import { CalendarPlanner, PlanActivity, PrintItinerary } from './sections';
 
 export const metadata = {
   title: 'Plan · Trip Journey',
@@ -31,7 +31,7 @@ export default function PlanPage() {
     <main className="min-h-screen bg-surface pt-[var(--nav-h)] sm:pt-0">
       {/* PlanHero supplies the page's <h1> ( pages shipped
           without one — a11y win). Section components keep their own <h2>s. */}
-      {/* #223 — the three `print:hidden` wrappers are BARE blocks: the Tailwind print variant
+      {/* #223 — the `print:hidden` wrappers are BARE blocks: the Tailwind print variant
           emits nothing outside `@media print`, so on screen these are unstyled <div>s with no
           width, padding or grid of their own. That matters here specifically because of the
           no-outer-rail note above — a wrapper that constrained width would squeeze the planner's
@@ -43,9 +43,7 @@ export default function PlanPage() {
       {/* The wrapper is load-bearing: ActivityFeed has no horizontal padding of its own (the
           timeline section used to supply it), so at 320px it would run edge-to-edge. A wrapper
           AROUND LazyVisible is fine — the island recipe forbids JSX children passed INTO it,
-          not a padded box around it. `px-4 pb-16 sm:px-6` is BudgetPanel's own class verbatim;
-          the `pb-16` is what separates the feed from BudgetPanel below, which carries no top
-          padding of its own.
+          not a padded box around it.
           Known ceiling: on the portfolio build ActivityFeed returns null (zero attribution
           across the shipped seed), and this wrapper still contributes its 64px `pb-16` — a
           phantom gap in a region that just lost a whole section, so it is left as-is. If it ever
@@ -53,7 +51,6 @@ export default function PlanPage() {
           to LazyVisible (the `GatedTravelInspiration` precedent in app/page.tsx), so it renders
           only when the feed does. */}
       <div className="px-4 pb-16 sm:px-6 print:hidden"><PlanActivity /></div>
-      <div className="print:hidden"><BudgetPanel /></div>
     </main>
   );
 }

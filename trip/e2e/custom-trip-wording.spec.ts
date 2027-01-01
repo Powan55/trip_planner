@@ -7,8 +7,8 @@ import { walkLazySections } from './walk-lazy';
 /** A trip you made never mentions the built-in trip's countries and never prints a raw leg id. */
 
 const ROUTES = [
-  '/', '/plan/', '/map/', '/journal/', '/recap/', '/passport/', '/profile/', '/trips/', '/settings/',
-  '/travel/', '/flights/', '/packing/', '/checklist/', '/share/', '/more/', '/privacy/', '/terms/', '/contact/',
+  '/', '/plan/', '/map/', '/journal/', '/recap/', '/log/', '/money/', '/trips/', '/settings/',
+  '/travel/', '/flights/', '/lists/', '/lists/documents/', '/share/', '/more/', '/privacy/', '/terms/', '/contact/',
 ];
 // The trip list names the built-in trip.
 const NAMES_BUILT_IN_TRIP = ['/', '/trips/'];
@@ -43,7 +43,7 @@ async function open(page: Page, route: string) {
   await expect.poll(async () => (await readPage(page)).length, { timeout: 15_000 }).toBeGreaterThan(20);
   await walkLazySections(page);
   await expect(page.locator('[data-loading]')).toHaveCount(0, { timeout: 15_000 });
-  if (route === '/plan/') await page.getByTestId('budget-view-tab-expenses').click();
+  if (route === '/money/') await page.getByTestId('budget-view-tab-expenses').click();
   if (route === '/settings/') {
     for (const group of ['trip', 'currency', 'data']) {
       await page.getByTestId(`settings-group-${group}-toggle`).click();
@@ -116,6 +116,9 @@ test('a long leg name fits a 320px screen', async ({ page }) => {
   expect(await overflow()).toBeLessThanOrEqual(0);
 
   await open(page, '/plan/');
+  expect(await overflow()).toBeLessThanOrEqual(0);
+
+  await open(page, '/money/');
   for (const id of ['hl-e1', 'hl-e2']) {
     const amount = page.getByTestId(`expense-item-${id}-amount`);
     await expect(amount).toContainText(long);

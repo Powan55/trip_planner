@@ -8,6 +8,7 @@ import OptimizedImage from '@/components/optimized-image';
 import { claimStamps, type StampBoard } from '@/core/places/passport';
 import { TRIP_DATE_LABEL, TRIP_DATES, TRIP_DATES_PENDING, getCityForDate, getCountryForDate, formatDate, utcDayAtOffset } from '@/core/dates';
 import { elapsedTripDates } from '@/core/recap/model';
+import { VISITS_CHANGED_EVENT } from '@/core/storage/events';
 import { getActiveTrip, tripPhase } from '@/core/trips';
 import { listKnownTrips } from '@/core/trips/registry';
 import { useTripDay } from '@/hooks/use-trip-day';
@@ -106,6 +107,13 @@ function reservedPlate(country: string, index: number) {
   return pool.length > 0 ? pool[index % pool.length] : null;
 }
 
+function claimNow(): StampBoard {
+  const now = getNow();
+  // The device's own day: the trips counted here are not only the open one.
+  const deviceDay = utcDayAtOffset(now, -now.getTimezoneOffset());
+  return claimStamps(travelRecord(listKnownTrips(), deviceDay).countries);
+}
+
 export default function PassportStamps() {
   const [board, setBoard] = useState<StampBoard | null>(null);
   const [celebrate, setCelebrate] = useState(false);
@@ -118,18 +126,27 @@ export default function PassportStamps() {
 
   const legs = useMemo(journeyLegs, []);
 
-  // Claim ONCE per mount. The ref (not the effect's own guard) is what survives a StrictMode
+  // The first claim runs ONCE per mount. The ref (not the effect's own guard) is what survives a StrictMode
   // double-invoke in development: the second run must not spend an unlock the first one already
   // consumed, and must not overwrite the board with an empty `fresh`.
   useEffect(() => {
     if (claimedRef.current) return;
     claimedRef.current = true;
-    const now = getNow();
-    // The device's own day: the trips counted here are not only the open one.
-    const deviceDay = utcDayAtOffset(now, -now.getTimezoneOffset());
-    const claimed = claimStamps(travelRecord(listKnownTrips(), deviceDay).countries);
+    const claimed = claimNow();
     setBoard(claimed);
     if (claimed.fresh.length > 0) setCelebrate(true);
+  }, []);
+
+  // The form below the sheet changes the same record. A claim reports only what is new since the
+  // last one, so the marks already on the sheet are kept.
+  useEffect(() => {
+    const onChange = () => {
+      const claimed = claimNow();
+      setBoard((prev) => ({ ...claimed, fresh: [...(prev?.fresh ?? []), ...claimed.fresh] }));
+      if (claimed.fresh.length > 0) setCelebrate(true);
+    };
+    window.addEventListener(VISITS_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(VISITS_CHANGED_EVENT, onChange);
   }, []);
 
   // The burst window lives in its own effect keyed on `celebrate`, deliberately: folded into the

@@ -131,9 +131,9 @@ test.describe('focus ring — the .btn recipe', () => {
  * masks this defect, and the unemulated path is both the majority one and the honest one.
  */
 test.describe('focus ring — swept across the surfaces that carried the defect', () => {
-  /** The Expenses tab is where /plan actually renders a `.btn` (`components/expense-log.tsx`). */
-  test('every visible .btn on /plan is ringed', async ({ page }) => {
-    await page.goto('/plan', { waitUntil: 'domcontentloaded' });
+  /** The Expenses tab is where /money actually renders a `.btn` (`components/expense-log.tsx`). */
+  test('every visible .btn on /money is ringed', async ({ page }) => {
+    await page.goto('/money', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('budget-panel')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('budget-view-tab-expenses').click();
     await expect(page.getByTestId('expense-log-open')).toBeVisible();
@@ -145,7 +145,7 @@ test.describe('focus ring — swept across the surfaces that carried the defect'
    * focus on a full-width container that painted nothing.
    */
   test('the budget tabpanel is ringed when it takes focus', async ({ page }) => {
-    await page.goto('/plan', { waitUntil: 'domcontentloaded' });
+    await page.goto('/money', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('budget-panel')).toBeVisible({ timeout: 20_000 });
 
     await armKeyboardModality(page);

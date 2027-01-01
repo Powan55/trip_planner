@@ -48,8 +48,8 @@ describe('isRouteActive', () => {
 });
 
 describe('NAV_ITEMS (D-231 — 5-tab IA delta)', () => {
-  it('has exactly 15 items in D-231 order + the issue #4 Profile and issue #5 Passport companions', () => {
-    expect(NAV_ITEMS.length).toBe(15);
+  it('has exactly 14 items, in order', () => {
+    expect(NAV_ITEMS.length).toBe(14);
     expect(NAV_ITEMS.map((item) => item.label)).toEqual([
       'Today',
       'Plan',
@@ -59,12 +59,11 @@ describe('NAV_ITEMS (D-231 — 5-tab IA delta)', () => {
       'Journal',
       'Safety',
       'Recap',
-      'Packing',
-      'Documents',
+      'Lists',
+      'Money',
       'Shared Links',
       'Trips',
-      'Profile',
-      'Passport',
+      'Log',
       'Settings',
     ]);
     expect(NAV_ITEMS.map((item) => item.href)).toEqual([
@@ -76,12 +75,11 @@ describe('NAV_ITEMS (D-231 — 5-tab IA delta)', () => {
       '/journal/',
       '/safety/',
       '/recap/',
-      '/packing/',
-      '/checklist/',
+      '/lists/',
+      '/money/',
       '/share/',
       '/trips/',
-      '/profile/',
-      '/passport/',
+      '/log/',
       '/settings/',
     ]);
   });
@@ -103,7 +101,7 @@ describe('PRIMARY_NAV_ITEMS (D-231 — the 4 shared primaries)', () => {
       'Guides',
     ]);
     const primaryLabels = new Set(PRIMARY_NAV_ITEMS.map((item) => item.label));
-    for (const companion of ['Flights', 'Journal', 'Safety', 'Recap', 'Documents', 'Shared Links']) {
+    for (const companion of ['Flights', 'Journal', 'Safety', 'Recap', 'Lists', 'Money', 'Log', 'Shared Links']) {
       expect(primaryLabels.has(companion)).toBe(false);
     }
   });
@@ -141,12 +139,11 @@ describe('navItemsForActiveTrip / primaryItemsForActiveTrip', () => {
       'Flights',
       'Journal',
       'Recap',
-      'Packing',
-      'Documents',
+      'Lists',
+      'Money',
       'Shared Links',
       'Trips',
-      'Profile',
-      'Passport',
+      'Log',
       'Settings',
     ]);
   });

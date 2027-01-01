@@ -218,7 +218,7 @@ export default function HomeBento() {
                 exact string. */}
             <span className="f">
               {!budgetSet
-                ? 'Set a budget in Settings'
+                ? 'Set a budget in Money'
                 : roll.missingRates
                   ? <MissingRatesNotice codes={roll.missingRates} loading={loading} />
                   : `of ${formatMoney(roll.totalBudgetHome, roll.home)}`}
