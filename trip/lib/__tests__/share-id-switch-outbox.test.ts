@@ -159,6 +159,46 @@ describe('#654 — switching the active trip while a push is in flight', () => {
   });
 });
 
+describe('#1302 — switching the active trip while a flush is running', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('does not send the new trip under the old one, and keeps the old edit queued', async () => {
+    const m = await load();
+    m.setActiveTripId(X);
+    await m.withOutbox<string>({
+      domain: 'budget',
+      chunkDiff: () => ['model'],
+      pushChunk: () => Promise.reject(new Error('offline')),
+    })('', 'x');
+
+    let fail!: () => void;
+    const held = new Promise<void>((_, reject) => (fail = () => reject(new Error('offline'))));
+    const sent: string[] = [];
+    const cs = {
+      domain: 'budget' as const,
+      chunkDiff: () => [],
+      pushChunk: (_chunk: string, current: string) => {
+        sent.push(current);
+        return sent.length === 1 ? held : Promise.resolve();
+      },
+    };
+    const store = { load: () => (m.getTripId() === X ? 'x' : 'y'), save: () => {}, has: () => true };
+
+    const first = m.flushOutbox<string>(cs, store);
+    const joined = m.flushOutbox<string>(cs, store); // asks for a second pass
+    m.setActiveTripId(Y);
+    fail();
+    await Promise.all([first, joined]);
+
+    expect(sent).toEqual(['x']);
+    expect(m.outboxDirty('budget', X)).toEqual(['model']);
+  });
+});
+
 describe('#572 — joining the shared trip from a pack that holds local data', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => {
