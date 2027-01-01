@@ -7,6 +7,7 @@ import dynamic from 'next/dynamic';
 import LazyVisible from '@/components/lazy-visible';
 import SectionSkeleton from '@/components/section-skeleton';
 import DefaultTripOnly from '@/components/default-trip-only';
+import { isDemo } from '@/core/storage/gateway';
 
 // Sections below the fold go through <LazyVisible> as component references, so their
 // chunks stay out of Home's first-load JS until they near the viewport or an idle beat.
@@ -99,9 +100,11 @@ export default function HomePage() {
       <div className="flex min-h-[calc(100svh-var(--tab-bar-h,64px)-env(safe-area-inset-bottom))] flex-col pt-[var(--nav-h)] md:min-h-[100svh]">
         {/* Reserved on the parent: the island's first real render is null, so reserving
             inside it would still shift. */}
-        <div style={{ height: TRIP_STRIP_H }} className="overflow-hidden">
-          <LazyVisible component={HomeTripStrip} minHeight={TRIP_STRIP_H} />
-        </div>
+        {!isDemo() && (
+          <div style={{ height: TRIP_STRIP_H }} className="overflow-hidden">
+            <LazyVisible component={HomeTripStrip} minHeight={TRIP_STRIP_H} />
+          </div>
+        )}
         <HeroSection />
       </div>
       {/* Null pre-trip. */}

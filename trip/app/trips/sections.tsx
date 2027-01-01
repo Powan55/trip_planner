@@ -6,5 +6,24 @@
 // First Load JS. Extracted from app/trips/page.tsx so the page can be a Server
 // Component that exports per-route metadata.
 import dynamic from 'next/dynamic';
+import { isDemo } from '@/core/storage/gateway';
 
-export const TripsHub = dynamic(() => import('@/components/trips-hub'), { ssr: false });
+// One island for both, so the row under the hub never paints above it first.
+export const TripsHub = dynamic(
+  async () => {
+    const [{ default: Hub }, { default: DemoPanel, DemoRow }] = await Promise.all([
+      import('@/components/trips-hub'),
+      import('@/components/demo-panel'),
+    ]);
+    if (isDemo()) return DemoPanel;
+    return function TripsHubAndDemo() {
+      return (
+        <>
+          <Hub />
+          <DemoRow />
+        </>
+      );
+    };
+  },
+  { ssr: false },
+);

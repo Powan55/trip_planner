@@ -1305,7 +1305,20 @@ Above the settings panel, in a plain `<div id="emergency-card">` that `safety-ic
 
 | testid | element | notes |
 |---|---|---|
-| `ice-card` | the `<section>` | Absent from the cached HTML, present once its island has mounted. |
+| `ice-card` | the `<section>` | Absent from the cached HTML, present once its island has mounted. Not in the demo. |
 | `ice-edit` | the Add details / Edit `<button>` | Opens `ice-sheet`. |
 | `ice-view` / `ice-empty` | the filled card / the empty text | Mutually exclusive. |
 | `ice-sheet` | the edit dialog | `ice-save`, `ice-clear` and `ice-clear-status` are inside. |
+
+---
+
+## 47. Demo trip: `components/landing-page.tsx` · `components/demo-panel.tsx` · `components/navbar.tsx` (issue #1236)
+
+| testid | element | notes |
+|---|---|---|
+| `landing-cta-demo` | "Try the demo" `<button>` on the landing page | Third, so Log in keeps the entry focus. `disabled` + `aria-busy` while the file loads. |
+| `trips-demo` | "Look around the demo" `<button>` under the hub on `/trips` | For a signed-in person. |
+| `navbar-demo` | the "Demo" `<Link>` beside the brand | Only while the demo is open, on every page except `/travel`. Goes to `/trips/`. |
+| `demo-panel` | the `<section>` in place of the trips hub and the settings panel | Only while the demo is open. |
+| `demo-start-over` / `demo-leave` | its two `<button>`s | Both end in a full load of `/`. |
+| `demo-error` | the `role="alert"` `<p>` | The demo could not be opened or put back. |

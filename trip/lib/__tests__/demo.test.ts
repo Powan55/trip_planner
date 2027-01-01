@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createElement, type ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const text = readFileSync(join(process.cwd(), 'public/demo-trip.json'), 'utf8');
@@ -495,4 +496,71 @@ it('the trip list is the demo and its past trips', async () => {
   const places = logPlaces(past);
   expect(places).toHaveLength(8);
   expect(new Set(places.map((p) => p.countryCode)).size).toBe(4);
+});
+
+describe('screens', () => {
+  async function render(load: () => Promise<{ default: ComponentType<never> }>, props = {}) {
+    const { createRoot } = await import('react-dom/client');
+    const { act } = await import('react-dom/test-utils');
+    const Screen = (await load()).default as ComponentType<object>;
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    await act(async () => root.render(createElement(Screen, props)));
+    return {
+      host,
+      close: () => {
+        act(() => root.unmount());
+        host.remove();
+      },
+    };
+  }
+
+  it.each([
+    ['sign out', () => import('@/components/sign-out-confirm'), { testId: 'x', children: createElement('button') }],
+    ['add a photo', () => import('@/components/photo-attach'), { owner: { kind: 'journal', date: '2027-05-12' } }],
+  ] as [string, () => Promise<{ default: ComponentType<never> }>, object][])(
+    'has no way to %s',
+    async (_name, screen, props) => {
+      load();
+      const real = await render(screen, props);
+      expect(real.host.innerHTML).not.toBe('');
+      real.close();
+      await enterDemo();
+      const demo = await render(screen, props);
+      expect(demo.host.innerHTML).toBe('');
+      demo.close();
+    },
+  );
+
+  it('never asks to keep storage, and warns about nothing', async () => {
+    const persisted = vi.fn(async () => true);
+    Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted, persist: persisted } });
+    vi.doMock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+    const screen = () =>
+      import('@/components/storage-persistence').then((m) => ({ default: m.StoragePersistence as ComponentType<never> }));
+    load();
+    const real = await render(screen);
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(persisted).toHaveBeenCalled();
+    real.close();
+    await enterDemo();
+    persisted.mockClear();
+    const demo = await render(screen);
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(persisted).not.toHaveBeenCalled();
+    demo.close();
+    vi.doUnmock('next/navigation');
+    Reflect.deleteProperty(navigator, 'storage');
+  });
+
+  it('its loader is fetched on a press, never with a page', () => {
+    const files = ['app', 'components', 'core', 'hooks', 'lib'].flatMap((dir) =>
+      readdirSync(dir, { recursive: true, encoding: 'utf8' })
+        .filter((f) => /\.tsx?$/.test(f) && !/__tests__|\.test\./.test(f))
+        .map((f) => join(dir, f)),
+    );
+    const named = files.filter((f) => /['"](@\/lib|\.|\.\.\/lib)\/demo['"]/.test(readFileSync(f, 'utf8')));
+    expect(named.map((f) => f.replaceAll('\\', '/'))).toEqual(['hooks/use-start-demo.ts']);
+    expect(readFileSync(named[0], 'utf8')).toMatch(/await import\('@\/lib\/demo'\)/);
+  });
 });

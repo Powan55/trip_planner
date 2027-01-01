@@ -7,7 +7,7 @@ import { isRemoteConfigured } from '@/lib/firebase-config';
 import { sanitizePhotos } from '@/core/photos/model';
 import { defaultBlobStore } from '@/core/photos/blob-store';
 import { photoIndexKeys } from '@/core/photos/storage';
-import { getSyncCode, readJson, removeKey, STORAGE_KEYS } from '@/core/storage/gateway';
+import { getSyncCode, isDemo, readJson, removeKey, STORAGE_KEYS } from '@/core/storage/gateway';
 import { unsyncedEditCount } from '@/core/trips/registry';
 import UserTokenShowOnce from '@/components/user-token-show-once';
 import {
@@ -161,6 +161,9 @@ export default function SignOutConfirm({
       window.location.reload();
     })();
   };
+
+  // Its backup and photo wipe work on the person's own data, never on the demo.
+  if (isDemo()) return null;
 
   return (
     <AlertDialog

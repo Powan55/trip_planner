@@ -22,6 +22,7 @@ import TripAgenda from '@/components/trip-agenda';
 import TonightsStay from '@/components/tonights-stay';
 import { fetchWeather, type WeatherResult } from '@/lib/weather';
 import { getActiveTripCityCoord } from '@/core/trips/registry';
+import { isDemo } from '@/core/storage/gateway';
 import { describeItemTime } from '@/lib/item-time-display';
 import { FADE_FLOOR } from '@/lib/motion';
 import { useRefreshKey } from '@/hooks/use-refresh-key';
@@ -77,7 +78,7 @@ export default function TodayPanel() {
   // tick — the effect is keyed on `city`, so a same-city re-resolve does not refetch. The
   // fetch is total (never throws) and returns the cached last-good value when offline, so a
   // failed request quietly shows stale data rather than an error.
-  const city = todayInTrip?.city ?? null;
+  const city = isDemo() ? null : todayInTrip?.city ?? null;
   const [weather, setWeather] = useState<WeatherResult | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const refreshKey = useRefreshKey();
@@ -219,9 +220,11 @@ export default function TodayPanel() {
         )}
 
         {/* Weather + golden-hour for today's city — sits above the agenda. */}
-        <div className="mb-6">
-          <WeatherCard result={weather} loading={weatherLoading} />
-        </div>
+        {!isDemo() && (
+          <div className="mb-6">
+            <WeatherCard result={weather} loading={weatherLoading} />
+          </div>
+        )}
 
         {/* "Up next" rail — the next upcoming item by the resolved clock, above the
             agenda. Only rendered when there ARE items (a zero-item day keeps the empty state

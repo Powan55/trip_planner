@@ -83,7 +83,7 @@ async function eagerStaticAssets(htmlFiles, baseDir = OUT_DIR) {
 // 1. walk the static import graph of app/layout.tsx and every app/**/page.tsx;
 // 2. keep the manifest call sites found in that graph;
 // 3. follow only specifiers that resolve under components/, transitively, plus CURATED_MODULE:
-//    the built-in trip loses its pins offline without it.
+//    the built-in trip loses its pins offline without it, and DEMO_MODULE: the demo opens offline.
 // Step 3 keeps lazily imported libraries (firebase via lib/presence, ~600 KB) out: those
 // only reject a promise, while a missing component chunk throws during render.
 //
@@ -143,6 +143,8 @@ const CURATED_MODULE = 'lib/curated-markers.ts';
 const CURATED_SITE = 'lib/with-curated-markers.ts -> @/lib/curated-markers';
 // Text from one place in lib/map-data.ts, used to find its chunk by content.
 const CURATED_MARKER = 'Shinsekai shop near Tsutenkaku';
+// Fetched on a press, so no page names its chunk.
+const DEMO_MODULE = 'lib/demo.ts';
 
 // `chunks` are the out/-relative files that contain CURATED_MARKER. `eagerFiles` are the ones
 // route HTML loads up front, which the manifest doesn't list.
@@ -266,7 +268,8 @@ async function islandAssets() {
     visited.add(source);
     for (const { specifier, files: chunkFiles } of bySource.get(source) ?? []) {
       const target = await resolveLocal(source, specifier);
-      if (!target?.startsWith('components/') && target !== CURATED_MODULE) continue; // render path only
+      const wanted = target === CURATED_MODULE || target === DEMO_MODULE;
+      if (!target?.startsWith('components/') && !wanted) continue; // render path only
       sites.push(`${source} -> ${specifier}`);
       let mapChunks = 0;
       for (const file of chunkFiles) {
@@ -461,7 +464,7 @@ async function assertMapIslandsWrapped(mapSites) {
 // Precache contents:
 // - every route HTML (found by walking out/) + 404.html
 // - the _next/static files those routes reference, plus the ssr:false island chunks
-// - manifest.webmanifest, icons/** without the 512px ones, favicon.svg
+// - manifest.webmanifest, demo-trip.json, icons/** without the 512px ones, favicon.svg
 // - not font/** (map glyphs) or images/**, which are runtime-cached, except the hero
 //   AVIFs below
 // Route HTML is always precached in full (D-073).
@@ -523,6 +526,7 @@ async function buildPrecacheList(allFiles) {
     // same-origin, it's cached on the first online map visit.
     else if (rel === 'favicon.svg') set.add(rel);
     else if (rel === 'manifest.webmanifest') set.add(rel);
+    else if (rel === 'demo-trip.json') set.add(rel);
     // Images are runtime-cached except the hero AVIFs. Matched against files that exist, so a
     // missing variant can't 404 the atomic install.
     else if (HERO_PRECACHE.test(rel)) set.add(rel);

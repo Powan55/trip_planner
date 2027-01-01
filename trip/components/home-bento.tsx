@@ -20,6 +20,7 @@ import { codesToConvert, expensesToSpent } from '@/core/budget/expenses';
 import { getCachedForecastForDate, weatherTagForDay } from '@/lib/weather';
 import { describeItemTime } from '@/lib/item-time-display';
 import MissingRatesNotice from '@/components/missing-rates-notice';
+import { isDemo } from '@/core/storage/gateway';
 
 /**
  * The Home "at a glance" bento grid. A read-only composition of data already computed
@@ -170,7 +171,7 @@ export default function HomeBento() {
               useful thing to show and the row is simply not rendered. In-trip with a cold
               cache it still says so honestly — that state IS informative, because a fetch is
               expected. */}
-          {todayInTrip && (
+          {todayInTrip && !isDemo() && (
             <li
               data-testid="home-bento-weather"
               className="r"
