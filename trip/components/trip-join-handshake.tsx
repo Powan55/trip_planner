@@ -174,9 +174,8 @@ export default function TripJoinHandshake() {
                 OWN_ACCOUNT_TOKEN_COPY
               ) : (
                 <>
-                  The trip code in this link is incomplete, so nothing has been changed on this
-                  device. Links are often cut short by chat apps &mdash; ask whoever sent it to share
-                  the code itself instead, and paste it in Settings, under Trip access.
+                  This link is incomplete, so nothing has been changed on this device. Chat apps often
+                  cut links short. Ask whoever sent it for a new invite link.
                 </>
               )}
             </AlertDialogDescription>
