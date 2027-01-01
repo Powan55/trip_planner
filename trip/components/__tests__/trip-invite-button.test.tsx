@@ -23,15 +23,18 @@ vi.mock('@/lib/firebase-config', () => ({
 const fetchTripMembers = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/trips-remote', () => ({
   fetchTripMembers,
+  removeTripMember: (trip: string, uid: string) => removeTripMember(trip, uid),
   cachedTripRole: async (id: string) => net.cached[id],
 }));
 vi.mock('@/lib/people-remote', () => ({ syncTripPeople: async () => {} }));
 vi.mock('@/lib/firebase-remote', () => ({ getRemote: async () => ({ uid: 'me' }) }));
+const removeTripMember = vi.hoisted(() => vi.fn(async (_trip: string, _uid: string) => 'ok'));
 const createInvite = vi.hoisted(() => vi.fn());
 const listInvites = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/invites-remote', () => ({ createInvite, listInvites, revokeInvite: async () => true }));
 
 import TripsHub from '@/components/trips-hub';
+import TripInviteButton from '@/components/trip-invite-button';
 import SettingsPanel from '@/components/settings-panel';
 import { DEFAULT_TRIP_ID, markTripCreatedHere, setActiveTripId } from '@/core/storage/gateway';
 import { listKnownTrips, removeKnownTrip, upsertKnownTrip } from '@/core/trips/registry';
@@ -92,6 +95,7 @@ beforeEach(() => {
   fetchTripMembers.mockReset().mockImplementation(async (id: string) => net.reads[id] ?? { state: 'unknown' });
   createInvite.mockReset().mockImplementation(async (id: string) => `https://x.test/?trip=${id}&invite=${INVITE}`);
   listInvites.mockReset().mockResolvedValue([]);
+  removeTripMember.mockClear();
   writeText.mockReset().mockResolvedValue(undefined);
   Object.assign(navigator, { clipboard: { writeText }, share: undefined });
   upsertKnownTrip(LISBON, 'Lisbon');
@@ -189,11 +193,27 @@ describe('the view', () => {
     ['denied', 'Ask an owner for an invite link.'],
     ['unknown', 'Couldn’t load the members.'],
   ])('%s says so and offers no invite', async (state, text) => {
-    net.reads[LISBON] = { state };
-    await open(LISBON);
+    net.reads[OSLO] = { state };
+    await open(OSLO);
     expect(must(`settings-access-${state}`).textContent).toContain(text);
     expect(at('trip-invites')).toBeNull();
     expect(at('settings-access-leave')).toBeNull();
+  });
+
+  it('starts over when the trip changes while it is open', async () => {
+    net.reads[OSLO] = new Promise(() => {}); // still loading
+    await render(<TripInviteButton trip={{ id: LISBON, name: 'Lisbon' }} />);
+    await click('trip-invite');
+    expect(at('settings-access-remove')).not.toBeNull();
+    await render(<TripInviteButton trip={{ id: OSLO, name: 'Oslo' }} />);
+    expect(at('settings-access-remove')).toBeNull();
+    expect(removeTripMember).not.toHaveBeenCalled();
+  });
+
+  it('someone who made the trip and is refused is not told to ask an owner first', async () => {
+    net.reads[LISBON] = { state: 'denied' };
+    await open(LISBON);
+    expect(must('settings-access-denied').textContent).toMatch(/If you just made it, open it once with a connection/);
   });
 
   it('offline asks for a connection, then loads once there is one', async () => {

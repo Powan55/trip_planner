@@ -133,7 +133,7 @@ describe('status live regions are mounted before they have anything to announce'
     );
     expect(r.region()?.textContent).toBe('Not syncing');
     // The actionable sentence is the sr-only one, not the pill: say what to do about it.
-    expect(r.container.querySelector('.sr-only')?.textContent).toContain('Trip access');
+    expect(r.container.querySelector('.sr-only')?.textContent).toContain('ask an owner for an invite link');
 
     r.unmount();
   });

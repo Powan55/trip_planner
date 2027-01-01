@@ -22,7 +22,7 @@ export default function ContactPage() {
             <a href="https://github.com/Powan55/trip_planner/issues" rel="noopener noreferrer">
               issue tracker on GitHub
             </a>
-            . A free GitHub account is needed, and issues are public, so leave out passwords, Trip Tokens and
+            . A free GitHub account is needed, and issues are public, so leave out passwords, invite links and
             personal details. For a data removal request, name the username to remove and nothing more; you
             will be told how to confirm it is yours.
           </p>

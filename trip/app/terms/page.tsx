@@ -35,7 +35,8 @@ export default function TermsPage() {
 
         <LegalSection title="Your account and content">
           <p>
-            Keep your password and Trip Tokens to yourself; whoever holds a token can join and edit that trip.
+            Keep your password to yourself, and send an invite link only to the person it is for: whoever uses it can
+            join and edit that trip.
             What you write stays yours. By syncing it you let the app store and show it to the members of your
             trip. Do not use the app to store anything unlawful or anything you do not have the right to share.
           </p>

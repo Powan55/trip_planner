@@ -81,7 +81,8 @@ export default function TripInviteButton({
           <SheetDescription className="text-t-sm">Who is on this trip, and how others join.</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-gut py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <TripMembers tripId={id} />
+          {/* Keyed: a list read for one trip must never be acted on for another. */}
+          <TripMembers key={id} tripId={id} />
         </div>
       </SheetContent>
     </Sheet>

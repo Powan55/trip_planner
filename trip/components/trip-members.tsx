@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { useActiveTraveler } from '@/hooks/use-active-traveler';
 import { useOnline } from '@/hooks/use-online';
+import { wasTripCreatedHere } from '@/core/storage/gateway';
 import { personName, useTripPeople } from '@/lib/trip-people';
 import type { MemberWriteResult, TripRole, TripRosterRead } from '@/lib/trips-remote';
 import TripInvites from '@/components/trip-invites';
@@ -27,6 +28,9 @@ const NOTES = {
   denied: 'You’re not on this trip’s member list. Ask an owner for an invite link.',
   unknown: 'Couldn’t load the members. Check your connection and try again.',
 } as const;
+/** A trip that never reached the server is refused like one you are not on. */
+const DENIED_CREATOR =
+  'You can’t open this trip’s members. If you just made it, open it once with a connection. If you were removed, ask an owner for an invite link.';
 
 /**
  * One trip's invite links and members, for any trip on the list. The rules decide who may do what;
@@ -164,7 +168,7 @@ export default function TripMembers({ tripId }: { tripId: string }) {
       <div role="status" className="empty:hidden">
         {read.state !== 'roster' && online && (
           <p data-testid={`settings-access-${read.state}`} className="max-w-2xl text-t-body text-ink-mid">
-            {NOTES[read.state]}
+            {read.state === 'denied' && wasTripCreatedHere(tripId) ? DENIED_CREATOR : NOTES[read.state]}
           </p>
         )}
       </div>
