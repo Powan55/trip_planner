@@ -13,6 +13,7 @@ import { isRemoteConfigured } from './firebase-config';
 import { getRemote, isPermissionDenied } from './firebase-remote';
 import { withBasePath } from './base-path';
 import { readMembers } from './trips-remote';
+import { shareOwnName } from './people-remote';
 
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -106,7 +107,8 @@ export async function redeemInvite(tripId: string, token: string): Promise<Redee
   if (!isInviteToken(token) || !isSafeTripSegment(tripId)) return 'invalid';
   if (!isRemoteConfigured()) return 'failed';
   try {
-    const { db, fs, uid } = await getRemote();
+    const remote = await getRemote();
+    const { db, fs, uid } = remote;
     const tripRef = fs.doc(db, 'trips', tripId);
     try {
       const snap = await fs.getDocFromServer(tripRef);
@@ -125,6 +127,8 @@ export async function redeemInvite(tripId: string, token: string): Promise<Redee
     });
     batch.update(tripRef, { [`members.${uid}`]: 'member', joinInvite: token });
     await batch.commit();
+    // Not in the batch: the rules only let someone already on the roster write their name.
+    void shareOwnName(remote, tripId);
     return 'joined';
   } catch (err) {
     const code = (err as { code?: unknown } | null)?.code;

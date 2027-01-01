@@ -488,6 +488,16 @@ await expect('M adds a third uid as "member"  (add-only is allowed)', 'ALLOWED',
   () => updateDoc(doc(dbM, 'trips', L), { [`members.${THIRD}`]: 'member' }));
 await expect('O removes that third uid', 'ALLOWED',
   () => updateDoc(doc(db, 'trips', L), { [`members.${THIRD}`]: deleteField() }));
+// The app takes someone off the roster and deletes their stored name in one batch (#1303).
+const dropMember = (d, uid) => {
+  const b = writeBatch(d);
+  b.update(doc(d, 'trips', L), { [`members.${uid}`]: deleteField() });
+  b.delete(doc(d, 'trips', L, 'people', uid));
+  return b.commit();
+};
+await updateDoc(doc(db, 'trips', L), { [`members.${THIRD}`]: 'member' });
+await seed(['trips', L, 'people', THIRD], { name: 'Third' });
+await expect('O removes that third uid and its people doc in one batch', 'ALLOWED', () => dropMember(db, THIRD));
 // Ownership transfer (#858): promote, step down while another owner exists, and hand it back.
 await expect('O promotes M to "owner"', 'ALLOWED', () => updateDoc(doc(db, 'trips', L), { [`members.${M}`]: 'owner' }));
 await expect('O steps down to "member" (M still owns the trip)', 'ALLOWED',
@@ -511,6 +521,9 @@ await expect('M leaves: removes its own roster key', 'ALLOWED',
   () => updateDoc(doc(dbM, 'trips', L), { [`members.${M}`]: deleteField() }));
 await expect('M, no longer on the roster, cannot read trips/L', 'DENIED', () => getDoc(doc(dbM, 'trips', L)));
 await expect('O adds M back as "member"', 'ALLOWED', () => updateDoc(doc(db, 'trips', L), { [`members.${M}`]: 'member' }));
+await seed(['trips', L, 'people', M], { name: 'M' });
+await expect('M leaves and deletes its own people doc in one batch', 'ALLOWED', () => dropMember(dbM, M));
+await updateDoc(doc(db, 'trips', L), { [`members.${M}`]: 'member' });
 await expect('O deletes trips/L (refused: it would orphan the subtree, #856)', 'DENIED', () => deleteDoc(doc(db, 'trips', L)));
 const phase6 = flush('PHASE 6 (membership, positive)');
 

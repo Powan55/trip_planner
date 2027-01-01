@@ -5658,3 +5658,14 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Limits.** On a day that already has a journal entry with another text, the existing one stays and the day is named. A place from the built-in list has no pin of its own in the new trip. Shared links and map anchors come along only with a new trip.
 
 **Changes if:** a backup has to be larger than one file, or an import has to be undone after it was synced.
+### D-928 · Extends D-912 · Members of a trip see each other's names (issue #1303, 2027-01-02)
+
+**Decision.** Each member stores one display name per trip, in `trips/{tripId}/people/{uid}`. Only members can read the names, and only the person can write their own. An owner can delete one. The app writes it after a join has gone through, and again when the trip is opened and the name is missing or different. Leaving or removing someone deletes the name together with the member entry. Only names of people on the member list are shown.
+
+Members can be picked in a cost split before they have any expenses. Money is still kept by name, so two members with the same name share one balance. The expense form says so.
+
+**Why.** The member list only holds account ids and roles. Adding names to the trip document would let a member's own edit touch the list that decides access. A presence record belongs to a device and disappears.
+
+**Limits.** A new name reaches others once both have reloaded. Offline, the names come from the last visit. Until the rules in `firestore.next.rules` are live, any member can change or delete a name.
+
+**Changes if:** expenses are kept by account id, or people get a public profile.

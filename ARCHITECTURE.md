@@ -117,7 +117,7 @@ in the Firestore emulator.
 
 A test that expects "denied" can pass for the wrong reason, for example a typo in the path. So each
 refusal in the new set that names a guard is run a second time with that guard removed, and must
-then succeed. If it is still refused, the test wasn't testing that guard and the run fails. All 238
+then succeed. If it is still refused, the test wasn't testing that guard and the run fails. All 275
 of these currently flip. Refusals that name no guard are checked once. The current rules use the same
 idea on a smaller scale.
 
