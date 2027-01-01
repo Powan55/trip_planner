@@ -173,7 +173,7 @@ test.describe('/trips/ hub', () => {
     await expect(page.getByTestId('trip-join-invite-note')).toBeVisible();
     // On this site, and with the one-time part gone from the address bar.
     await expect(page).toHaveURL(new RegExp(`127\\.0\\.0\\.1:\\d+/\\?trip=${A_UUID}$`));
-    expect(await readActiveTrip(page)).toBeNull();
+    expect(await readActiveTrip(page)).toBe('nepal-japan-2026'); // nothing is opened before the confirm
   });
 
   test('Forget a trip removes it from the list and it stays gone after a full reload', async ({
