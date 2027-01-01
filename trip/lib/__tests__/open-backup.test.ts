@@ -459,6 +459,33 @@ describe('the same file twice', () => {
     expect((await app.openAsNewTrip(later, answers(later))).ok).toBe(true);
   });
 
+  it('with the built-in trip open and its new trip only listed, my things go nowhere until that one is open', async () => {
+    const { DEFAULT_TRIP_ID } = await import('@/core/storage/gateway');
+    const ids = { tripId: DEFAULT_TRIP_ID, remoteId: 'shared-trip-0000-0000-00' };
+    const { id } = await openTrip(env({ itinerary: plan(day('2031-05-03', 'Port Alder', 'main')) }, ids), { name: 'Coast' });
+    const MINE = env({ journal: [entry('2031-05-03', 'Fog')], favorites: ['m-1'] }, {
+      ...ids,
+      photos: { meta: [photo('p1')], blobs: { p1: PICTURE } },
+      history: { countries: ['Peru'], cities: [], confirmed: [] },
+    });
+    const p = await preview(MINE);
+    expect(app.recognise(p)).toMatchObject({ sameTrip: { id }, isOpen: false });
+    await wait();
+    const before = image();
+    forgetWrites();
+    for (const photos of [true, false]) {
+      expect(await app.addMyThings(p, answers(p, { photos }))).toMatchObject({ ok: false, error: 'Open Coast first.' });
+    }
+    expect(image()).toEqual(before);
+    expect([h.blobs.size, log.filter((l) => l.op === 'write')]).toEqual([0, []]);
+
+    app.joinTrip(id);
+    app = await load();
+    expect(app.recognise(p)).toMatchObject({ sameTrip: { id }, isOpen: true });
+    expect(await app.addMyThings(p, answers(p))).toMatchObject({ ok: true, added: { photos: 1, pictures: 1, journal: 1, favourites: 1 } });
+    expect(slot(id, 'journal')).toHaveLength(1);
+  });
+
   it('opened a second time from one preview after a failure, the pictures are all there', async () => {
     const p = await preview(env({ itinerary: plan(day('2031-05-03', 'Port Alder', 'main')) }, {
       photos: { meta: [photo('p1'), photo('p2')], blobs: { p1: PICTURE, p2: PICTURE } },
@@ -648,6 +675,23 @@ describe('stopped half way', () => {
     expect(localStorage.getItem(IMPORT)).toBeNull();
     expect(h.blobs.has('ph-2')).toBe(false);
     expect(h.blobs.has('ph-3')).toBe(true);
+  });
+
+  it('by a sign-out between two photos: the next one is not stored', async () => {
+    const raw = FILE();
+    raw.photos.blobs['ph-3'] = PICTURE;
+    raw.photos.meta.push(photo('ph-4'), photo('ph-5'));
+    Object.assign(raw.photos.blobs, { 'ph-4': PICTURE, 'ph-5': PICTURE });
+    const p = await preview(raw);
+    const stored: string[] = [];
+    h.beforePut = (id) => {
+      stored.push(id);
+      localStorage.removeItem('tripPlannerToken');
+    };
+    expect(await app.openAsNewTrip(p, answers(p))).toEqual({ ok: false, error: `${CHANGED} Nothing was added.` });
+    expect(stored).toEqual(['ph-2']);
+    expect([listed(), ownTrips(), localStorage.getItem(IMPORT)]).toEqual([[OPEN], [OPEN], null]);
+    expect([...h.blobs.keys()].sort()).toEqual(['ph-1', 'ph-3']);
   });
 
   it('without a place to store photos: the reason is named', async () => {
@@ -1025,6 +1069,42 @@ describe('a file that is damaged or meant to harm', () => {
     const { id } = await openTrip(old.file);
     expect(slot(id, 'itinerary').payload[0].items[0]).toMatchObject({ id: 'a', startMinutes: 540 });
     expect(app.getKnownTrip(id)!.config!.importedFrom).toEqual({ file: expect.any(String) });
+  });
+});
+
+describe('a file that states its dates and places', () => {
+  const CONFIG = { start: '2031-05-03', end: '2031-05-06', destinations: ['Port Alder'], vibe: 'none', updatedAt: 7 };
+  const stated = (config: Env, expenses: unknown[] = []) =>
+    env({ itinerary: plan(day('2031-05-03', 'Port Alder', 'main')), expenses }, { trip: { name: 'Coast', config: { ...CONFIG, ...config } } });
+
+  it.each([[{}], [{ currency: 'dollars' }], [{ currency: 5 }]])('without a currency it can read (%o) asks for one', async (config) => {
+    const p = await preview(stated(config));
+    expect(p.ask.currencies).toEqual([{ legId: 'main', name: 'Port Alder' }]);
+    expect(await app.openAsNewTrip(p, answers(p, { currencies: {} }))).toEqual({ ok: false, error: 'Choose a currency for Port Alder.' });
+    const { id } = await openTrip(p.file);
+    expect(app.getKnownTrip(id)!.config!.currency).toBe('EUR');
+    const rows = await preview(stated(config, [cost('a', 'main', { currency: 'PEN' })]));
+    expect([rows.config.currency, rows.ask.currencies]).toEqual(['PEN', []]);
+  });
+
+  it('a section without a currency has that of its country or its expenses, or is asked for', async () => {
+    const legs = [{ id: 'l1', name: 'Japan' }, { id: 'l2', name: 'Coast', currency: 'euro' }, { id: 'l3', name: 'Hills' }];
+    const p = await preview(stated({ legs }, [cost('a', 'l2', { currency: 'PEN' })]));
+    expect(p.config.legs!.map((l) => l.currency)).toEqual(['JPY', 'PEN', '']);
+    expect(p.ask.currencies).toEqual([{ legId: 'l3', name: 'Hills' }]);
+    const { id } = await openTrip(p.file);
+    const { config } = app.getKnownTrip(id)!;
+    expect([config!.currency, config!.legs!.map((l) => l.currency)]).toEqual(['JPY', ['JPY', 'PEN', 'EUR']]);
+  });
+
+  it('keeps the currencies it states, whatever the country or the expenses say', async () => {
+    const config = { currency: 'CHF', legs: [{ id: 'l1', name: 'Japan', currency: 'USD', later: 1 }, { id: 'l2', name: 'Coast', currency: 'NOK' }] };
+    const p = await preview(stated(config, [cost('a', 'l2', { currency: 'PEN' })]));
+    expect(p.ask.currencies).toEqual([]);
+    const { id } = await openTrip(p.file);
+    expect(app.getKnownTrip(id)!.config).toMatchObject(config);
+    const noCode = await preview(stated({ legs: config.legs }, [cost('a', 'l1', { currency: 'PEN' })]));
+    expect([noCode.config.currency, noCode.ask.currencies]).toEqual(['USD', []]);
   });
 });
 

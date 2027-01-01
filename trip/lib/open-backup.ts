@@ -187,6 +187,7 @@ const NO_SPACE = 'There is not enough space on this device.';
 const NO_PHOTO_STORE = 'This browser cannot store photos.';
 const IN_DEMO = 'This does not work while the demo trip is open.';
 const SIGNED_OUT = 'Sign in first.';
+const CHANGED = 'Something else changed the data on this device.';
 const BUSY = 'This is already running in another tab.';
 
 const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -359,6 +360,19 @@ function certainCurrency(rows: Expense[], country: number): string {
   return codes.size === 1 && known ? [...codes][0] : '';
 }
 
+/** The config with its currencies as the file states them: the sanitizer puts USD where it has none. */
+function withStatedCurrencies(config: TripConfigBlock, raw: Raw, expenses: Expense[]): TripConfigBlock {
+  const codeIn = (v: unknown) => (typeof v === 'string' && isCurrencyCode(v.trim()) ? v.trim() : '');
+  const certain = (leg: string, country: number) => certainCurrency(expenses.filter((e) => e.leg === leg), country);
+  const inFile = (Array.isArray(raw.legs) ? raw.legs : []).map((leg) => Object(leg) as Raw);
+  const legs = config.legs?.map((leg) => ({
+    ...leg,
+    currency: codeIn(inFile.find(({ id }) => id === leg.id)?.currency) || certain(leg.id, countryAt(leg.name)),
+  }));
+  const currency = codeIn(raw.currency) || (legs ? legs[0].currency : certain('main', -1));
+  return { ...config, ...(legs ? { legs } : {}), currency };
+}
+
 /** Dates, places and sections worked out from the days of a file that does not state them. */
 function configFromDays(
   days: DayPlan[],
@@ -527,7 +541,7 @@ async function previewOf(file: Blob, read: { text: string }): Promise<BackupPrev
   const trip = Object(env.trip) as Raw;
   const stated = sanitizeTripConfig(trip.config);
   const worked = stated ? null : configFromDays(days, data, legNames);
-  const source = stated ?? worked!.config;
+  const source = stated ? withStatedCurrencies(stated, trip.config as Raw, data.expenses ?? []) : worked!.config;
   const statedStops = stated && (trip.config as Raw).stops;
   const tripIds = [env.remoteId, env.tripId].filter((id): id is string => typeof id === 'string' && id !== '');
   const config: TripConfigBlock = {
@@ -538,7 +552,7 @@ async function previewOf(file: Blob, read: { text: string }): Promise<BackupPrev
       ...(tripIds.length > 0 ? { trip: await hash(tripIds[0]) } : {}),
     },
   };
-  const sections = worked ? (config.legs ?? [{ id: 'main', name: config.destinations.join(' × '), currency: config.currency }]) : [];
+  const sections = config.legs ?? [{ id: 'main', name: config.destinations.join(' × '), currency: config.currency }];
   const countries = (config.legs ?? []).map((l) => l.name).filter((name) => countryAt(name) >= 0);
 
   const plansOn = (test: (date: string) => boolean) =>
@@ -618,7 +632,10 @@ export function recognise(preview: BackupPreview): Recognised {
   return {
     sameFile,
     sameTrip,
-    isOpen: [sameFile?.id, sameTrip?.id, ...preview.tripIds].some((id) => id === open || (!!id && id === getTripId())),
+    isOpen:
+      sameFile || sameTrip
+        ? [sameFile?.id, sameTrip?.id].includes(open)
+        : preview.tripIds.some((id) => id === open || id === getTripId()),
     journalOutsideDates: undated ? 0 : (preview.data.journal ?? []).filter((e) => e.date < start || e.date > end).length,
   };
 }
@@ -688,7 +705,7 @@ function finalConfig(preview: BackupPreview, answers: NewTripAnswers): TripConfi
   const clean = sanitizeTripConfig({
     ...config,
     ...(legs ? { legs } : {}),
-    ...(preview.ask.currencies.length > 0 ? { currency: legs?.[0].currency ?? answered.main } : {}),
+    currency: config.currency || (legs?.[0].currency ?? answered.main),
     colour: config.colour ?? nextTripColour(listKnownTrips()),
   });
   return clean ?? { error: 'The dates or places in this file cannot be used.' };
@@ -856,6 +873,7 @@ async function storeNewTrip(
     for (const { id: photo } of metas) {
       const url = pictures.get(photo);
       const there = onDevice.has(photo) && !!(await defaultBlobStore.get(photo))?.size;
+      if (account() !== who) return await fail(CHANGED);
       if (!there && url) {
         const put = await defaultBlobStore.putWithId(photo, dataUrlToBlob(url));
         if (!put.ok) return await fail(put.reason === 'quota' ? NO_SPACE : NO_PHOTO_STORE);
@@ -871,7 +889,7 @@ async function storeNewTrip(
     const counts = countTrip(readStored(id), found);
     const same = JSON.stringify(counts) === JSON.stringify(countTrip(data, expected));
     if (!same || account() !== who || readRecord()?.id !== id) {
-      return await fail('Something else changed the data on this device.');
+      return await fail(CHANGED);
     }
     if (already()) return await fail('This file was just opened in another tab.');
     if (!addHistory(preview.history, answers)) return await fail(NO_SPACE);
@@ -940,6 +958,9 @@ async function mergeMyThings(
   const who = account();
   const moved = () => getActiveTripId() !== trip || account() !== who;
   const stopped = `The open trip changed in another tab. ${again}`;
+  const { sameFile, sameTrip, isOpen } = recognise(preview);
+  const match = sameFile ?? sameTrip;
+  if (match && !isOpen) return `Open ${match.name} first.`;
 
   if (answers.photos && data.photos) {
     const taken = await takePictures(preview);
