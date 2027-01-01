@@ -129,6 +129,17 @@ service cloud.firestore {
         function changedInvite() { return inData().diff(resource.data).affectedKeys(); }
       }
 
+      // One display name per member. Kept out of content(), where any member could rewrite it.
+      match /people/{uid} {
+        function mine() { return me() && uid == request.auth.uid; }
+        allow get, list: if member();
+        allow create, update: if member() && mine() && uid.matches('[A-Za-z0-9_-]{1,128}')
+          && inData().keys().hasOnly(['name'])
+          && inData().name != '' && text(inData(), 'name');
+        // No membership needed, so someone who already left can still take their name down.
+        allow delete: if mine() || owner();
+      }
+
       function content(sub) { return sub in ['days', 'expenses', 'budget', 'docs', 'places', 'meta', 'presence']; }
       function knownDoc(sub, id) {
         return (sub == 'days' && id.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'))

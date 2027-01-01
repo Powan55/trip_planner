@@ -40,6 +40,7 @@ describe('rosterForActiveTrip — default pack (pixel-identical)', () => {
     expect(
       rosterForActiveTrip([exp({ paidBy: 'Stranger', split: ['Someone'] })]),
     ).toEqual(TRAVELERS.map((t) => t.name));
+    expect(rosterForActiveTrip([], ['Bob'])).toEqual(TRAVELERS.map((t) => t.name));
   });
 });
 
@@ -86,6 +87,14 @@ describe('rosterForActiveTrip — custom trip (derived)', () => {
     signIn('Bob');
     const roster = rosterForActiveTrip([exp({ paidBy: 'Bob', split: ['Bob', 'Eve'] })]);
     expect(roster).toEqual(['Bob', 'Eve']);
+  });
+
+  it('adds members with no expenses after me and the ledger names (#1303)', () => {
+    signIn('Alice');
+    expect(rosterForActiveTrip([], ['Bob'])).toEqual(['Alice', 'Bob']);
+    expect(
+      rosterForActiveTrip([exp({ paidBy: 'bob', split: ['alice', 'Old Name'] })], ['Bob', 'ALICE', ' ', 'Cy']),
+    ).toEqual(['Alice', 'bob', 'Old Name', 'Cy']);
   });
 });
 

@@ -131,6 +131,8 @@ const world = async () => {
     set(`users/${w.own.uid}/profile/identity`, { version: 1, name: 'Ana' }),
     set(`${w.trip}/days/${DAY}`, day),
     set(`${w.trip}/meta/info`, info),
+    set(`${w.trip}/people/${w.own.uid}`, { name: 'Ana' }),
+    set(`${w.trip}/people/${w.mem.uid}`, { name: 'Ben' }),
     set(`${w.trip}/invites/${w.I}`, invite(w.own)),
   );
   return w;
@@ -143,6 +145,7 @@ const redeem = (who, trip, inviteId, over = {}) => patch(`${trip}/invites/${invi
 const join = (who, trip, inviteId) => commit(who, enter(who, trip, inviteId), redeem(who, trip, inviteId));
 const leave = (who, trip) => patch(trip, { [`members.${who.uid}`]: undefined });
 const tombstone = (trip) => set(trip, { deletedAt: NOW });
+const nameOf = (who, trip) => `${trip}/people/${who.uid}`;
 
 // ---- registration ----
 
@@ -156,7 +159,10 @@ const flow = (name, run) => flows.push({ name, run });
 
 const NO_MEMBER_TEST = ["return me() && role() in ['owner', 'member'];", 'return true;'];
 const NO_OWNER_TEST = ["return me() && role() == 'owner';", 'return true;'];
+const NO_TEXT_LIMIT = ["data.get(f, '').size() <= 120", 'true'];
+const NO_TEXT_TYPE = ["data.get(f, '') is string && ", ''];
 const NO_SELF_TEST = ['return me() && request.auth.uid == uid;', 'return true;'];
+const NO_MINE_TEST = ['return me() && uid == request.auth.uid;', 'return true;'];
 const NO_LIST_TEST = ['return owner() && listOk()\n', 'return owner()\n'];
 const NO_ONLY_SELF = ["return after().diff(resource.data.members).affectedKeys() == [request.auth.uid].toSet();", 'return true;'];
 const NO_USED_TEST = ["!('redeemedBy' in resource.data)\n            && ", ''];
@@ -186,6 +192,10 @@ for (const [label, make] of Object.entries(outsiders)) {
       NO_OWNER_TEST, ['&& inData().createdBy == request.auth.uid\n', '\n']],
     'edits the member list': [(w, x) => commit(x, patch(w.trip, { [`members.${x.uid}`]: 'member' })), NO_OWNER_TEST],
     'deletes the trip': [(w, x) => commit(x, tombstone(w.trip)), NO_OWNER_TEST],
+    'reads a name': [(w, x) => read(x, nameOf(w.mem, w.trip)), NO_MEMBER_TEST],
+    'lists names': [(w, x) => query(x, w.trip, 'people'), NO_MEMBER_TEST],
+    'rewrites a name': [(w, x) => commit(x, set(nameOf(w.mem, w.trip), { name: 'x' })), NO_MEMBER_TEST, NO_MINE_TEST],
+    'deletes a name': [(w, x) => commit(x, del(nameOf(w.mem, w.trip))), NO_OWNER_TEST],
     'reads a profile': [(w, x) => read(x, `users/${w.own.uid}/profile/identity`), NO_SELF_TEST],
     'lists a profile': [(w, x) => query(x, `users/${w.own.uid}`, 'profile'), NO_SELF_TEST],
     'deletes a profile': [(w, x) => commit(x, del(`users/${w.own.uid}/profile/identity`)), NO_SELF_TEST],
@@ -219,7 +229,7 @@ deny('signed-out reads an invite it holds', async () => { const w = await world(
   ["allow get: if owner() || (me() && role() == '' && live());", 'allow get: if live();']);
 deny('signed-out joins with an invite', async () => { const w = await world(); return join(signedOut(), w.trip, w.I); });
 
-for (const id of ['days', 'expenses', 'budget', 'docs', 'places', 'meta', 'presence', 'invites', 'profile', 'slots']) {
+for (const id of ['days', 'expenses', 'budget', 'docs', 'places', 'meta', 'presence', 'people', 'invites', 'profile', 'slots']) {
   deny(`an owner queries every "${id}" collection at once`, async () => query((await world()).own, '', id, { allDescendants: true }),
     OPEN_EVERYWHERE);
 }
@@ -470,12 +480,103 @@ deny('an invite in another name', newInvite({ createdBy: newUid() }), ['&& inDat
 deny('an invite born used', newInvite({ redeemedBy: newUid() }), ["&& inData().keys().hasOnly(['createdBy', 'createdAt', 'tripName'])\n", '\n']);
 deny('an invite with a short token', newInvite({}, 'abc'), ['allow create: if owner() && isUuid(token)', 'allow create: if owner()']);
 
+// ---- member names ----
+
+const named = (who, write) => async () => { const w = await world(); return write(w, w[who]); };
+const ownName = (data) => named('mem', (w, x) => commit(x, set(nameOf(x, w.trip), data)));
+for (const who of ['own', 'mem']) {
+  const label = who === 'own' ? 'owner' : 'member';
+  allow(`${label} lists names`, named(who, (w, x) => query(x, w.trip, 'people')));
+  allow(`${label} changes its own name`, named(who, (w, x) => commit(x, set(nameOf(x, w.trip), { name: 'Cleo' }))));
+  allow(`${label} deletes its own name`, named(who, (w, x) => commit(x, del(nameOf(x, w.trip)))));
+}
+allow('member reads the name of another', named('mem', (w, x) => read(x, nameOf(w.own, w.trip))));
+allow('owner deletes the name of a member', named('own', (w, x) => commit(x, del(nameOf(w.mem, w.trip)))));
+allow('owner deletes a name that is already gone', named('own', (w, x) => commit(x, del(`${w.trip}/people/${newUid()}`))));
+allow('owner deletes 50 names in one batch', named('own', async (w, x) => {
+  const all = Array.from({ length: 50 }, () => `${w.trip}/people/${newUid()}`);
+  await seed(...all.map((p) => set(p, { name: 'x' })));
+  return commit(x, ...all.map(del));
+}));
+deny('member rewrites the name of another', named('mem', (w, x) => commit(x, set(nameOf(w.own, w.trip), { name: 'x' }))), NO_MINE_TEST);
+deny('owner rewrites the name of a member', named('own', (w, x) => commit(x, set(nameOf(w.mem, w.trip), { name: 'x' }))), NO_MINE_TEST);
+deny('member deletes the name of another', named('mem', (w, x) => commit(x, del(nameOf(w.own, w.trip)))), NO_OWNER_TEST);
+deny('an outsider adds its own name', named('out', (w, x) => commit(x, set(nameOf(x, w.trip), { name: 'x' }))), NO_MEMBER_TEST);
+deny('anonymous on the member list adds its own name', async () => {
+  const w = await world(); const x = anonymous();
+  await seed(patch(w.trip, { [`members.${x.uid}`]: 'member' }));
+  return commit(x, set(nameOf(x, w.trip), { name: 'x' }));
+}, NO_EMAIL_TEST);
+deny('anonymous on the member list lists names', async () => {
+  const w = await world(); const x = anonymous();
+  await seed(patch(w.trip, { [`members.${x.uid}`]: 'member' }));
+  return query(x, w.trip, 'people');
+}, NO_EMAIL_TEST);
+deny('a name written in the same batch as joining', named('out', (w, x) =>
+  commit(x, enter(x, w.trip, w.I), redeem(x, w.trip, w.I), set(nameOf(x, w.trip), { name: 'x' }))), NO_MEMBER_TEST);
+allow('a 120-character name', ownName({ name: 'x'.repeat(120) }));
+deny('a 121-character name', ownName({ name: 'x'.repeat(121) }), NO_TEXT_LIMIT);
+deny('a list for a name', ownName({ name: ['x'] }), NO_TEXT_TYPE);
+const NO_EMPTY_TEST = ["&& inData().name != '' && text(inData(), 'name');", "&& text(inData(), 'name');"];
+deny('an empty name', ownName({ name: '' }), NO_EMPTY_TEST);
+deny('a name document without a name', ownName({}), NO_EMPTY_TEST);
+deny('a name with an email next to it', ownName({ name: 'Ben', email: 'x' }), ["&& inData().keys().hasOnly(['name'])\n", '\n']);
+deny('a name under an odd account id', async () => {
+  const w = await world(); const uid = `${newUid()}.x`; const x = { uid, token: token(uid, 'x@example.test') };
+  await seed(set(w.trip, tripDoc({ ...w.members, [uid]: 'member' })));
+  return commit(x, set(nameOf(x, w.trip), { name: 'x' }));
+}, [" && uid.matches('[A-Za-z0-9_-]{1,128}')", '']);
+deny('member writes below a name', named('mem', (w, x) => commit(x, set(`${nameOf(x, w.trip)}/junk/a`, { a: 1 }))), OPEN_EVERYWHERE);
+
+/** The member is put out the way the app does it, name included. */
+const gone = (how, run) => async () => {
+  const w = await world();
+  const got = how === 'leaves' ? await commit(w.mem, leave(w.mem, w.trip), del(nameOf(w.mem, w.trip)))
+    : await commit(w.own, leave(w.mem, w.trip), del(nameOf(w.mem, w.trip)));
+  if (got !== 'ALLOWED') throw new Error(`the batch failed: ${got}`);
+  return run(w, w.mem);
+};
+for (const how of ['leaves', 'is removed']) {
+  deny(`a member who ${how} reads a name`, gone(how, (w, x) => read(x, nameOf(w.own, w.trip))), NO_MEMBER_TEST);
+  deny(`a member who ${how} lists names`, gone(how, (w, x) => query(x, w.trip, 'people')), NO_MEMBER_TEST);
+  deny(`a member who ${how} adds its name back`, gone(how, (w, x) => commit(x, set(nameOf(x, w.trip), { name: 'x' }))), NO_MEMBER_TEST);
+}
+
+flow('names through joining, leaving and removal', async (is) => {
+  const w = await world(); const x = w.out;
+  const stored = async (who) => String(await exists(nameOf(who, w.trip)));
+  is('an invite is readable', await read(x, `${w.trip}/invites/${w.I}`), 'ALLOWED');
+  is('its holder cannot list names', await query(x, w.trip, 'people'), 'DENIED');
+  is('join', await join(x, w.trip, w.I), 'ALLOWED');
+  is('then add a name', await commit(x, set(nameOf(x, w.trip), { name: 'Cleo' })), 'ALLOWED');
+  is('another member reads it', await read(w.mem, nameOf(x, w.trip)), 'ALLOWED');
+  is('leave and delete the name in one batch', await commit(x, leave(x, w.trip), del(nameOf(x, w.trip))), 'ALLOWED');
+  is('  the name is gone', await stored(x), 'false');
+  is('the whole batch repeated', await commit(x, leave(x, w.trip), del(nameOf(x, w.trip))), 'DENIED');
+  is('the delete alone repeated', await commit(x, del(nameOf(x, w.trip))), 'ALLOWED');
+  is('remove a member and its name in one batch', await commit(w.own, leave(w.mem, w.trip), del(nameOf(w.mem, w.trip))), 'ALLOWED');
+  is('  that name is gone', await stored(w.mem), 'false');
+  is('the removal repeated', await commit(w.own, leave(w.mem, w.trip), del(nameOf(w.mem, w.trip))), 'ALLOWED');
+});
+flow('a name left behind', async (is) => {
+  const w = await world();
+  is('leave without deleting the name', await commit(w.mem, leave(w.mem, w.trip)), 'ALLOWED');
+  is('its account cannot read it', await read(w.mem, nameOf(w.mem, w.trip)), 'DENIED');
+  is('its account can delete it', await commit(w.mem, del(nameOf(w.mem, w.trip))), 'ALLOWED');
+  is('close the trip with a name left in it', await commit(w.own, tombstone(w.trip)), 'ALLOWED');
+  is('an owner no longer lists names', await query(w.own, w.trip, 'people'), 'DENIED');
+  is('an owner can still delete its own', await commit(w.own, del(nameOf(w.own, w.trip))), 'ALLOWED');
+  is('but not the name of another', await commit(w.own, del(nameOf(w.mem, w.trip))), 'DENIED');
+});
+
 // ---- deleted trips ----
 
 const closed = (run) => async () => { const w = await world(); await seed(tombstone(w.trip)); return run(w); };
 for (const [label, who] of [['former owner', 'own'], ['former member', 'mem']]) {
   deny(`${label} reads a deleted trip`, closed((w) => read(w[who], w.trip)), OPEN_BY_DEFAULT);
   deny(`${label} reads a day left in a deleted trip`, closed((w) => read(w[who], `${w.trip}/days/${DAY}`)), OPEN_BY_DEFAULT);
+  deny(`${label} reads a name left in a deleted trip`, closed((w) => read(w[who], nameOf(w.mem, w.trip))), OPEN_BY_DEFAULT);
+  deny(`${label} lists names left in a deleted trip`, closed((w) => query(w[who], w.trip, 'people')), OPEN_BY_DEFAULT);
   deny(`${label} deletes a day left in a deleted trip`, closed((w) => commit(w[who], del(`${w.trip}/days/${DAY}`))), OPEN_BY_DEFAULT);
   deny(`${label} writes a day in a deleted trip`, closed((w) => commit(w[who], set(`${w.trip}/days/${DAY}`, day))), OPEN_BY_DEFAULT);
   deny(`${label} restores a deleted trip`, closed((w) => commit(w[who], patch(w.trip, { members: w.members }))));
@@ -495,9 +596,9 @@ flow('deleting an account', async (is) => {
   const me = w.own; const mine = `users/${me.uid}`;
   const visited = await world(); // me is a plain member here
   const solo = `trips/${uuid()}`;
-  const soloDocs = [`days/${DAY}`, 'meta/info', 'budget/model', 'docs/checklist', 'places/list', 'expenses/main', `presence/${newUid()}`, `invites/${uuid()}`];
+  const soloDocs = [`days/${DAY}`, 'meta/info', 'budget/model', 'docs/checklist', 'places/list', 'expenses/main', `presence/${newUid()}`, `people/${me.uid}`, `people/${newUid()}`, `invites/${uuid()}`];
   await seed(
-    patch(visited.trip, { [`members.${me.uid}`]: 'member' }),
+    patch(visited.trip, { [`members.${me.uid}`]: 'member' }), set(nameOf(me, visited.trip), { name: 'Ana' }),
     set(solo, tripDoc({ [me.uid]: 'owner' }, '1')), set(`${mine}/slots/1`, { tripId: solo.split('/')[1] }),
     ...soloDocs.map((d) => set(`${solo}/${d}`, { name: 'x' })),
     ...['tripList', 'prefs', 'journal_a'].map((d) => set(`${mine}/profile/${d}`, { version: 1 })),
@@ -507,10 +608,10 @@ flow('deleting an account', async (is) => {
     is(`${name}, repeated`, await commit(me, ...writes), again);
   };
   await twice('mark the account', 'ALLOWED', patch(`${mine}/profile/identity`, { deletingAt: NOW }));
-  await twice('leave a trip', 'DENIED', leave(me, visited.trip));
+  await twice('leave a trip', 'DENIED', leave(me, visited.trip), del(nameOf(me, visited.trip)));
   is('  the refusal means done: the trip is no longer readable', await read(me, visited.trip), 'DENIED');
   await twice('hand a trip over', 'ALLOWED', patch(w.trip, { [`members.${w.mem.uid}`]: 'owner' }));
-  await twice('leave it and free the slot', 'DENIED', leave(me, w.trip), del(`${mine}/slots/0`));
+  await twice('leave it and free the slot', 'DENIED', leave(me, w.trip), del(nameOf(me, w.trip)), del(`${mine}/slots/0`));
   is('  the slot is gone', String(await exists(`${mine}/slots/0`)), 'false');
   await twice('delete the content of a solo trip', 'ALLOWED', ...soloDocs.map((d) => del(`${solo}/${d}`)));
   await twice('close it and free the slot', 'DENIED', tombstone(solo), del(`${mine}/slots/1`));
@@ -574,8 +675,6 @@ const NO_IDENTITY_TEST = ["(docId == 'identity' && identityOk())", "docId == 'id
 allow('identity with every field', profile('identity', identity));
 allow('identity without a name', profile('identity', { version: 1 }));
 allow('identity with a 120-character name', profile('identity', { version: 1, name: 'x'.repeat(120) }));
-const NO_TEXT_LIMIT = ["data.get(f, '').size() <= 120", 'true'];
-const NO_TEXT_TYPE = ["data.get(f, '') is string && ", ''];
 deny('identity with a 121-character name', profile('identity', { version: 1, name: 'x'.repeat(121) }), NO_TEXT_LIMIT);
 deny('identity with a list for a name', profile('identity', { version: 1, name: ['x'] }), NO_TEXT_TYPE);
 deny('identity with an unknown field', profile('identity', { ...identity, username: 'ana' }), ["return inData().keys().hasOnly(['version', 'name', 'createdAt', 'deletingAt'])\n            && ", 'return ']);

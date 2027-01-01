@@ -28,6 +28,7 @@ import {
 import { toast } from 'sonner';
 import { useActiveTraveler } from '@/hooks/use-active-traveler';
 import { signIn, DEFAULT_TRAVELER_NAME } from '@/lib/token-auth';
+import { personName, useTripPeople } from '@/lib/trip-people';
 import { itemMatchesAuthor, itemAuthors, type AuthorFilter } from '@/lib/author-filter';
 import { syncPriorNames } from '@/lib/prior-names-sync';
 import {
@@ -504,14 +505,23 @@ function TripAccessGroup() {
   const [left, setLeft] = useState(false);
   const online = useOnline();
   const { copy: copyToClipboard, error: uidCopyError } = useClipboardCopy();
+  const { traveler } = useActiveTraveler();
+  const { names } = useTripPeople();
 
   const loadMembers = async () => {
     const id = getTripId();
     if (!id) return;
     const { fetchTripMembers } = await import('@/lib/trips-remote');
     const read = await fetchTripMembers(id);
-    if (read.state === 'roster') setMembers(read.members);
-    else if (read.state === 'open') setMembers(null);
+    if (getTripId() !== id) return;
+    if (read.state === 'roster') {
+      setMembers(read.members);
+      void import('@/lib/people-remote')
+        .then(({ syncTripPeople }) => syncTripPeople(id))
+        .catch(() => {
+          /* the list falls back to short codes */
+        });
+    } else if (read.state === 'open') setMembers(null);
     else if (read.state === 'absent') setMembers('absent');
     else setMembers(undefined);
   };
@@ -587,7 +597,9 @@ function TripAccessGroup() {
       const { removeTripMember } = await import('@/lib/trips-remote');
       const result = await removeTripMember(tripKey, memberUid);
       if (result === 'ok') {
-        setStatus('Removed from the member list. That device can rejoin on its next open.');
+        setStatus(
+          "Removed from the member list. They can’t open this trip unless someone adds them back or they use an invite link.",
+        );
         await loadMembers();
       } else if (result === 'denied') {
         setError('Only the person who created this trip can remove a device.');
@@ -657,6 +669,18 @@ function TripAccessGroup() {
     typeof members === 'object' && members
       ? Object.values(members).filter((r) => r === 'owner').length
       : 0;
+
+  const nameOf = (id: string) => (id === uid ? personName(traveler?.name) : names.get(id)) || '';
+  const roster = typeof members === 'object' && members ? Object.entries(members) : [];
+  const people = roster.map(([memberUid, role]) => {
+    const name = nameOf(memberUid);
+    const code = memberUid.slice(0, 8);
+    // No name, or a name someone else here has too.
+    const showCode =
+      !name || roster.filter(([id]) => nameOf(id).toLowerCase() === name.toLowerCase()).length > 1;
+    const who = !name ? `device ${code}` : showCode ? `${name} (${code})` : name;
+    return { memberUid, role, name, code, showCode, who };
+  });
 
   return (
     <div className="flex flex-col gap-4" data-testid="settings-access-card">
@@ -759,19 +783,24 @@ function TripAccessGroup() {
               </p>
             ) : (
               <ul data-testid="settings-access-list" className="mt-3 flex flex-col gap-2">
-                {Object.entries(members).map(([memberUid, role]) => (
+                {people.map(({ memberUid, role, name, code, showCode, who }) => (
                   <li
                     key={memberUid}
                     data-testid="settings-access-row"
                     className="flex min-h-tap flex-wrap items-center gap-2 border-b-hair border-border py-2 last:border-b-0"
                   >
                     <span className="flex min-h-tap min-w-0 flex-1 flex-col justify-center px-2">
-                      <code className="truncate font-machine text-t-body text-ink-hi">
-                        {memberUid.slice(0, 8)}…
-                      </code>
+                      <span className="flex min-w-0 gap-2 text-t-body text-ink-hi">
+                        {name && (
+                          <span data-testid="settings-access-name" className="truncate">
+                            {name}
+                          </span>
+                        )}
+                        {showCode && <code className="shrink-0 font-machine">{code}…</code>}
+                      </span>
                       <span className="text-t-sm text-ink-mid">
                         {role === 'owner' ? 'Owner' : 'Member'}
-                        {memberUid === uid ? ' · this device' : ''}
+                        {memberUid === uid ? ' · You' : ''}
                       </span>
                     </span>
                     {myRole === 'owner' && role !== 'owner' && (
@@ -781,6 +810,7 @@ function TripAccessGroup() {
                             type="button"
                             disabled={busy || !online}
                             data-testid="settings-access-promote"
+                            aria-label={`Make owner: ${who}`}
                             className="btn btn--2 px-3"
                           >
                             Make owner
@@ -791,11 +821,12 @@ function TripAccessGroup() {
                           data-testid="settings-access-promote-dialog"
                         >
                           <AlertDialogHeader>
-                            <AlertDialogTitle>Make this device an owner?</AlertDialogTitle>
+                            <AlertDialogTitle>
+                              Make {name ? `${name} (${code})` : who} an owner?
+                            </AlertDialogTitle>
                             <AlertDialogDescription className="text-t-body text-ink-mid">
-                              Device {memberUid.slice(0, 8)}&hellip; will be able to remove devices,
-                              manage invites and make other owners, the same as you. You stay an owner
-                              until you step down.
+                              They will be able to remove devices, manage invites and make other
+                              owners, the same as you. You stay an owner until you step down.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
@@ -858,7 +889,7 @@ function TripAccessGroup() {
                             type="button"
                             disabled={busy || !online}
                             data-testid="settings-access-remove"
-                            aria-label={`Remove device ${memberUid.slice(0, 8)}`}
+                            aria-label={`Remove ${who}`}
                             className="btn btn--2 btn--danger min-w-tap px-0"
                           >
                             <X className="h-4 w-4" aria-hidden="true" />
@@ -869,11 +900,10 @@ function TripAccessGroup() {
                           data-testid="settings-access-remove-dialog"
                         >
                           <AlertDialogHeader>
-                            <AlertDialogTitle>Remove this device?</AlertDialogTitle>
+                            <AlertDialogTitle>Remove {who}?</AlertDialogTitle>
                             <AlertDialogDescription className="text-t-body text-ink-mid">
-                              This removes device {memberUid.slice(0, 8)}&hellip; from the member
-                              list. If that device still has this trip open, it can rejoin on its
-                              next load &mdash; to fully cut it off, start a new trip instead.
+                              This takes them off the member list. They can&#39;t open this trip again
+                              unless someone adds them back or they use an invite link.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
@@ -885,7 +915,7 @@ function TripAccessGroup() {
                               onClick={() => remove(memberUid)}
                               className="btn btn--danger"
                             >
-                              Remove device
+                              Remove
                             </AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>

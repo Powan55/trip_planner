@@ -339,7 +339,7 @@ export function runTripMetaSelfHeal(): () => void {
  * trip has one and this device is not in it. A trip with no usable roster is left alone — #477:
  * self-enrolling as `owner` there handed a forwarded `?trip=` link to whoever tapped it first. It
  * costs one server read on every load after the first, and nothing else — the already-enrolled
- * and no-roster branches both write nothing.
+ * and no-roster branches both write nothing. `syncTripPeople` runs after it, once the join is in.
  *
  * Gated exactly like the domain sync effects: configured build ∧ a remote trip id (`getTripId()`,
  * so a shared default pack enrols too; D-595) ∧ an identified traveler. A guest never enrols, and
@@ -376,6 +376,8 @@ export function runTripMembership(): () => void {
 
   void import('@/lib/trips-remote')
     .then(({ ensureMembership }) => ensureMembership(tripId))
+    .then(() => import('@/lib/people-remote'))
+    .then(({ syncTripPeople }) => syncTripPeople(tripId))
     .catch((err) => {
       console.warn('[itinerary-provider] membership enrolment unavailable:', err);
     });

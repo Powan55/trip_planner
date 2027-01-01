@@ -18,6 +18,7 @@ import { overlayPanelMotion } from '@/lib/motion';
 import { expenseCurrency, type Expense } from '@/core/budget/expenses';
 import { useActiveTraveler } from '@/hooks/use-active-traveler';
 import { rosterForActiveTrip, rosterAccent } from '@/lib/token-auth';
+import { useTripPeople } from '@/lib/trip-people';
 import { useModalKeys } from '@/hooks/use-modal-keys';
 
 /**
@@ -63,10 +64,16 @@ export default function ExpenseDialog({
   const { traveler } = useActiveTraveler();
   const isEdit = expense != null;
   // The split roster for the ACTIVE trip: fixed TRAVELERS on the default pack,
-  // derived from expense history + self on a custom trip. The "me" default for the payer is the
-  // active traveler, else the first roster name (the /plan gate means an active traveler is the
+  // derived from self, expense history and the trip's members on a custom trip.
+  // The "me" default for the payer is the active traveler, else the first roster name (the /plan gate means an active traveler is the
   // norm; a custom trip with no history + no traveler yields an empty roster and no split UI).
-  const allNames = rosterForActiveTrip(expenses);
+  const { me, names } = useTripPeople();
+  const others = [...names].filter(([uid, name]) => uid !== me && name).map(([, name]) => name);
+  const allNames = rosterForActiveTrip(expenses, others);
+  const onTrip = [traveler?.name ?? '', ...others].map((n) => n.toLowerCase());
+  const sharedNames = allNames
+    .map((name) => ({ name, count: onTrip.filter((n) => n === name.toLowerCase()).length }))
+    .filter(({ count }) => count > 1);
   const meName = traveler?.name ?? allNames[0] ?? '';
 
   // Portal mount guard: `createPortal(…, document.body)` must not run during the
@@ -92,7 +99,9 @@ export default function ExpenseDialog({
   // to everyone (an even split among the whole roster). Enabling with ≥1 member writes paidBy+split.
   const [splitOn, setSplitOn] = useState<boolean>(false);
   const [paidBy, setPaidBy] = useState<string>(meName);
-  const [splitMembers, setSplitMembers] = useState<string[]>(allNames);
+  // null = not touched, so names that load after the dialog opened still count as everyone.
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const splitMembers = picked ?? allNames;
 
   // Re-seed the form whenever the dialog (re)opens, so a reused instance never shows stale values.
   useEffect(() => {
@@ -106,7 +115,7 @@ export default function ExpenseDialog({
       const hasSplit = Array.isArray(expense.split) && expense.split.length > 0;
       setSplitOn(hasSplit);
       setPaidBy(expense.paidBy ?? meName);
-      setSplitMembers(hasSplit ? expense.split! : allNames);
+      setPicked(hasSplit ? expense.split! : null);
     } else {
       setAmount('');
       setLeg(presetLeg);
@@ -114,15 +123,16 @@ export default function ExpenseDialog({
       setNote('');
       setSplitOn(false);
       setPaidBy(meName);
-      setSplitMembers(allNames);
+      setPicked(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, expense?.id, presetLeg]);
 
   const toggleMember = (name: string) => {
-    setSplitMembers((prev) =>
-      prev.includes(name) ? prev.filter((m) => m !== name) : [...prev, name],
-    );
+    setPicked((prev) => {
+      const cur = prev ?? allNames;
+      return cur.includes(name) ? cur.filter((m) => m !== name) : [...cur, name];
+    });
   };
 
   // Stable ids for label/aria wiring.
@@ -393,6 +403,11 @@ export default function ExpenseDialog({
 
               {splitOn && (
                 <div className="flex flex-col gap-3 px-3 pb-3 pt-1" data-testid="expense-split-panel">
+                  {sharedNames.map(({ name, count }) => (
+                    <p key={name} data-testid="expense-same-name" className="text-t-sm text-ink-mid">
+                      {`${count === 2 ? 'Two' : count} people here are called ${name}. Their costs are counted together.`}
+                    </p>
+                  ))}
                   {/* Payer */}
                   <div>
                     <span id={`${baseId}-payer-label`} className="pr pr--lo mb-1 block">Paid by</span>

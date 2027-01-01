@@ -136,15 +136,16 @@ export function rosterAccent(name: string): string {
  * Custom trip → the distinct union, in first-seen order, of the current traveler's name ("me",
  * listed FIRST so a zero-expense custom trip still offers self to create the first split) and
  * every name that appears in the trip's expense history: each expense's `paidBy`, its `split[]`
- * members, and `createdBy`. De-dupe is case-insensitive (first-seen casing wins), matching the
- * presence bar's name-collapse. No active traveler on a custom trip with no expenses ⇒
- * an empty roster — the same honest degrade the default trip's split UI has always shown
+ * members, and `createdBy`, then `members`, the names of the other people on the trip. They come
+ * last so a name already in the ledger keeps the casing its money is keyed by. De-dupe is
+ * case-insensitive (first-seen casing wins), matching the presence bar's name-collapse.
+ * No active traveler on a custom trip with no expenses ⇒ an empty roster — the same honest degrade the default trip's split UI has always shown
  * (no new UI); the /plan gate makes a signed-in traveler the norm.
  *
  * Reads `isDefaultTrip()` + `getActiveTraveler()` (the gateway pointer + identity slot) — callers
  * already sit behind the client-only expense surfaces, and SSR resolves the default pack.
  */
-export function rosterForActiveTrip(expenses: readonly Expense[]): string[] {
+export function rosterForActiveTrip(expenses: readonly Expense[], members: readonly string[] = []): string[] {
   if (isDefaultTrip()) return TRAVELERS.map((t) => t.name);
 
   const seen = new Set<string>();
@@ -164,6 +165,7 @@ export function rosterForActiveTrip(expenses: readonly Expense[]): string[] {
     if (Array.isArray(e.split)) for (const m of e.split) add(m);
     add(e.createdBy);
   }
+  members.forEach(add);
   return roster;
 }
 
