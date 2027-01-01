@@ -421,14 +421,14 @@ export default function LandingPage({
         className="-mx-6 mt-12 sm:-mx-8"
       >
         <div className="sec mx-auto max-w-[1200px] px-gut">
-          <h2 id="landing-token-heading">Trips move as a token</h2>
-          <span className="sub">Token or invite</span>
+          <h2 id="landing-token-heading">Trips move by invite link</h2>
+          <span className="sub">One link per person</span>
         </div>
         <div className="mx-auto max-w-[1200px] px-gut">
           <p className="max-w-[64ch] text-t-body leading-relaxed text-ink-mid">
-            A trip has one string attached to it, and you send it the way you already talk to each
-            other &mdash; or send a one-use invite link instead. Your account and a trip&rsquo;s token do
-            two different jobs, and they are never the same thing.
+            Send each person their own invite link, the way you already talk to each other. It works
+            once, for 7 days. Your account and an invite link do two different jobs, and they are
+            never the same thing.
           </p>
         </div>
         <ul className="list mt-4">

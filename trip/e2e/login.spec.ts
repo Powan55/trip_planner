@@ -170,10 +170,10 @@ test.describe('the logged-out landing', () => {
     // accessible description — a screen-reader user gets it as part of the control.
     const join = page.getByTestId('landing-cta-join');
     const noteId = await join.getAttribute('aria-describedby');
-    expect(noteId, 'the shared-trip CTA must describe where the Trip Token goes').toBeTruthy();
+    expect(noteId, 'the shared-trip CTA must describe where the invite link goes').toBeTruthy();
     const note = page.locator(`#${noteId}`);
     await expect(note).toBeVisible();
-    await expect(note).toContainText('Trip Token');
+    await expect(note).toContainText('invite link');
     await expect(note).toContainText('Trips page');
 
     await join.click();
