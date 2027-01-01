@@ -1,5 +1,4 @@
 import { anonTest as test, expect } from './fixtures';
-import { SHARED_TRIP_USERNAMES } from '../core/trips/shared-trip';
 
 /**
  * #674 — Trip access is gated on `isRemoteConfigured()` (a build-time read of
@@ -14,17 +13,20 @@ import { SHARED_TRIP_USERNAMES } from '../core/trips/shared-trip';
 test.describe('#674 settings — Trip access on a Firebase-configured build', { tag: '@firebase' }, () => {
   test.skip(!process.env.E2E_FIREBASE, 'needs the Firebase-configured CI build');
 
-  test('renders and opens; has no sync switch and shows the access code', async ({ page }) => {
+  test('renders, has no sync switch, and opens the invite view', async ({ page }) => {
     await page.route(
       /googleapis\.com|firebaseapp\.com|gstatic\.com\/firebasejs/,
       (route) => route.abort(),
     );
-    await page.addInitScript((name) => {
-      window.localStorage.setItem('tripPlannerToken', name);
-      window.localStorage.setItem('tripPlannerUserName', name);
+    await page.addInitScript((id) => {
+      window.localStorage.setItem('tripPlannerToken', 'Alex');
+      window.localStorage.setItem('tripPlannerUserName', 'Alex');
+      window.localStorage.setItem('tripPlannerActiveTrip', id);
+      window.localStorage.setItem('tripPlannerKnownTrips', JSON.stringify([{ id, name: 'Lisbon', joinedAt: 1 }]));
+      window.localStorage.setItem('nepal_japan_trips_created_here', JSON.stringify([id]));
       window.localStorage.setItem('nepal_japan_first_run_tour_seen', '1');
       window.localStorage.setItem('nepal_japan_install_hint_dismissed', '1');
-    }, SHARED_TRIP_USERNAMES[0]);
+    }, '11111111-2222-4333-8444-555566667777');
     await page.goto('/settings/', { waitUntil: 'load' });
     await expect(page.getByTestId('settings-panel')).toBeVisible({ timeout: 15_000 });
 
@@ -33,6 +35,11 @@ test.describe('#674 settings — Trip access on a Firebase-configured build', { 
     await group.getByTestId('settings-group-access-toggle').click();
 
     await expect(page.getByTestId('settings-sync-toggle')).toHaveCount(0);
-    await expect(page.getByTestId('settings-access-uid')).toBeVisible();
+    const invite = page.getByRole('button', { name: 'Invite someone to Lisbon' });
+    await invite.click();
+    await expect(page.getByTestId('trip-members-sheet')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('trip-members-sheet')).toHaveCount(0);
+    await expect(invite).toBeFocused();
   });
 });

@@ -83,7 +83,6 @@ describe('settings Trip group, default pack note', () => {
     gate.configured = configured;
     gate.shareId = shareId;
     await mount(<TripGroup />);
-    expect(text('settings-trip-key-default').toLowerCase()).toMatch(noteCopy);
-    expect(document.querySelector('[data-testid="settings-trip-key"]')).toBeNull();
+    expect(text('settings-trip-default-note').toLowerCase()).toMatch(noteCopy);
   });
 });

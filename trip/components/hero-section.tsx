@@ -24,6 +24,7 @@ import { useEnterTravelMode } from '@/hooks/use-travel-mode';
 import { haptic } from '@/lib/haptics';
 import { crossedIntoComplete } from '@/lib/celebration';
 import CelebrationBurst from '@/components/celebration-burst';
+import TripInviteButton from '@/components/trip-invite-button';
 
 // Zero-valued calendar units are dropped here, so it never reads "29 days, 0 weeks".
 const COUNTDOWN_DATE_UNITS = [
@@ -155,6 +156,7 @@ export default function HeroSection() {
   const customMeta = custom ? getKnownTrip(getActiveTripId()) : undefined;
   const customVibe = custom ? vibeFor(customMeta?.config?.vibe) : undefined;
   const customName = customMeta?.name ?? 'Your Trip';
+  const invite = customMeta && <TripInviteButton trip={customMeta} testId="hero-invite" />;
   const customDestinations = customMeta?.config?.destinations?.join(' × ') ?? '';
 
   // The CSS/SVG art only shows when there's no photo: custom trips, or a failed load.
@@ -388,7 +390,7 @@ export default function HeroSection() {
               <p className="pr pr--l pr--lo">{formatDateLong(todayInTrip.date)}</p>
             </div>
             {/* In-trip, the one action is Travel Mode. */}
-            <div data-testid="home-intrip-travel-card" className="mt-5 flex justify-center">
+            <div data-testid="home-intrip-travel-card" className="mt-5 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={() => enterTravel()}
@@ -398,6 +400,7 @@ export default function HeroSection() {
                 <Compass className="w-4 h-4" />
                 Open Travel Mode
               </button>
+              {invite}
             </div>
           </m.div>
         ) : postTrip ? (
@@ -466,11 +469,12 @@ export default function HeroSection() {
 
         {/* One primary action outside the trip; in-trip the card above has it. */}
         {!todayInTrip && (
-          <m.div variants={reveal} className="flex justify-center">
+          <m.div variants={reveal} className="flex flex-wrap justify-center gap-3">
             <Link href="/plan/" className="btn px-6">
               <Calendar className="w-4 h-4" />
               Open Planner
             </Link>
+            {invite}
           </m.div>
         )}
       </m.div>

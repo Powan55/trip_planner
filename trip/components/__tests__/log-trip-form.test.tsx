@@ -457,7 +457,7 @@ describe('an entry nobody opened', () => {
 
     await load();
     expect(row('Peru').textContent).toContain('2015 · Peru');
-    expect(labelled('Copy share link for Peru')).not.toBeNull();
+    expect(labelled('Invite someone to Peru')).not.toBeNull();
     await click(labelled('Note for Peru'));
     expect(document.activeElement?.textContent).toBe('Note for Peru');
     expect(box()).toBeNull();

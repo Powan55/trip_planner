@@ -74,6 +74,7 @@ vi.mock('firebase/firestore', () => ({
   persistentLocalCache: () => ({}),
   doc: (_db: unknown, ...segs: string[]) => ({ __type: 'doc', path: segs.join('/') }),
   serverTimestamp: () => '<server-timestamp>',
+  deleteField: () => '<delete-field>',
   setDoc: async (ref: { path: string }, data: DocData) => {
     if (fake.denied.has(ref.path)) throw permissionDenied();
     fake.writes.push({ op: 'set', path: ref.path, data });
@@ -93,6 +94,11 @@ vi.mock('firebase/firestore', () => ({
     const data = fake.docs.get(ref.path);
     return { exists: () => data !== undefined, data: () => data };
   },
+  getDocFromCache: async (ref: { path: string }) => {
+    const data = fake.docs.get(ref.path);
+    if (!data) throw Object.assign(new Error('not cached'), { code: 'unavailable' });
+    return { exists: () => true, data: () => data };
+  },
   getDocFromServer: async (ref: { path: string }) => {
     fake.serverReads += 1;
     fake.serverReadPaths.push(ref.path);
@@ -109,6 +115,8 @@ import {
   ensureKnownTripMemberships,
   fetchTripMembers,
   fetchTripMeta,
+  setTripMemberRole,
+  cachedTripRole,
   TRIP_ACCESS_PENDING_EVENT,
 } from '@/lib/trips-remote';
 import { startPresence, stopPresence, HEARTBEAT_MS } from '@/lib/presence';
@@ -289,10 +297,10 @@ describe('fetchTripMembers separates "no roster" from "could not find out" (#477
     warn.mockRestore();
   });
 
-  it('a REFUSED read answers unknown too (a gated trip this device is not in)', async () => {
+  it('a REFUSED read answers denied (a gated trip this person is not in)', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     fake.denied.add(TRIP_PATH);
-    expect(await fetchTripMembers(TRIP)).toEqual({ state: 'unknown' });
+    expect(await fetchTripMembers(TRIP)).toEqual({ state: 'denied' });
     warn.mockRestore();
   });
 
@@ -323,6 +331,31 @@ describe('fetchTripMembers separates "no roster" from "could not find out" (#477
     fake.docs.set(TRIP_PATH, doc);
     expect(await fetchTripMembers(TRIP)).toEqual({ state: 'open' });
     expect(fake.serverReads).toBe(1);
+  });
+});
+
+// #1304: the view opens from any row on /trips/, also while the sample or another trip is open.
+describe.each([['the sample', ''], ['another trip', 'trip-other']])('members while %s is open', (_label, open) => {
+  beforeEach(() => {
+    gate.tripId = open;
+  });
+
+  it('are read from the trip that was asked for', async () => {
+    fake.docs.set(TRIP_PATH, { members: { [UID]: 'owner', pal: 'member' } });
+    expect(await fetchTripMembers(TRIP)).toEqual({ state: 'roster', members: { [UID]: 'owner', pal: 'member' } });
+    expect(fake.serverReadPaths).toEqual([TRIP_PATH]);
+  });
+
+  it('are written to the trip that was asked for', async () => {
+    expect(await setTripMemberRole(TRIP, 'pal', 'owner')).toBe('ok');
+    expect(fake.writes).toEqual([{ op: 'update', path: TRIP_PATH, data: { 'members.pal': 'owner' } }]);
+  });
+
+  it('give this person’s role from the device alone', async () => {
+    expect(await cachedTripRole(TRIP)).toBeUndefined();
+    fake.docs.set(TRIP_PATH, { members: { [UID]: 'member', pal: 'owner' } });
+    expect(await cachedTripRole(TRIP)).toBe('member');
+    expect(fake.serverReads).toBe(0);
   });
 });
 

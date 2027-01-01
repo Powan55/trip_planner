@@ -31,9 +31,7 @@ import type { Page } from '@playwright/test';
  * ── SWITCH-BACK-TO-DEFAULT (FIXED) ──────────────────────────────────────────────
  * The Settings Trip group now shows a "Switch to my main trip" button whenever the active pack is
  * non-default (`settings-trip-switch-main`); it writes `setActiveTripId(DEFAULT_TRIP_ID)` + reloads,
- * landing back on the grandfathered pack regardless of what the displayed (possibly-secret) Trip Key
- * is. The packing round-trip below returns via that button (not the Join-paste workaround the original
- * net had to use). The itinerary round-trip keeps the Join-paste path for continuity of coverage.
+ * landing back on the grandfathered pack. Both round trips below return via that button.
  */
 
 const ITINERARY_KEY = 'nepal_japan_itinerary';
@@ -109,23 +107,20 @@ async function openTripGroup(page: Page) {
 }
 
 /**
- * Switch this browser onto a fresh, never-seen UUID pack from the ALREADY-OPEN Settings Trip group.
+ * Switch this browser onto a fresh, never-seen UUID pack by confirming a `?trip=` link.
  *
- * A later change deleted Settings' own "Create new trip" card (two create paths with different guarantees —
- * `/trips/` is the one that names the trip and pushes its meta). Add-by-Trip-Token is the
- * behaviour-preserving substitute for THIS net, and deliberately so: it calls the same `joinTrip(id)`
- * primitive with no trip config. Since SB-6 (A-2 fix), joining a never-before-seen id no longer falls
+ * It calls the `joinTrip(id)` primitive with no trip config, which is the point. Since SB-6 (A-2 fix), joining a never-before-seen id no longer falls
  * back to the Nepal×Japan template — it resolves to `placeholderTripConfig`, a single-day pack (leg
  * id `'main'`, `start=end=today`, city `'Somewhere'`). Assertions against this fresh pack must resolve
  * its one day dynamically rather than assume `calendar-day-2026-12-11` is present. Driving `/trips/`'s
  * create instead would mint a CUSTOM-dated trip and silently stop testing isolation against the seeded
  * content. Returns the new pack's token.
  */
-async function createPackViaSettings(page: Page): Promise<string> {
+async function joinFreshPack(page: Page): Promise<string> {
   const id = crypto.randomUUID();
-  await page.getByTestId('settings-trip-join-input').fill(id);
-  await page.getByTestId('settings-trip-join-submit').click();
-  await expect(page.getByTestId('settings-panel')).toBeVisible({ timeout: 15_000 });
+  await page.goto(`/?trip=${id}`, { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('trip-join-confirm').click({ timeout: 15_000 });
+  await page.waitForURL(/^https?:\/\/[^/]+\/$/, { timeout: 15_000 });
   return id;
 }
 
@@ -155,9 +150,8 @@ test.describe('itinerary isolation across a real Create/Join round-trip', () => 
     expect(defaultItineraryBefore).toContain('DEFAULT-PACK-ITEM');
     expect(await readKey(page, ACTIVE_TRIP_KEY)).toBeNull(); // default pack → no pointer
 
-    // ── Move onto a fresh pack via the REAL Settings UI (paste a new token → pointer → reload). ──
-    await openTripGroup(page);
-    await createPackViaSettings(page);
+    // ── Move onto a fresh pack via a real link (confirm → pointer → reload). ──
+    await joinFreshPack(page);
     const newToken = await readKey(page, ACTIVE_TRIP_KEY);
     expect(newToken).toMatch(/^[0-9a-f-]{36}$/);
 
@@ -178,10 +172,9 @@ test.describe('itinerary isolation across a real Create/Join round-trip', () => 
     expect(defaultDuringNewPack).toBe(defaultItineraryBefore); // legacy key still pristine
     expect(defaultDuringNewPack).not.toContain('NEWPACK-ITEM');
 
-    // ── Switch back to the default pack via the real Join UI (paste the default local id). ──
+    // ── Switch back to the default pack via the real button. ──
     await openTripGroup(page);
-    await page.getByTestId('settings-trip-join-input').fill(DEFAULT_ID);
-    await page.getByTestId('settings-trip-join-submit').click();
+    await page.getByTestId('settings-trip-switch-main').click();
     await expect(page.getByTestId('settings-panel')).toBeVisible({ timeout: 15_000 });
     expect(await readKey(page, ACTIVE_TRIP_KEY)).toBe(DEFAULT_ID); // resolves to the grandfathered pack
 
@@ -215,9 +208,8 @@ test.describe('packing (2nd domain) isolation + switch-back-via-button round-tri
     expect(defaultPackingBefore).not.toBeNull();
     expect(await readKey(page, ACTIVE_TRIP_KEY)).toBeNull(); // default pack → no pointer
 
-    // ── Move onto a fresh pack via the real Settings UI. ──
-    await openTripGroup(page);
-    await createPackViaSettings(page);
+    // ── Move onto a fresh pack via a real link. ──
+    await joinFreshPack(page);
     const newToken = await readKey(page, ACTIVE_TRIP_KEY);
     expect(newToken).toMatch(/^[0-9a-f-]{36}$/);
     // The switch left the default packing key pristine.
@@ -310,8 +302,7 @@ test.describe('full localStorage key classification on a non-default pack', () =
     await gotoSettled(page, '/plan/');
     await addItineraryItem(page, 'CLASSIFY-DEFAULT');
 
-    await openTripGroup(page);
-    await createPackViaSettings(page);
+    await joinFreshPack(page);
     const token = await readKey(page, ACTIVE_TRIP_KEY);
     expect(token).toMatch(/^[0-9a-f-]{36}$/);
 

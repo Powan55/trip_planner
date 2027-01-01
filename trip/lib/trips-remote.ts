@@ -43,7 +43,7 @@ import {
   markTripMetaDenied,
 } from '@/core/sync/read-denied';
 import { DEFAULT_TRAVELER_NAME } from './token-auth';
-import { isRemoteConfigured, isTripRemoteConfigured } from './firebase-config';
+import { isRemoteConfigured } from './firebase-config';
 import { getRemote, isPermissionDenied } from './firebase-remote';
 import { SHARED_TRIP_ID } from './shared-trip';
 
@@ -487,12 +487,14 @@ export type TripRosterRead =
   | { state: 'open' }
   /** A read that SUCCEEDED and found no trip doc: the creator's first sync has not landed (#501). */
   | { state: 'absent' }
-  /** Nothing was established — dormant, offline, unreachable, or refused. */
+  /** The rules refused the read: this person is not on the roster. */
+  | { state: 'denied' }
+  /** Nothing was established — dormant, offline or unreachable. */
   | { state: 'unknown' };
 
-/** The trip's roster. Any failure is `{ state: 'unknown' }`. */
+/** The roster of any trip, open or not. */
 export async function fetchTripMembers(tripId: string): Promise<TripRosterRead> {
-  if (!isTripRemoteConfigured() || !isSafeTripSegment(tripId)) return { state: 'unknown' };
+  if (!isRemoteConfigured() || !isSafeTripSegment(tripId)) return { state: 'unknown' };
   try {
     const { db, fs } = await getRemote();
     const { doc, getDocFromServer } = fs;
@@ -504,17 +506,24 @@ export async function fetchTripMembers(tripId: string): Promise<TripRosterRead> 
     return members ? { state: 'roster', members } : { state: 'open' };
   } catch (err) {
     console.warn('[trips-remote] members fetch failed:', err);
-    return { state: 'unknown' };
+    return { state: isPermissionDenied(err) ? 'denied' : 'unknown' };
+  }
+}
+
+/** This person's role as this device last read it, without asking the server. */
+export async function cachedTripRole(tripId: string): Promise<TripRole | undefined> {
+  if (!isRemoteConfigured() || !isSafeTripSegment(tripId)) return undefined;
+  try {
+    const { db, fs, uid } = await getRemote();
+    const snap = await fs.getDocFromCache(fs.doc(db, 'trips', tripId));
+    return readMembers(snap.data())?.[uid] as TripRole | undefined;
+  } catch {
+    return undefined; // never read on this device
   }
 }
 
 /** What a roster write did. `denied` is the rules refusing it, which the UI must explain. */
 export type MemberWriteResult = 'ok' | 'denied' | 'failed';
-
-/** Any member may add another device, always as 'member' (D-642). */
-export async function addTripMember(tripId: string, uid: string): Promise<MemberWriteResult> {
-  return writeMemberField(tripId, uid, 'member');
-}
 
 /** Owner only; the rules enforce it too. */
 export async function removeTripMember(tripId: string, uid: string): Promise<MemberWriteResult> {
@@ -563,7 +572,7 @@ async function writeMemberField(
   uid: string,
   role: TripRole | null,
 ): Promise<MemberWriteResult> {
-  if (!isTripRemoteConfigured() || !isSafeTripSegment(tripId) || !uid) return 'failed';
+  if (!isRemoteConfigured() || !isSafeTripSegment(tripId) || !uid) return 'failed';
   if (!FIREBASE_UID_RE.test(uid)) return 'failed';
   try {
     const { db, fs } = await getRemote();

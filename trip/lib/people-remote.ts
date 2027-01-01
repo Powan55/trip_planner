@@ -3,7 +3,8 @@
 
 'use client';
 
-import { getTripId, isTripRemoteConfigured } from './firebase-config';
+import { isSafeTripSegment } from '@/core/storage/gateway';
+import { getTripId, isRemoteConfigured } from './firebase-config';
 import { getRemote, type RemoteHandle } from './firebase-remote';
 import { DEFAULT_TRAVELER_NAME, getActiveTraveler } from './token-auth';
 import { getTripPeople, personName, setTripPeople } from './trip-people';
@@ -32,19 +33,20 @@ export async function shareOwnName({ db, fs, uid }: RemoteHandle, tripId: string
 let last: Promise<void> = Promise.resolve();
 
 /**
- * Load the members' names for the open trip and store this person's own if it is missing or changed.
+ * Load the members' names for a trip and store this person's own if it is missing or changed.
  * Runs one at a time, and lists the names again only while someone on the roster has none.
  * Never rejects.
  */
 export function syncTripPeople(tripId: string): Promise<void> {
-  return (last = last.then(() => sync(tripId)));
+  const wasOpen = getTripId() === tripId;
+  return (last = last.then(() => sync(tripId, wasOpen)));
 }
 
-async function sync(tripId: string): Promise<void> {
+async function sync(tripId: string, wasOpen: boolean): Promise<void> {
   // Signed out or switched trips: show and write nothing more. Checked after every await (#1302).
-  const gone = () => getTripId() !== tripId || !getActiveTraveler();
+  const gone = () => (wasOpen && getTripId() !== tripId) || !getActiveTraveler();
   try {
-    if (!isTripRemoteConfigured() || gone()) return;
+    if (!isRemoteConfigured() || !isSafeTripSegment(tripId) || gone()) return;
     const remote = await getRemote();
     if (gone()) return;
     const { db, fs, uid } = remote;
@@ -56,7 +58,7 @@ async function sync(tripId: string): Promise<void> {
     const ids = Object.keys(readMembers(trip.data()) ?? {});
     if (!ids.includes(uid)) return;
 
-    let stored: ReadonlyMap<string, unknown> = getTripPeople().names;
+    let stored: ReadonlyMap<string, unknown> = getTripPeople(tripId).names;
     if (ids.some((id) => !stored.get(id))) {
       const snap = await fs.getDocs(fs.query(fs.collection(db, 'trips', tripId, 'people'), fs.limit(PEOPLE_MAX)));
       if (gone()) return;
