@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { LogOut, Search } from 'lucide-react';
 import { navItemsForActiveTrip, primaryItemsForActiveTrip, type NavItem } from '@/lib/nav-items';
 import SignOutConfirm from '@/components/sign-out-confirm';
+import { isDemo } from '@/core/storage/gateway';
 import { useViewTransition } from '@/hooks/use-view-transition';
 import { openPalette } from '@/lib/palette-open';
 
@@ -122,7 +123,7 @@ export default function MoreList() {
             .map((href) => byHref.get(href))
             .filter((i): i is NavItem => Boolean(i));
           if (items.length === 0) return null; // empty group hidden
-          const isAccount = group.title === 'Account';
+          const isAccount = group.title === 'Account' && !isDemo();
           const headingId = `more-group-${group.title.toLowerCase().replace(/[^a-z]+/g, '-')}`;
           const count = items.length + (isAccount ? 1 : 0);
           return (

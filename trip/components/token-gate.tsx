@@ -29,6 +29,7 @@ import LandingPage from '@/components/landing-page';
 import LegalLinks from '@/components/legal-links';
 import OptimizedImage from '@/components/optimized-image';
 import { useDialogOpenFlag } from '@/hooks/use-dialog-open-flag';
+import { useStartDemo } from '@/hooks/use-start-demo';
 import type { AccountUpgrade } from '@/lib/firebase-remote';
 
 /**
@@ -315,6 +316,7 @@ function TokenGateWall({
   /** Signed in, but the invite was refused or unreachable; the wall offers retry / continue. */
   const [inviteStuck, setInviteStuck] = useState(false);
   const inviteActionRef = useRef<HTMLButtonElement>(null);
+  const demo = useStartDemo();
 
   /** The signed-in user the claim step is finishing; a `minted` fresh id is kept so a retry reuses it. */
   const claimRef = useRef<{ uid: string; username: string; minted?: string } | null>(
@@ -744,6 +746,8 @@ function TokenGateWall({
             // as a sibling. Nothing focusable goes in here: it renders above the log-in CTA, which
             // must stay the first enabled button in the panel.
             notice={invite}
+            onDemo={demo.start}
+            demoState={demo.state}
             onCreate={() => {
               setMode('create');
               setView('auth');

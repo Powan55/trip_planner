@@ -6,6 +6,7 @@ import { usePhotos } from '@/hooks/use-photos';
 import { usePhotoObjectUrl } from '@/hooks/use-photo-object-url';
 import PhotoLightbox from '@/components/photo-lightbox';
 import type { PhotoMeta, PhotoOwner } from '@/core/photos/model';
+import { isDemo } from '@/core/storage/gateway';
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogFooter,
   AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel,
@@ -119,6 +120,9 @@ export default function PhotoAttach({
       if (result.reason === 'decode') setPending(null);
     }
   };
+
+  // Photo files have no per-tab store.
+  if (isDemo()) return null;
 
   return (
     <section data-testid="photo-attach" aria-label={regionLabel ?? heading} className="mt-4">
