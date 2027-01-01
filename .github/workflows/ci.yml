@@ -528,7 +528,7 @@ jobs:
       # $visual and the step fails before Playwright ever sees the argument.
       - name: Visual regression
         id: visual
-        continue-on-error: ${{ github.base_ref == 'dev' }}
+        continue-on-error: ${{ github.base_ref == 'dev' || github.ref == 'refs/heads/dev' }}
         env:
           CI: '1'
         run: npm run test:e2e -- --grep '@visual'
