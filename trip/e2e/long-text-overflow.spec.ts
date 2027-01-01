@@ -81,17 +81,17 @@ test.describe('#755 long unbroken text stays inside the viewport', () => {
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 
-  test('/plan/ expense row wraps a long note', async ({ page }) => {
+  test('/money/ expense row wraps a long note', async ({ page }) => {
     await seed(page, false);
-    await page.goto(`/plan/?today=${DAY}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/money/?today=${DAY}`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('budget-view-tab-expenses').click();
     await expect(page.getByTestId('expense-item-lt-e-note')).toBeVisible();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 
-  test('/packing/ with a long custom item', async ({ page }) => {
+  test('/lists/ with a long custom item', async ({ page }) => {
     await seed(page, false);
-    await page.goto('/packing/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/lists/', { waitUntil: 'domcontentloaded' });
     const input = page.getByTestId('packing-add-input');
     await input.fill(URL89);
     await input.press('Enter');

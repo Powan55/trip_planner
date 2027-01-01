@@ -1,8 +1,8 @@
 'use client';
 
 // (Next 15 migration): see app/nepal/sections.tsx — same reason. The
-// planner/budget islands keep their ssr:false + sized loading skeletons;
-// they read/write localStorage so have no server render. (A4): the BackupRestore
+// planner island keeps its ssr:false + sized loading skeleton;
+// the islands here read/write localStorage so have no server render. (A4): the BackupRestore
 // island was removed from here (and from page.tsx) — backup now lives only in Settings
 // (components/settings-panel.tsx Data group, where it was already mounted).
 import dynamic from 'next/dynamic';
@@ -36,10 +36,6 @@ const ActivityFeed = dynamic(() => import('@/components/activity-feed'), { ssr: 
 export function PlanActivity() {
   return <LazyVisible component={ActivityFeed} minHeight="0px" />;
 }
-export const BudgetPanel = dynamic(() => import('@/components/budget-panel'), {
-  ssr: false,
-  loading: () => <SectionSkeleton height="28rem" count={2} contentClassName="max-w-5xl" />,
-});
 
 // Issue #223 — the paper fallback. `ssr: false` for the same reason as the planner above: it
 // reads the itinerary store, i.e. localStorage, so a server render would emit the seed pack and

@@ -207,7 +207,7 @@ test.describe('custom trip: expense split roster is derived, not the hardcoded N
     });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize(DESKTOP);
-    await goto(page, '/plan/');
+    await goto(page, '/money/');
 
     // Open the fast-log dialog and expand the split panel.
     await expect(page.getByTestId('budget-panel')).toBeVisible({ timeout: 15_000 });

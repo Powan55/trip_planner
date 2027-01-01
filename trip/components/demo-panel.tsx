@@ -58,7 +58,7 @@ export default function DemoPanel() {
           </p>
         )}
         <p className="mt-4 max-w-2xl text-t-body text-ink-mid">
-          Want to plan your own? Leave the demo and create an account.
+          Want to plan your own? Leave the demo and create a trip.
         </p>
       </div>
     </section>

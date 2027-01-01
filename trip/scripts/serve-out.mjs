@@ -17,6 +17,7 @@
  * /map/ -> out/map/index.html
  * /_next/... -> out/_next/... (literal asset file, exact path)
  * /images/... -> out/images/... (literal asset file, exact path)
+ * a path listed in out/_redirects -> that redirect, query kept
  * anything else with a matching literal file -> served as-is
  * anything else -> 404
  *
@@ -141,7 +142,26 @@ function resolveFile(pathname) {
   return resolved;
 }
 
+const REDIRECTS_FILE = path.join(OUT_DIR, '_redirects');
+const REDIRECTS = new Map(
+  (fs.existsSync(REDIRECTS_FILE) ? fs.readFileSync(REDIRECTS_FILE, 'utf8') : '')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [from, to, status] = line.split(' ');
+      return [from, { to, status: Number(status) }];
+    }),
+);
+
 const server = http.createServer((req, res) => {
+  const [pathname] = (req.url || '/').split('?');
+  const moved = REDIRECTS.get(pathname);
+  if (moved) {
+    res.writeHead(moved.status, { Location: moved.to + req.url.slice(pathname.length) });
+    res.end();
+    return;
+  }
+
   const file = resolveFile(req.url || '/');
 
   if (!file) {

@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 /**
  * Trip Budget (the core) E2E pack.
  *
- * The budget panel (`components/budget-panel.tsx`) is a `/plan` island
+ * The budget panel (`components/budget-panel.tsx`) is a `/money` island
  * (`next/dynamic(ssr:false)`, behind a SectionSkeleton) that sets per-leg + per-category budgets
  * and shows the roll-up totals. Everything persists through the typed storage gateway (key 10,
  * `budgetStore`) — client-side localStorage, no backend (D-004), no rate API (D-088). These specs
@@ -19,7 +19,7 @@ import type { Page } from '@playwright/test';
  * The home-currency toggle + exchange-rate override moved OFF this panel to the Settings page
  * (`/settings`, `components/settings-panel.tsx`). Their behavior — and the cross-page effect on
  * this panel's grand total — is covered in `settings.spec.ts`. This pack now proves only what
- * lives on `/plan`.
+ * lives on `/money`.
  *
  * ── THE RATES ARE PINNED BY THE FIXTURE, NOT FETCHED ─────────────────────────────
  * Every USD figure below is arithmetic against `PINNED_RATES` (138 NPR/$1, 155 JPY/$1), seeded into
@@ -36,7 +36,7 @@ import type { Page } from '@playwright/test';
 const BUDGET_KEY = 'nepal_japan_budget';
 
 /**
- * Navigate to /plan with reduced motion pinned and the network settled.
+ * Navigate to /money with reduced motion pinned and the network settled.
  *
  * Pins the FX rates by default (see the header) — every test that asserts a USD figure wants that,
  * and defaulting it on is what keeps the next test somebody adds here seed-proof. `pinRates: false`
@@ -45,7 +45,7 @@ const BUDGET_KEY = 'nepal_japan_budget';
 async function gotoPlanSettled(page: Page, { pinRates = true }: { pinRates?: boolean } = {}) {
   if (pinRates) await seedPinnedRates(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/plan/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/money/', { waitUntil: 'domcontentloaded' });
 }
 
 async function reloadSettled(page: Page) {

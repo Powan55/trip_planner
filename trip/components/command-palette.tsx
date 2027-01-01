@@ -17,12 +17,12 @@ import {
   Scroll,
   Settings,
   Coins,
+  Wallet,
   Backpack,
   Inbox,
   FileCheck2,
   Luggage,
   MapPin,
-  User,
   Stamp,
 } from 'lucide-react';
 
@@ -149,15 +149,15 @@ const SECTIONS: Section[] = [
   // their desktop discoverability path (the mobile hamburger panel is the other).
   { route: '/journal/', label: 'Journal', group: 'More', keywords: ['diary', 'notes', 'entries'], icon: BookOpen },
   { route: '/safety/', label: 'Safety', group: 'More', keywords: ['emergency', 'embassy', 'phrasebook'], icon: ShieldCheck },
-  { route: '/packing/', label: 'Packing', group: 'More', keywords: ['checklist', 'luggage', 'gear', 'clothes'], icon: Backpack }, //
-  { route: '/checklist/', label: 'Documents', group: 'More', keywords: ['passport', 'visa', 'insurance', 'tickets', 'checklist', 'readiness', 'documents'], icon: FileCheck2 }, //
+  { route: '/lists/', label: 'Packing', group: 'More', keywords: ['lists', 'checklist', 'luggage', 'gear', 'clothes'], icon: Backpack }, //
+  { route: '/lists/documents/', label: 'Documents', group: 'More', keywords: ['passport', 'visa', 'insurance', 'tickets', 'checklist', 'readiness', 'documents'], icon: FileCheck2 }, //
+  { route: '/money/', label: 'Money', group: 'More', keywords: ['budget', 'expenses', 'spending', 'costs', 'split', 'settle up'], icon: Wallet },
   { route: '/share/', label: 'Shared Links', group: 'More', keywords: ['share', 'inbox', 'links', 'shared', 'triage'], icon: Inbox }, //
   { route: '/share/', label: 'Import a place', group: 'More', keywords: ['import', 'place', 'google', 'maps', 'link', 'paste'], icon: MapPin }, //
   { route: '/recap/', label: 'Recap', group: 'More', keywords: ['story', 'summary', 'post-trip'], icon: Scroll },
   { route: '/trips/', label: 'Trips', group: 'More', keywords: ['switch', 'create', 'join', 'share', 'key', 'manage'], icon: Luggage }, //
-  { route: '/profile/', label: 'Profile', group: 'More', keywords: ['visited', 'countries', 'cities', 'been there', 'travel history', 'lifetime'], icon: User }, // issue #4
-  { route: '/passport/', label: 'Passport', group: 'More', keywords: ['stamps', 'countries', 'collection', 'souvenir', 'keepsake'], icon: Stamp }, // issue #5
-  { route: '/settings/', label: 'Settings', group: 'More', keywords: ['identity', 'currency', 'rates', 'sign out', 'clear', 'backup', 'export', 'import'], icon: Settings }, //
+  { route: '/log/', label: 'Log', group: 'More', keywords: ['passport', 'profile', 'visited', 'countries', 'cities', 'been there', 'travel history', 'lifetime', 'stamps', 'collection', 'souvenir', 'keepsake'], icon: Stamp },
+  { route: '/settings/', label: 'Settings', group: 'More', keywords: ['emergency card', 'identity', 'currency', 'rates', 'sign out', 'clear', 'backup', 'export', 'import'], icon: Settings }, //
 ];
 
 const GROUP_ORDER: Section['group'][] = ['Plan', 'Destinations', 'Guides', 'More'];

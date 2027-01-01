@@ -1,5 +1,5 @@
 // Runs after `next build`. Walks out/, computes the precache list, and writes
-// out/manifest.webmanifest and out/sw.js, a hand-rolled service worker.
+// out/manifest.webmanifest, out/_redirects and out/sw.js, a hand-rolled service worker.
 //
 // Hand-rolled because next-pwa is unmaintained and @serwist/next collides with the custom
 // chunk filenames in next.config.js.
@@ -546,6 +546,32 @@ function toPrecacheUrl(rel) {
   return withBase('/' + rel);
 }
 
+// Moved addresses. lib/old-addresses.json is the only list: out/_redirects (the host) and the
+// worker (offline) are both made from it, and scripts/serve-out.mjs reads out/_redirects.
+const OLD_ADDRESSES_FILE = 'lib/old-addresses.json';
+
+// `files` are out/-relative. Throws unless every row leads from no page to a page, in one step.
+function assertOldAddresses(table, files) {
+  const built = new Set(files);
+  const isPage = (path) => built.has(`${path.slice(1)}index.html`);
+  for (const [from, to] of Object.entries(table)) {
+    const row = `gen-sw: ${OLD_ADDRESSES_FILE}: "${from}" -> "${to}"`;
+    if (![from, to].every((path) => /^\/([^/\s?#]+\/)*$/.test(path))) {
+      throw new Error(`${row}: both must be plain paths that start and end with a slash.`);
+    }
+    if (isPage(from)) throw new Error(`${row}: ${from} is still a built page.`);
+    if (Object.hasOwn(table, to)) throw new Error(`${row}: ${to} is an old address itself. Point ${from} at the final page.`);
+    if (!isPage(to)) throw new Error(`${row}: ${to} is not a built page.`);
+  }
+}
+
+// 302, because browsers keep a 301 for good.
+function redirectsFile(table) {
+  return Object.entries(table)
+    .flatMap(([from, to]) => [from.slice(0, -1), from].map((path) => `${withBase(path)} ${withBase(to)} 302\n`))
+    .join('');
+}
+
 // -------------------------------------------------------------------------
 async function buildManifest() {
   const manifest = {
@@ -592,7 +618,7 @@ async function buildManifest() {
       {
         name: 'Trip Budget',
         short_name: 'Budget',
-        url: withBase('/plan/#budget-panel-title'),
+        url: withBase('/money/'),
       },
       {
         name: 'Countdown',
@@ -617,7 +643,7 @@ async function buildManifest() {
 
 // The service worker as a literal string. The precache list and cache name (sha256 of each
 // file's path and bytes, see main()) are baked in at build time.
-function buildServiceWorker({ precacheUrls, precacheHash, precacheRevisions, buildId, runtimeUrls, runtimeHash }) {
+function buildServiceWorker({ precacheUrls, precacheHash, precacheRevisions, buildId, runtimeUrls, runtimeHash, oldAddresses }) {
   const PRECACHE = `trip-precache-${precacheHash}`;
   const RUNTIME_CACHE_NAME = `trip-runtime-${runtimeHash}`;
   const IMAGES_CACHE = 'trip-images-v1';
@@ -637,6 +663,8 @@ const IMAGE_CACHE_LIMIT = ${IMAGE_CACHE_LIMIT};
 const NAV_FALLBACK = ${JSON.stringify(NAV_FALLBACK)};
 const PRECACHE_URLS = ${JSON.stringify(precacheUrls, null, 2)};
 const BUILD_ID = ${JSON.stringify(buildId)};
+// Moved addresses, base path included.
+const OLD_ADDRESSES = ${JSON.stringify(Object.fromEntries(Object.entries(oldAddresses).map(([from, to]) => [withBase(from), withBase(to)])))};
 // sha256 prefix per precached file, minus pages and payloads. Install copies a byte-identical
 // entry from an older trip-precache-* instead of downloading it again (#979).
 const PRECACHE_REVISIONS = ${JSON.stringify(precacheRevisions)};
@@ -1093,6 +1121,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         const normalized = normalizePath(url);
+        const moved = OLD_ADDRESSES[normalized];
+        if (moved) return Response.redirect(new URL(moved + url.search, url.origin).href, 302);
         const cached = await cacheMatch(normalized);
         if (cached) return cached;
         try {
@@ -1220,6 +1250,12 @@ async function main() {
 
   // 2) Walk out/, build the precache file list + browser URLs.
   const allFiles = await walk(OUT_DIR);
+
+  const oldAddresses = JSON.parse(await readFile(join(ROOT, OLD_ADDRESSES_FILE), 'utf8'));
+  assertOldAddresses(oldAddresses, allFiles);
+  await writeFile(join(OUT_DIR, '_redirects'), redirectsFile(oldAddresses), 'utf8');
+  console.log(`gen-sw: wrote out/_redirects (${Object.keys(oldAddresses).length} old addresses)`);
+
   const precacheFiles = await buildPrecacheList(allFiles);
   const precacheUrls = precacheFiles.map(toPrecacheUrl);
 
@@ -1278,7 +1314,7 @@ async function main() {
     if (!rel.startsWith('_next/')) r.update(rel).update('\0').update(await readFile(join(OUT_DIR, rel)));
   }
   const runtimeHash = r.digest('hex').slice(0, 12);
-  const sw = buildServiceWorker({ precacheUrls, precacheHash, precacheRevisions, buildId, runtimeUrls, runtimeHash });
+  const sw = buildServiceWorker({ precacheUrls, precacheHash, precacheRevisions, buildId, runtimeUrls, runtimeHash, oldAddresses });
   await writeFile(join(OUT_DIR, 'sw.js'), sw, 'utf8');
   console.log(
     `gen-sw: wrote out/sw.js (cache trip-precache-${precacheHash}, ${precacheUrls.length} precache entries, ` +
@@ -1300,4 +1336,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   });
 }
 
-export { assertCuratedChunk, eagerStaticAssets, isDedupedSegmentPayload, precacheRevision };
+export { assertCuratedChunk, assertOldAddresses, eagerStaticAssets, isDedupedSegmentPayload, precacheRevision };

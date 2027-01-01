@@ -36,7 +36,7 @@ export type MotionTier = 1 | 2 | 3;
 export type MotionKind = 'entrance' | 'loop' | 'state' | 'tick' | 'pop' | 'burst' | 'completion';
 
 /** Tier 1: the front door and keepsake surfaces. */
-export const TIER_1_SURFACES: readonly string[] = ['/', '/recap', '/trips', '/passport'];
+export const TIER_1_SURFACES: readonly string[] = ['/', '/recap', '/trips', '/log'];
 
 /** Tier 2: content routes. */
 export const TIER_2_SURFACES: readonly string[] = [
@@ -54,8 +54,8 @@ export const TIER_2_SURFACES: readonly string[] = [
  */
 export const TIER_3_SURFACES: readonly string[] = [
   '/plan',
-  '/packing',
-  '/checklist',
+  '/lists',
+  '/money',
   '/settings',
   '/more',
   '/safety',
@@ -64,8 +64,6 @@ export const TIER_3_SURFACES: readonly string[] = [
   '/privacy',
   '/terms',
   '/contact',
-  // A data-entry form, so Tier 3 even though D-292 mentions "passport/profile" for Tier 1.
-  '/profile',
 ];
 
 /**

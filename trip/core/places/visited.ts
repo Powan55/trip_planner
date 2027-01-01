@@ -48,6 +48,7 @@
  * the shape is the privacy contract, not a convenience.
  */
 
+import { VISITS_CHANGED_EVENT } from '@/core/storage/events';
 import { readJson, writeJson, STORAGE_KEYS } from '@/core/storage/gateway';
 import { getActiveTrip, isDefaultTrip } from '@/core/trips';
 import { TRIP_CITIES } from '@/core/dates/trip-cities';
@@ -187,6 +188,14 @@ export function getVisited(): VisitedPlaces {
   return { cities: cleanList(shape.cities), countries: cleanList(shape.countries) };
 }
 
+/** Announced only when a country came or went: the trip count adds every place again on each load. */
+function save(current: VisitedPlaces, next: VisitedPlaces): void {
+  writeJson('local', STORAGE_KEYS.lifetimeVisits, next);
+  if (typeof window !== 'undefined' && next.countries.length !== current.countries.length) {
+    window.dispatchEvent(new CustomEvent(VISITS_CHANGED_EVENT));
+  }
+}
+
 /**
  * Record a visit and return the resulting set. Either half may be omitted (a country-only or
  * city-only visit is legal). Idempotent: adding a place already recorded leaves the lists
@@ -198,7 +207,7 @@ export function addVisit(visit: { city?: string; country?: string }): VisitedPla
     cities: append(current.cities, visit.city),
     countries: append(current.countries, visit.country),
   };
-  writeJson('local', STORAGE_KEYS.lifetimeVisits, next);
+  save(current, next);
   return next;
 }
 
@@ -232,7 +241,7 @@ export function removeVisit(visit: { city?: string; country?: string }): Visited
     cities: drop(current.cities, visit.city),
     countries: drop(current.countries, visit.country),
   };
-  writeJson('local', STORAGE_KEYS.lifetimeVisits, next);
+  save(current, next);
   // Issue #279: a city the ACTIVE TRIP still claims is about to be re-credited by
   // `lib/visit-autocount.ts` on the next load (see the KNOWN CEILING above) — nothing about it was
   // actually verified wrong, so its GPS confirmation must survive that round-trip. Only a genuinely

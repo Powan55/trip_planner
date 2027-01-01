@@ -9,7 +9,7 @@ import AxeBuilder from '@axe-core/playwright';
  * with the app clock OUTSIDE the trip window, so the in-trip surfaces — the Today panel
  * (`today-panel.tsx`, incl. its WeatherCard + JournalCard), the read-only day recap
  * (`trip-recap.tsx`), and the budget / burn-rate panels (`budget-panel.tsx` / `burn-rate-view.tsx`)
- * on `/plan` — are NEVER axe-scanned there. This pack drives the `?today=` override (D-075) INTO the
+ * on `/money` — are NEVER axe-scanned there. This pack drives the `?today=` override (D-075) INTO the
  * trip window (`2026-12-12`, Day 4 Kathmandu), seeds one journal entry + one expense + a budget
  * through the app's own storage shapes so that content actually renders, scrolls the relevant panels
  * into view, and asserts ZERO serious/critical axe violations — the SAME hard contract as a11y.spec.ts.
@@ -114,10 +114,10 @@ async function gotoInTrip(page: Page, path: string) {
   // Nav settles on `domcontentloaded` + a REAL readiness wait, not `networkidle`.
   // The production SW precaches ~80 entries + runs update checks, so the network never idles for
   // 500ms under load — `networkidle` was the actual axe-scan flake source.
-  // Block on the route's in-trip dynamic island (`/plan/` → budget panel, `/` → Today panel) so
+  // Block on the route's in-trip dynamic island (`/money/` → budget panel, `/` → Today panel) so
   // the scan runs against hydrated content. Assertions downstream are unchanged in strength.
   await page.goto(`${path}${sep}today=${IN_TRIP_DAY}`, { waitUntil: 'domcontentloaded' });
-  const ready = path.startsWith('/plan') ? 'budget-panel' : 'today-panel';
+  const ready = { '/money/': 'budget-panel', '/plan/': 'calendar-toolbar' }[path] ?? 'today-panel';
   await expect(page.getByTestId(ready)).toBeVisible({ timeout: 15_000 });
 }
 
@@ -216,9 +216,15 @@ test.describe('in-trip axe (F19b) — Today panel + recap + budget/burn-rate sca
     await expectNoSeriousCritical(page, 'home?today (Today+recap)', testInfo);
   });
 
-  test('Plan in-trip: budget panel + burn-rate view have zero serious/critical', async ({ page }, testInfo) => {
+  test('Plan in-trip: the planner has zero serious/critical', async ({ page }, testInfo) => {
     await seedInTrip(page);
     await gotoInTrip(page, '/plan/');
+    await expectNoSeriousCritical(page, 'plan?today', testInfo);
+  });
+
+  test('Money in-trip: budget panel + burn-rate view have zero serious/critical', async ({ page }, testInfo) => {
+    await seedInTrip(page);
+    await gotoInTrip(page, '/money/');
 
     // Settle: the budget panel (dynamic island) is up.
     await expect(page.getByTestId('budget-panel')).toBeVisible({ timeout: 15_000 });
@@ -226,16 +232,16 @@ test.describe('in-trip axe (F19b) — Today panel + recap + budget/burn-rate sca
     // The money views (budget · expenses · burn · settle) sit behind a segmented control, one
     // at a time. axe only scans the VISIBLE panel (hidden ones are display:none), so scan each money
     // view in turn. Budget is the default view.
-    await expectNoSeriousCritical(page, 'plan?today (budget view)', testInfo);
+    await expectNoSeriousCritical(page, 'money?today (budget view)', testInfo);
 
     await page.getByTestId('budget-view-tab-burn').click();
     await expect(page.getByTestId('burn-rate')).toBeVisible({ timeout: 15_000 }); // seeded budget → renders
     await page.getByTestId('burn-rate').scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
-    await expectNoSeriousCritical(page, 'plan?today (burn-rate view)', testInfo);
+    await expectNoSeriousCritical(page, 'money?today (burn-rate view)', testInfo);
 
     await page.getByTestId('budget-view-tab-expenses').click();
     await expect(page.getByTestId('expense-list')).toBeVisible({ timeout: 15_000 }); // the seeded expense row
-    await expectNoSeriousCritical(page, 'plan?today (expenses view)', testInfo);
+    await expectNoSeriousCritical(page, 'money?today (expenses view)', testInfo);
   });
 });

@@ -15,8 +15,7 @@ import { isDefaultTrip } from '@/core/trips';
  * commit after hydration rather than a dynamic-import tick later. `default-trip-only.tsx` defers
  * its import because it is the gate for routes that would not otherwise pull `@/core/trips`; that
  * is not this route's situation. `@/core/trips` is already in the app-wide chunk — `app/layout.tsx`
- * mounts `ItineraryProvider`, which pulls `first-run-tour.tsx` → `lib/nav-items.ts`, which imports
- * `isDefaultTrip` statically. Deferring here bought no bytes and cost a painted frame of the very
+ * mounts `StoragePersistence`, which imports it statically. Deferring here bought no bytes and cost a painted frame of the very
  * copy this component exists to remove.
  */
 export default function PackingHeader() {

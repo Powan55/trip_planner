@@ -164,7 +164,7 @@ test.describe('skeleton loading slots wired for lazy islands', () => {
 
 test.describe('last-packing-item-checked micro-celebration', () => {
   test('checking the final item shows the celebration burst', async ({ page }) => {
-    await gotoAsTraveler(page, '/packing/');
+    await gotoAsTraveler(page, '/lists/');
     await seedPacking(page, 1);
     await page.reload({ waitUntil: 'load' });
     await expect(page.getByTestId('packing-checklist')).toBeVisible();
@@ -178,7 +178,7 @@ test.describe('last-packing-item-checked micro-celebration', () => {
 
   test('is ABSENT under prefers-reduced-motion even though the list still completes', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await gotoAsTraveler(page, '/packing/');
+    await gotoAsTraveler(page, '/lists/');
     await seedPacking(page, 1);
     await page.reload({ waitUntil: 'load' });
     await expect(page.getByTestId('packing-checklist')).toBeVisible();
@@ -194,7 +194,7 @@ test.describe('last-packing-item-checked micro-celebration', () => {
 
   test('REGRESSION (review): an already-complete list does NOT celebrate on load, but a live re-completion does', async ({ page }) => {
     // Seed all 28 checked in storage, then load: the null-baseline seed means no burst on load.
-    await gotoAsTraveler(page, '/packing/');
+    await gotoAsTraveler(page, '/lists/');
     await seedPacking(page, 0);
     await page.reload({ waitUntil: 'load' });
     await expect(page.getByTestId('packing-checklist')).toBeVisible();

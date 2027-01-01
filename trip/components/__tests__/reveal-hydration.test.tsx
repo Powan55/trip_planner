@@ -6,7 +6,7 @@
 // No `<Reveal>` is prerendered: app/layout.tsx puts `{children}` inside `<ItineraryProvider>`,
 // which renders `{mounted && traveler ? children : null}`, so nothing routed reaches the static
 // export (measured: zero `data-entrance` in `out/**/*.html`) and there is no server markup for a
-// client render to disagree with. `/passport/` is a Server Component and is still gated by that
+// client render to disagree with. `/log/` is a Server Component and is still gated by that
 // provider like every other route.
 //
 // What there is instead is a first paint. `entranceFor()` reads `prefers-reduced-motion` and the
@@ -38,7 +38,7 @@ import { LazyMotion, MotionConfig, domAnimation } from 'framer-motion';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-const pathname = vi.hoisted(() => ({ current: '/passport' }));
+const pathname = vi.hoisted(() => ({ current: '/log' }));
 vi.mock('next/navigation', () => ({ usePathname: () => pathname.current }));
 
 import { Reveal } from '@/components/reveal';
@@ -126,7 +126,7 @@ function firstPaint(client: { reduced: boolean; greeted: string | null }): HTMLE
 
 describe('<Reveal> — the first render is the live decision, at full opacity', () => {
   beforeEach(() => {
-    pathname.current = '/passport';
+    pathname.current = '/log';
   });
 
   afterEach(() => {
@@ -135,16 +135,16 @@ describe('<Reveal> — the first render is the live decision, at full opacity', 
     resetEntranceMemoForTests();
   });
 
-  it('a RELOAD of /passport/ paints present, with no floored first frame', () => {
+  it('a RELOAD of /log/ paints present, with no floored first frame', () => {
     // A surface already greeted — the ledger is sessionStorage, so it survives a reload.
-    const el = firstPaint({ reduced: false, greeted: '/passport' });
+    const el = firstPaint({ reduced: false, greeted: '/log' });
 
     expect(el.dataset.entrance, 'data-entrance on the first render').toBe('present');
     expect(Number(el.style.opacity || 1), 'first-frame opacity').toBe(1);
     expect(el.style.transform || '', 'first-frame offset').toBe('');
   });
 
-  it('a REDUCED-MOTION first load of /passport/ paints present, with no floored first frame', () => {
+  it('a REDUCED-MOTION first load of /log/ paints present, with no floored first frame', () => {
     const el = firstPaint({ reduced: true, greeted: null });
 
     expect(el.dataset.entrance, 'data-entrance on the first render').toBe('present');
@@ -177,7 +177,7 @@ describe('<Reveal> — the first render is the live decision, at full opacity', 
   });
 
   it('a mounted reduced-motion reveal rests at FULL opacity, uncorrected', async () => {
-    asClient({ reduced: true, greeted: '/passport' });
+    asClient({ reduced: true, greeted: '/log' });
     const container = document.createElement('div');
     document.body.appendChild(container);
 

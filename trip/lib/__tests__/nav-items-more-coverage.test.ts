@@ -5,7 +5,7 @@ import { GROUPS } from '@/app/more/more-list';
 // Regression guard for #211: a companion route (primary === false) absent from
 // GROUPS is invisible on mobile — /more/ is the ONLY mobile path to it, even
 // though it still shows up in the desktop dropdown and command palette (both of
-// which read NAV_ITEMS directly, not GROUPS). Bit /passport and /profile before.
+// which read NAV_ITEMS directly, not GROUPS). It has bitten twice.
 //
 // Deliberately uses NAV_ITEMS, not navItemsForActiveTrip(): defaultTripOnly
 // companions (Flights, Safety) must stay covered here even though they drop out

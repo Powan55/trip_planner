@@ -62,27 +62,27 @@ const ROUTES = [
   '/safety/',
   '/recap/',
   '/settings/',
-  '/packing/',
+  '/lists/',
   '/share/',
-  '/checklist/',
-  // Issue #5. The passport is the one route that ships a NEW keyframe (`stamp-in`), and it is a
+  '/lists/documents/',
+  // Issue #5. The log's passport sheet is the one place that ships a NEW keyframe (`stamp-in`), and it is a
   // one-shot that rests at the stamped state — so under reduce the universal collapse must leave
   // the running set empty here exactly as it does everywhere else. Its sibling flourish,
   // <CelebrationBurst>, renders nothing at all under reduce (e2e/motion.spec.ts owns that half).
-  '/passport/',
+  '/log/',
   // Issue #351 — live nav routes that were never in this net. /guides/ is static content;
   // the other three are client-gated and need READY below.
   '/guides/',
   '/more/',
   '/trips/',
-  '/profile/',
+  '/money/',
   // /travel is handled separately below (needs an in-trip clock + seed to render its
   // animated hero/agenda branch — the very surfaces D-185's spring-free guard governs).
 ] as const;
 
 /**
  * Routes whose real surface sits behind a client gate: an `ssr:false` island (/trips/,
- * /profile/, /settings/) or a mount gate (/more/, /checklist/). Their server-rendered <h1>
+ * /log/, /money/, /settings/) or a mount gate (/more/, /lists/documents/). Their server-rendered <h1>
  * comes from a page-level header and is up long before the island is, and an empty shell has
  * nothing running — so without this wait the poll below passes on its first read and the
  * route is a free green. Keyed by path; absent = <h1> is enough.
@@ -90,11 +90,12 @@ const ROUTES = [
 const READY: Record<string, string> = {
   '/more/': 'more-link-settings',
   '/trips/': 'trips-hub',
-  '/profile/': 'visited-country-form',
+  '/log/': 'visited-country-form',
+  '/money/': 'budget-ledger',
   '/settings/': 'settings-panel',
   // `docs-progress`, NOT `docs-checklist`: that testid sits on the `!hydrated` early return as
   // well as the real section, so waiting on it passes on the shell and audits nothing.
-  '/checklist/': 'docs-progress',
+  '/lists/documents/': 'docs-progress',
 };
 
 type RunningAnim = { name: string; duration: number; playState: string };

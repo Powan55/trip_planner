@@ -160,6 +160,7 @@ test('add a country and change its currency, with the keyboard at 320 px and 200
   await page.keyboard.press('Enter');
 
   await page.waitForURL(/\/plan\/$/, { timeout: 15_000 });
+  await page.goto('/money/');
   const sections = page.locator('[data-testid^="budget-leg-"][data-leg]');
   await expect(sections).toHaveCount(2, { timeout: 15_000 });
   await expect(sections.nth(0)).toContainText('Total budget (USD)');

@@ -1,7 +1,7 @@
 'use client';
 
 // pattern (Next 15): `ssr:false` dynamic imports are only allowed in a client module — see
-// app/packing/sections.tsx / app/journal/sections.tsx for the precedent. The docs-checklist island
+// app/lists/sections.tsx / app/journal/sections.tsx for the precedent. The docs-checklist island
 // is a client-only store (localStorage + gated sync), so it has no meaningful server render.
 import dynamic from 'next/dynamic';
 import SectionSkeleton from '@/components/section-skeleton';
@@ -24,7 +24,7 @@ const PreflightChecksIsland = dynamic(() => import('@/components/preflight-check
 // The boundary is still right, on its own terms. Every
 // argument in app/map/sections.tsx holds verbatim for any `ssr:false` island: on a cold cache, an
 // evicted chunk or a failed precache fetch, React.lazy THROWS at this call site, and unwrapped that
-// throw reaches app/error.tsx and replaces the ENTIRE /checklist route — taking the day-zero list
+// throw reaches app/error.tsx and replaces the ENTIRE /lists/documents route — taking the day-zero list
 // down with it. Degrading one pane is strictly better, and it is worse than pointless for the pane
 // that exists to tell you what is ready to fail on the day it fails.
 export function PreflightChecks() {

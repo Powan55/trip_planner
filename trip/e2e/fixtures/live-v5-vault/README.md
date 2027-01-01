@@ -77,7 +77,7 @@ test('...', async ({ page }) => {
 `seedLiveVault` reads the dump file, validates its shape, and seeds both
 storages via `page.addInitScript` — i.e. before any app script runs on any
 navigation in that browser context, matching the idiom `e2e/fixtures.ts`
-already uses for the default-traveler / first-run-tour seeds. It
+already uses for the default-traveler seed. It
 throws a clear synchronous error if the dump file is missing or malformed —
 it never seeds a partial or silently-wrong dump.
 

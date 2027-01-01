@@ -28,28 +28,31 @@ function isPlannerRoute(pathname: string | null | undefined): boolean {
 
 /**
  * Routes where "add to plan" is not the primary action, so a floating add button is both
- * redundant and in the way: `/trips/` is the trip switcher, `/packing/` is a checklist.
+ * redundant and in the way: `/trips/` is the trip switcher, `/lists/` is a checklist.
  * Measured at 375x667 and 390x844, the FAB obscured "Rename Nepal × Japan" on `/trips/` and
- * "Remove Water purification tablets" on `/packing/` at first paint (#353). Same
+ * "Remove Water purification tablets" on `/lists/` at first paint (#353). Same
  * boundary-checked match as `isPlannerRoute` above.
  *
  * The read-only reference routes carry the same defect and nothing reserves the 56px band the
  * FAB sits in — on `/safety/` it lands over the emergency numbers, which is the worst place in
- * the app to cover a row. `/guides/` and `/checklist/` keep the FAB: adding from them is a real
- * intent, so they need a clearance reservation rather than suppression.
+ * the app to cover a row. `/guides/` keeps the FAB: adding from it is a real
+ * intent, so it needs a clearance reservation rather than suppression.
  */
 const NON_ADD_ROUTES = [
   '/trips',
-  '/packing',
+  '/lists',
+  '/money',
   '/safety',
   '/more',
   '/recap',
-  '/profile',
   '/flights',
   '/settings',
-  '/passport',
+  '/log',
   '/journal',
   '/map',
+  '/privacy',
+  '/terms',
+  '/contact',
 ] as const;
 
 function isNonAddRoute(pathname: string | null | undefined): boolean {

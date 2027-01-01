@@ -5,7 +5,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 
-let path = '/checklist/';
+let path = '/guides/';
 vi.mock('next/navigation', () => ({ usePathname: () => path }));
 
 import QuickAddFab from '@/components/quick-add-fab';
@@ -30,13 +30,13 @@ afterEach(() => {
 
 describe('QuickAddFab scroll-padding', () => {
   it('reserves the FAB band on a route that shows it', () => {
-    mount('/checklist/');
+    mount('/guides/');
     expect(container.querySelector('[data-testid="quick-add-fab"]')).not.toBeNull();
     expect(container.querySelector('style')?.textContent).toMatch(/scroll-padding-bottom:calc\(.*5\.5rem\)/);
   });
 
   it('reserves nothing where the FAB is suppressed', () => {
-    mount('/packing/');
+    mount('/lists/');
     expect(container.querySelector('style')).toBeNull();
   });
 });

@@ -83,7 +83,7 @@ export const STORAGE_KEYS = {
   syncOutbox: 'nepal_japan_sync_outbox',
   /** local, JSON PhotoMeta[]: metadata only; bytes live in IndexedDB. Never synced. core/photos/model.ts. */
   photos: 'nepal_japan_photos',
-  /** local, '1': first-run tour seen (set on skip or finish). */
+  /** local (key 17). Retired. Never reuse. */
   firstRunTour: 'nepal_japan_first_run_tour_seen',
   /** local: active trip id, the pointer keyFor namespaces by. Absent means the sample pack. */
   activeTrip: 'tripPlannerActiveTrip',
@@ -984,16 +984,6 @@ export const photosStore = {
   },
   set<T>(metas: T): boolean {
     return writeJson('local', keyFor('photos'), metas);
-  },
-} as const;
-
-/** First-run tour, shown once ever. */
-export const tourStore = {
-  hasSeenTour(): boolean {
-    return hasKey('local', STORAGE_KEYS.firstRunTour);
-  },
-  markTourSeen(): void {
-    writeString('local', STORAGE_KEYS.firstRunTour, '1');
   },
 } as const;
 
