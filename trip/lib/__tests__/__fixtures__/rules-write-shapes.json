@@ -451,6 +451,13 @@
             }
           }
         ]
+      },
+      {
+        "op": "set",
+        "path": "trips/$TRIP/people/$UID",
+        "data": {
+          "name": "Powan"
+        }
       }
     ]
   },

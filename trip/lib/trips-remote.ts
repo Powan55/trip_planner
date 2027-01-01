@@ -523,7 +523,24 @@ export async function removeTripMember(tripId: string, uid: string): Promise<Mem
 
 /** Remove this device's own key. The last owner gets 'denied'. Doesn't forget the trip locally. */
 export async function leaveTrip(tripId: string, uid: string): Promise<MemberWriteResult> {
-  return writeMemberField(tripId, uid, null);
+  const result = await writeMemberField(tripId, uid, null);
+  if (result !== 'denied') return result;
+  // Also refused when an earlier try already landed. Then only the name can be left to delete.
+  try {
+    const { db, fs } = await getRemote();
+    const out = await fs.getDocFromServer(fs.doc(db, 'trips', tripId)).then(
+      (snap) => {
+        const members = readMembers(snap.data() as Record<string, unknown> | undefined);
+        return !!members && !(uid in members);
+      },
+      isPermissionDenied,
+    );
+    if (!out) return 'denied';
+    await fs.deleteDoc(fs.doc(db, 'trips', tripId, 'people', uid)).catch(() => {});
+    return 'ok';
+  } catch {
+    return 'denied';
+  }
 }
 
 /**
@@ -540,7 +557,7 @@ export async function setTripMemberRole(
 
 const FIREBASE_UID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 
-/** One field-path write against the members map — `null` value ⇒ delete that entry. */
+/** One field-path write against the members map. `null` deletes the entry and the person's stored name with it. */
 async function writeMemberField(
   tripId: string,
   uid: string,
@@ -551,9 +568,17 @@ async function writeMemberField(
   try {
     const { db, fs } = await getRemote();
     const { doc, updateDoc, deleteField } = fs;
+    const trip = doc(db, 'trips', tripId);
     // FIELD PATH, never a whole-document write: the rules only ever accept an edit whose affected
     // keys are exactly `members`.
-    await updateDoc(doc(db, 'trips', tripId), { [`members.${uid}`]: role ?? deleteField() });
+    if (role) {
+      await updateDoc(trip, { [`members.${uid}`]: role });
+      return 'ok';
+    }
+    const batch = fs.writeBatch(db);
+    batch.update(trip, { [`members.${uid}`]: deleteField() });
+    batch.delete(doc(db, 'trips', tripId, 'people', uid));
+    await batch.commit();
     return 'ok';
   } catch (err) {
     if (isPermissionDenied(err)) return 'denied';

@@ -385,6 +385,7 @@ Distinct `expense-*` surface prefix, so it never collides with `budget-*`.
 | `expense-leg-nepal` / `expense-leg-japan` | each leg `<button role="radio">` | `aria-checked` reflects the active leg; ≥44px. |
 | `expense-category-<category>` | each category chip `<button>` | One per the 10 `ItineraryCategory` values, e.g. `expense-category-food`. `aria-pressed` reflects the active category. Required (always has a value; defaults to `food`). |
 | `expense-note-input` | the optional Note `<input>` | |
+| `expense-same-name` | a line in the open split panel | One per name that two or more people on the trip share. Absent otherwise. |
 | `expense-save` | the "Save expense" / "Update expense" `<button>` | `disabled` until a positive amount. In edit mode the label reads "Update expense". |
 
 The budget panel additionally gained spent/remaining testids that layer onto the budget panel's existing ids
@@ -775,6 +776,7 @@ behind Radix `AlertDialog` confirms). There is no notifications group (D-130 dec
 | `settings-sign-out` | the Sign out `<button>` (trigger) | D-249: sign-out is now a full local teardown (`wipeAllTripData()`) covering every trip-scoped domain in both namespaces plus `activeTrip`/`knownTrips`/`removedTrips`/`syncCode`/`travelMode`, including the User Token (key 28; this supersedes the old "stays on disk, lockout-safe" D-239 claim). Confirm-gated via the shared `<SignOutConfirm>` (`components/sign-out-confirm.tsx`), reused verbatim at the navbar desktop chip (`navbar-sign-out`) and the mobile `/more/` row (`more-sign-out`). |
 | `settings-sign-out-dialog` / `-cancel` / `-confirm` / `-backup` | the shared sign-out confirm dialog | `-confirm` runs `signOut()` then reloads (Ruling 3); `-backup` calls the extracted `downloadTripBackup()` and stays open (Ruling 2: an offer, not a forced step). Same 4 suffixes at `navbar-sign-out-*` and `more-sign-out-*`. |
 | `settings-forget-device` / `-dialog` / `-cancel` / `-confirm` / `-backup` | the "Forget this device" `<button>` + its confirm dialog | Settings-only, strictly more destructive than plain sign-out: does everything sign-out does and clears every locally-stored photo blob (`defaultBlobStore.clear()`, IndexedDB). |
+| `settings-access-name` | a member's name in the trip access list | Absent when that person has no stored name; the row then shows the short code alone. Two members with one name show the code beside both. |
 | `budget-currency-toggle` / `budget-currency-<code>` | the home-currency chips | One for USD, each leg's currency and the current home currency, e.g. `budget-currency-npr`. |
 | `budget-currency-other` | the "Another currency" `<select>` | Every currency that is not USD or a leg's. Shows the home currency when it is one of these. |
 | `budget-rate-<code>` / `-source` | a rate `<input>` and the `<p>` that describes it | One per currency the trip converts, units per 1 USD. The value is the rate saved with the trip; the last fetched one is only the placeholder. `-source` reads "Saved with this trip", "Rate of …", "Last rate, …", "Getting rates" or "No rate. Type one." |

@@ -27,6 +27,9 @@ vi.mock('@/lib/trips-remote', () => ({
   fetchTripMeta: async () => undefined,
 }));
 
+const syncTripPeopleMock = vi.fn(async (_tripId: string) => {});
+vi.mock('@/lib/people-remote', () => ({ syncTripPeople: (tripId: string) => syncTripPeopleMock(tripId) }));
+
 const toastMock = vi.fn();
 vi.mock('sonner', () => ({ toast: (...args: unknown[]) => toastMock(...args) }));
 
@@ -61,6 +64,21 @@ describe('runTripMembership — when enrolment runs (#10)', () => {
 
     expect(ensureMembershipMock).toHaveBeenCalledTimes(1);
     expect(ensureMembershipMock).toHaveBeenCalledWith(TRIP);
+  });
+
+  it('syncs member names only after the enrolment has settled (#1303)', async () => {
+    setActiveTripId(TRIP);
+    signIn('Alex');
+    syncTripPeopleMock.mockClear();
+    let joined = () => {};
+    ensureMembershipMock.mockReturnValueOnce(new Promise((r) => (joined = r)));
+
+    const cleanup = runTripMembership();
+    await flush();
+    expect(syncTripPeopleMock).not.toHaveBeenCalled();
+    joined();
+    await vi.waitFor(() => expect(syncTripPeopleMock).toHaveBeenCalledWith(TRIP));
+    cleanup();
   });
 
   it('never enrols on the local-only sample pack', async () => {
