@@ -102,22 +102,24 @@ const DONE_KEYS = ['done', 'doneBy', 'doneAt', 'checked', 'doneHlc'] as const;
 /**
  * Join the done state as one unit, from whichever row has the higher `doneHlc` (#541). Same
  * reasoning as `ord`: a tick and a later notes edit from another device are independent, so the
- * body winner must not carry the stale done state over the tick. A tombstone winner is returned
- * untouched, and a tie or no `doneHlc` on either side keeps the body winner's state.
+ * body winner must not carry the stale done state over the tick. A tombstone carries it too, or a
+ * later edit that revives the item would lose the tick. A tie, or no `doneHlc` on either side, keeps
+ * the body winner's state.
  */
 function mergeDone<R extends SyncedRow>(win: R, a: R, b: R): R {
-  if (win.deleted === true) return win;
+  if (a.doneHlc === undefined && b.doneHlc === undefined) return win;
   const ka = doneKey(a);
   const kb = doneKey(b);
   if (ka === kb) return win;
   const src = ka > kb ? a : b;
-  if (src === win || src.deleted === true) return win;
+  if (src === win) return win;
   const out = { ...win } as Record<string, unknown>;
   const from = src as unknown as Record<string, unknown>;
   for (const k of DONE_KEYS) {
     if (k in from) out[k] = from[k];
     else delete out[k];
   }
+  out.doneHlc = ka > kb ? ka : kb;
   return out as unknown as R;
 }
 
@@ -141,11 +143,13 @@ export const FIELD_GROUPS: Readonly<Record<string, readonly string[]>> = {
  * When a field group last changed on this row. A group with no stamp (a row from an older build,
  * or one never edited since) falls back to the row's `hlc`, so a whole-row edit from an older build
  * still beats an older per-field edit. Current builds write the pre-edit key for every group an
- * edit does not touch, so a notes edit does not claim the time.
+ * edit does not touch, so a notes edit does not claim the time. A deleted row falls back to '':
+ * its `hlc` says when it was deleted, not when its content was written.
  */
 export function fieldKey(row: SyncedRow, group: string): string {
   const own = row.fieldHlc?.[group];
   if (own !== undefined) return own;
+  if (row.deleted === true) return '';
   // A row that never had a booking did not remove one.
   if (group === 'booking' && (row as { booking?: unknown }).booking === undefined) return '';
   return row.hlc ?? seedHlcFromLegacy(row.updatedAt);
@@ -156,13 +160,13 @@ export function fieldKey(row: SyncedRow, group: string): string {
  * body winner (#847). Same reasoning as `ord` and the done state: A's notes edit and B's time edit
  * are independent, so the body winner must not carry its stale copy of the other's field over it.
  * Nothing to do unless a row carries `fieldHlc`, so every other domain, and every itinerary row from
- * before this change, merges exactly as before. A tombstone on either side is left to the body
- * winner, and a tie keeps the body winner's value. The result's stamp per group is the max of the
- * two, so the join stays commutative, associative and idempotent.
+ * before this change, merges exactly as before. A tombstone joins like any other row and keeps the
+ * newest value of each group, so an edit that later revives the item starts from those and not from
+ * its own stale copy (D-930). A tie keeps the body winner's value. The result's stamp per group is
+ * the max of the two, so the join stays commutative, associative and idempotent.
  */
 function mergeFields<R extends SyncedRow>(win: R, a: R, b: R): R {
   if (a.fieldHlc === undefined && b.fieldHlc === undefined) return win;
-  if (a.deleted === true || b.deleted === true) return win;
   const out = { ...win } as Record<string, unknown>;
   const stamps: Record<string, string> = {};
   for (const [group, keys] of Object.entries(FIELD_GROUPS)) {
@@ -188,9 +192,11 @@ function mergeFields<R extends SyncedRow>(win: R, a: R, b: R): R {
  * When the row's done state last changed. A row with no `doneHlc` (written by an older build,
  * which never stamps it) falls back to its `hlc`, so an old build's untick still beats an older tick.
  * Current builds write this into `doneHlc` on non-toggle edits so the edit doesn't claim the tick.
+ * '' for a deleted row without one, as in `fieldKey`.
  */
 export function doneKey(row: SyncedRow): string {
-  return row.doneHlc ?? row.hlc ?? seedHlcFromLegacy(row.updatedAt);
+  if (row.doneHlc !== undefined) return row.doneHlc;
+  return row.deleted === true ? '' : (row.hlc ?? seedHlcFromLegacy(row.updatedAt));
 }
 
 /** The per-row CONTENT winner: tombstone policy, then HLC, then the equal-HLC tie-breaks. */

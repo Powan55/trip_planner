@@ -324,20 +324,27 @@ describe('mergeItems — done state merges apart from the body winner (#541, D-5
     for (const m of both(tick, staleUntick)) expect(m).toMatchObject({ done: true, doneBy: 'A' });
   });
 
-  it('a newer tombstone beats both the tick and the notes edit', () => {
+  it('a newer tombstone stays deleted and carries the tick', () => {
     const a: DoneRow = { ...base, hlc: T1, doneHlc: T1, done: true };
     const b: DoneRow = { ...base, hlc: T2, notes: 'n' };
     const tomb: DoneRow = { ...base, hlc: T3, deleted: true };
-    expect(mergeItems(mergeItems([a], [b]), [tomb])[0]).toEqual(tomb);
-    expect(mergeItems([tomb], [a], { deleteWins: 'always' })[0]).toEqual(tomb);
+    expect(mergeItems(mergeItems([a], [b]), [tomb])[0]).toMatchObject({ deleted: true, hlc: T3 });
+    expect(mergeItems([tomb], [a], { deleteWins: 'always' })[0]).toEqual({ ...tomb, done: true, doneHlc: T1 });
   });
 
-  it('a resurrecting edit keeps its own done state, never the tombstone’s', () => {
+  it('a resurrecting edit takes the newer done state from the tombstone', () => {
     const tomb: DoneRow = { ...base, hlc: T2, doneHlc: T2, deleted: true, done: true, doneBy: 'A' };
     const edit: DoneRow = { ...base, hlc: T3, doneHlc: T1, done: false, notes: 'back' };
     for (const m of both(tomb, edit)) {
-      expect(m).toEqual(edit);
+      expect(m).toEqual({ ...edit, done: true, doneBy: 'A', doneHlc: T2 });
     }
+  });
+
+  it('a tick taken from an unstamped row keeps its own key', () => {
+    const a: DoneRow = { ...base, hlc: T1, done: true };
+    const b: DoneRow = { ...base, hlc: T3, doneHlc: base.hlc, notes: 'n' };
+    for (const m of both(a, b)) expect(m).toMatchObject({ done: true, doneHlc: T1 });
+    for (const m of both(a, { ...b, deleted: true })) expect(m).toMatchObject({ deleted: true, doneHlc: T1 });
   });
 
   it('docs rows: the checked flag joins the same way', () => {
@@ -401,13 +408,23 @@ describe('mergeItems — different fields of one row merge per field group (#847
     expect(fieldKey(old, 'notes')).toBe(T3);
   });
 
-  it('a tombstone is left to the body winner: no field is copied into or out of it', () => {
+  it('a tombstone keeps the newest value of each field, and stays deleted', () => {
     const tomb: FRow = { ...base, hlc: T2, deleted: true, fieldHlc: all(T2) };
     const edit: FRow = { ...base, hlc: T1, notes: 'late', fieldHlc: { ...all(T0), notes: T1 } };
     for (const m of both(tomb, edit)) {
       expect(m.deleted).toBe(true);
       expect(m.notes).toBe('old');
     }
+    const unedited: FRow = { ...base, hlc: T2, deleted: true };
+    for (const m of both(unedited, edit)) {
+      expect(m).toMatchObject({ deleted: true, hlc: T2, notes: 'late', fieldHlc: { notes: T1 } });
+    }
+  });
+
+  it('a deleted row from a domain without field or done stamps gains none', () => {
+    const live: FRow = { ...base, hlc: T1, notes: 'a' };
+    const tomb: FRow = { ...base, hlc: T2, deleted: true };
+    for (const m of both(live, tomb)) expect(m).toEqual(tomb);
   });
 
   it('rows without fieldHlc on either side merge byte-identically to before', () => {
