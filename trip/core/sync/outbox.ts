@@ -402,7 +402,8 @@ export async function flushOutbox<T>(cs: ChunkSync<T>, storage: StoragePort<T>):
         if (chunks.length === 0) break;
         // Counters before state, so the pushed state is at least as new as they are.
         await pushChunks(cs, t, storage.load(), chunks, { ...slot.seq?.[cs.domain] });
-      } while (entry.rerun);
+        // storage.load() reads the open trip, so stop once that is no longer this one (#1302).
+      } while (entry.rerun && getActiveTripId() === t.packId && getTripId() === t.remoteId);
     } finally {
       inFlight.delete(fk);
     }
