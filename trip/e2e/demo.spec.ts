@@ -114,7 +114,7 @@ async function walkDemo(page: Page, atEach: (route: string) => Promise<void>) {
     .evaluateAll((links) => links.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
   const routes = [...new Set(linked)].filter((route) => route !== '/map/');
   expect(routes.length).toBeGreaterThan(9);
-  for (const route of [...routes, '/map/']) {
+  for (const route of [...routes, '/lists/documents/', '/map/']) {
     await page.goto(route, { waitUntil: 'load' });
     await expect(page.getByTestId('navbar-demo'), route).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('h1').first(), route).toBeVisible({ timeout: 20_000 });
@@ -148,7 +148,7 @@ test('a visitor opens it by keyboard, changes it, starts over and leaves', async
   await page.keyboard.press('Space');
   await expect(first).toHaveAttribute('aria-pressed', 'true');
 
-  await page.goto('/plan/', { waitUntil: 'load' });
+  await page.goto('/money/', { waitUntil: 'load' });
   await page.getByTestId('budget-view-tab-expenses').click();
   await page.getByTestId('expense-log-open').click();
   await page.getByTestId('expense-amount-input').fill('7');
@@ -192,6 +192,7 @@ const OFF = [
   'offline-banner',
   'trips-hub',
   'settings-panel',
+  'ice-card',
 ];
 
 test('no page asks another site for anything, except map tiles on the map', async ({ page }) => {
@@ -294,13 +295,13 @@ test('landing, Home and the panel are accessible, and no form offers a photo', a
   await expect(page.getByTestId('journal-editor')).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
 
-  await page.goto('/plan/', { waitUntil: 'load' });
+  await page.goto('/money/', { waitUntil: 'load' });
   await page.getByTestId('budget-view-tab-expenses').click();
   await page.locator('[data-testid^="expense-item-edit-"]').first().click();
   await expect(page.getByTestId('expense-dialog')).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
 
-  await page.goto('/checklist/', { waitUntil: 'load' });
+  await page.goto('/lists/documents/', { waitUntil: 'load' });
   await page.locator('[data-testid^="docs-details-toggle-"]').first().click();
   await expect(page.locator('[data-testid^="docs-note-"]').first()).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveCount(0);

@@ -7,9 +7,10 @@ import dynamic from 'next/dynamic';
 import SectionSkeleton from '@/components/section-skeleton';
 import { isDemo } from '@/core/storage/gateway';
 
-export const IceCard = dynamic(() => import('@/components/ice-card'), { ssr: false });
+// The demo has no settings: its panel takes the card's place, and nothing follows it.
+export const IceCard = dynamic(() => (isDemo() ? import('@/components/demo-panel') : import('@/components/ice-card')), { ssr: false });
 
-export const Settings = dynamic(() => (isDemo() ? import('@/components/demo-panel') : import('@/components/settings-panel')), {
+export const Settings = dynamic(async () => (isDemo() ? { default: () => null } : import('@/components/settings-panel')), {
   ssr: false,
   loading: () => <SectionSkeleton height="40rem" count={3} contentClassName="max-w-5xl" />,
 });

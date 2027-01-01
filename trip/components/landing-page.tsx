@@ -239,7 +239,8 @@ export default function LandingPage({
               >
                 Create an account
               </button>
-              <button
+              {/* Opening the demo would lose an invite that is waiting for sign-in. */}
+              {!notice && <button
                 type="button"
                 onClick={onDemo}
                 disabled={demoState === 'busy'}
@@ -249,11 +250,11 @@ export default function LandingPage({
                 className="btn btn--2 px-6"
               >
                 Try the demo
-              </button>
+              </button>}
             </div>
-            <p id="landing-demo-note" className="max-w-md px-1 text-t-sm leading-relaxed text-ink-mid">
+            {!notice && <p id="landing-demo-note" className="max-w-md px-1 text-t-sm leading-relaxed text-ink-mid">
               No account needed. What you change stays in this tab.
-            </p>
+            </p>}
             {demoState === 'failed' && (
               <p
                 role="alert"

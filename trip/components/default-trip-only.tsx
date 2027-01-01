@@ -37,10 +37,13 @@ export default function DefaultTripOnly({
 }) {
   // null = not yet resolved (pre-mount / chunk in flight) — render children, matching SSR.
   const [isDefault, setIsDefault] = useState<boolean | null>(null);
+  const [demo, setDemo] = useState(false);
   useEffect(() => {
     let alive = true;
     import('@/core/storage/gateway').then((g) => {
-      if (alive) setIsDefault(g.getActiveTripId() === g.DEFAULT_TRIP_ID);
+      if (!alive) return;
+      setDemo(g.isDemo());
+      setIsDefault(g.getActiveTripId() === g.DEFAULT_TRIP_ID);
     });
     return () => {
       alive = false;
@@ -76,14 +79,14 @@ export default function DefaultTripOnly({
       </h1>
       <p className="empty mt-2">Your current trip doesn&apos;t use this section.</p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-        <button
+        {!demo && <button
           type="button"
           onClick={switchToDefault}
           data-testid="default-trip-only-switch"
           className="pr inline-flex min-h-tap items-center rounded-r1 border border-[color:hsl(var(--accent))] px-4 text-[color:hsl(var(--accent))] outline-none transition-colors hover:bg-[rgb(62_216_255_/_0.10)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           Switch to the Nepal × Japan trip
-        </button>
+        </button>}
         <a
           href={withBasePath('/trips/')}
           data-testid="default-trip-only-trips-link"

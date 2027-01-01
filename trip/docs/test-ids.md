@@ -1305,7 +1305,7 @@ Above the settings panel, in a plain `<div id="emergency-card">` that `safety-ic
 
 | testid | element | notes |
 |---|---|---|
-| `ice-card` | the `<section>` | Absent from the cached HTML, present once its island has mounted. |
+| `ice-card` | the `<section>` | Absent from the cached HTML, present once its island has mounted. Not in the demo. |
 | `ice-edit` | the Add details / Edit `<button>` | Opens `ice-sheet`. |
 | `ice-view` / `ice-empty` | the filled card / the empty text | Mutually exclusive. |
 | `ice-sheet` | the edit dialog | `ice-save`, `ice-clear` and `ice-clear-status` are inside. |

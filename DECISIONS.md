@@ -5432,6 +5432,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 **Totals.** Countries and places of past trips are counted from the trip list when they are shown, together with the lifetime record (D-314). They are not written to that record, so changing or deleting an entry corrects the totals on every device. Each country counts once. A country comes only from the place's own country code.
 
 **Demo.** The demo is a trip read from a file, with its past trips in the file's `log`. See D-926.
+
 **The form.** Adding an old trip takes a place and a year. How long it was and one thing to remember are optional. A country can be entered instead of a city, here only. The name is made from the places. It works offline; coordinates are looked up later (D-916). The form changes an entry until it is opened as a trip. After that it changes only the note, the year and the length.
 
 **Why.** A separate kind of entry would need its own storage, sync, export and deletion, and adding days to it later would be a conversion. Made-up dates for "2014" would create a year of empty days. Counting from the list keeps mistakes correctable, which the lifetime record is not made for.
