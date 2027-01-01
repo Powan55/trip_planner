@@ -791,28 +791,6 @@ behind Radix `AlertDialog` confirms). There is no notifications group (D-130 dec
 | `home-section-nav` | the Home in-page sticky section `<nav>` | `position:sticky` under the navbar; real `<a href="#id">` anchors, keyboard-focusable, smooth-scroll via the global `html{scroll-behavior}` (reduced-motion-neutralized, D-007). |
 | `home-section-nav-{hero,dashboard,inspiration}` | each section jump link | One per entry in `SECTIONS` (`home-section-nav.tsx`) — three, not four. `aria-current="true"` tracks the section in the reading band via a small `IntersectionObserver` (D-088, no scroll-spy dependency). A fourth shipped, `home-section-nav-timeline`; it was dropped when the 32-day timeline moved off Home to `/plan` (and issue #94 has since deleted that section entirely), so `#timeline` is not an in-page anchor anywhere. `home-section-nav-dashboard` outlived its own section: `#dashboard` moved onto `home-bento` (see section 2) and still resolves. |
 
-## First-run guided tour, `components/first-run-tour.tsx` (all routes, mounted at app root)
-
-A one-time, ≤5-step centered coach-mark stepper (Today · Plan · Budget · Journal · Map) shown
-exactly once past the TokenGate (gateway key 17, `tourStore`). Mounted as a sibling of
-`<TokenGate />` in `itinerary-provider.tsx`; "gate passed" mirrors TokenGate's own resolved
-"wall is down" condition exactly: `!!traveler`. With no guest mode (D-241) there is no partial
-access to fall back to, and every other case still shows the wall.
-
-| Testid | Element | Notes |
-|---|---|---|
-| `tour-dialog` | the panel `<m.div role="dialog">` | Only mounted while unseen and the gate has resolved (post-`mounted`). z-[65]. |
-| `tour-skip` | the header "X" close `<button aria-label="Skip tour">` | The dialog's sole Skip control (focused on open); calls `markTourSeen()` and closes at any step. |
-| `tour-progress` | the "Step N of 5" `<p aria-live="polite">` | Announces step changes to assistive tech; the accessible source of the step count (the dot row below is `aria-hidden`). |
-| `tour-desc` | the current stop's blurb `<p>` | `aria-describedby` target. |
-| `tour-back` | the "Back" `<button>` | Not rendered on step 1. |
-| `tour-next` | the "Next" / "Let's go" `<button>` | On the last step this also calls `markTourSeen()` and closes (finishing the tour is equivalent to Skip for the exactly-once guarantee). |
-
-The stop title (`<h2>`, `aria-labelledby` target) renders the destination label ("Today" /
-"Plan" / "Budget" / "Journal" / "Map") directly, with no separate testid; it is asserted via
-`getByRole('heading', { name: ... })` in `e2e/first-run-tour.spec.ts`. The progress dots are
-decorative (`aria-hidden`), not tagged.
-
 ## 32. Travel Mode: `app/travel/page.tsx` (route: `/travel`), D-164
 
 The chrome-free Travel Mode route shell (Phase-2 opener). The six chrome-islands

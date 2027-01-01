@@ -23,7 +23,6 @@ vi.mock('framer-motion', async () => {
 
 import Sheet from '@/components/ui/sheet-dark';
 import CommandPalette from '@/components/command-palette';
-import FirstRunTour from '@/components/first-run-tour';
 import TimePicker from '@/components/time-picker';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -48,42 +47,12 @@ async function flush() {
 }
 
 describe('registered overlays leave the sheet beneath open (#865)', () => {
-  it('keeps tour focus trapped when Back is hidden on step 1 (#866, #961)', async () => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
-    act(() => root.render(createElement(FirstRunTour)));
-    await flush();
-    const next = document.querySelector<HTMLButtonElement>('[data-testid="tour-next"]')!;
-    const skip = document.querySelector<HTMLButtonElement>('[data-testid="tour-skip"]')!;
-    expect(document.querySelector('[data-testid="tour-back"]')).toBeNull();
-    act(() => next.click());
-    const back = document.querySelector<HTMLButtonElement>('[data-testid="tour-back"]')!;
-    expect(back).not.toBeNull();
-    back.focus();
-    act(() => back.click());
-    expect(document.querySelector('[data-testid="tour-back"]')).toBeNull();
-    expect(document.activeElement).toBe(next);
-    expect(document.body.dataset.dialogOpen).toBe('1');
-    // jsdom has no layout; expose the visible controls to the real Tab trap.
-    for (const button of [next, skip]) {
-      Object.defineProperty(button, 'offsetParent', { configurable: true, value: container });
-    }
-    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
-    act(() => next.dispatchEvent(tab));
-    expect(tab.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(skip);
-    act(() => skip.click());
-    expect(document.body.dataset.dialogOpen).toBeUndefined();
-  });
-
-  it.each(['palette', 'tour', 'picker'] as const)('%s owns the first Escape only', async (kind) => {
+  it.each(['palette', 'picker'] as const)('%s owns the first Escape only', async (kind) => {
     const onClose = vi.fn();
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
     const overlay = kind === 'palette' ? createElement(CommandPalette)
-      : kind === 'tour' ? createElement(FirstRunTour)
       : createElement(TimePicker, { value: undefined, onChange: vi.fn() });
     const draw = (show: boolean) => act(() => root.render(createElement(Fragment, null,
       createElement(Sheet, { open: true, onClose, testId: 'underlying-sheet', children: createElement('button', null, 'Sheet') }),
@@ -99,7 +68,7 @@ describe('registered overlays leave the sheet beneath open (#865)', () => {
       act(() => (document.querySelector('[data-testid="time-picker-trigger"]') as HTMLElement).click());
     }
     await flush();
-    const selector = kind === 'palette' ? '[cmdk-input]' : kind === 'tour' ? '[data-testid="tour-dialog"]' : '[data-testid="time-picker-panel"]';
+    const selector = kind === 'palette' ? '[cmdk-input]' : '[data-testid="time-picker-panel"]';
     const panel = document.querySelector(selector);
     expect(panel).not.toBeNull();
     act(() => panel!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));

@@ -7,7 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
  *
  * Five sub-44px close-X buttons (`p-1`/`p-1.5` + a `w-4/w-5` icon = ~24-32px hit
  * area) grew a HIT-AREA-ONLY fix — `inline-flex items-center justify-center
- * min-h-[44px] min-w-[44px]` (the tour-Skip idiom), the visible icon
+ * min-h-[44px] min-w-[44px]`, the visible icon
  * size UNCHANGED (no visual drift):
  *   - add-to-itinerary-dialog.tsx  `add-item-cancel`
  *   - calendar-planner.tsx         `calendar-editor-cancel`

@@ -72,12 +72,12 @@ function fmt(r: Ring): string {
   return `[${r.label}] class="${r.className}" :focus-visible=${r.focusVisible} outline=${r.outlineStyle} ${r.outlineWidth} ${r.outlineColor} box-shadow=${r.boxShadow}`;
 }
 
-/** Assert every visible, enabled `.btn` under `root` paints something a keyboard user can see. */
-async function expectEveryBtnRinged(page: Page, scope = 'body') {
+/** Assert every visible, enabled `.btn` paints something a keyboard user can see. */
+async function expectEveryBtnRinged(page: Page) {
   await armKeyboardModality(page);
-  const btns = page.locator(`${scope} .btn:visible:not([disabled])`);
+  const btns = page.locator('.btn:visible:not([disabled])');
   const n = await btns.count();
-  expect(n, `expected at least one .btn under ${scope}`).toBeGreaterThan(0);
+  expect(n, 'expected at least one .btn').toBeGreaterThan(0);
 
   const bad: string[] = [];
   let judged = 0;
@@ -91,37 +91,9 @@ async function expectEveryBtnRinged(page: Page, scope = 'body') {
   // If the modality heuristic stops arming, EVERY element is skipped above and `bad` is empty
   // for the wrong reason. Located-but-never-judged is the vacuous pass this guard exists to
   // prevent, so it is a failure, not a green run.
-  expect(judged, `located ${n} .btn under ${scope} but judged none — :focus-visible never armed`).toBeGreaterThan(0);
+  expect(judged, `located ${n} .btn but judged none — :focus-visible never armed`).toBeGreaterThan(0);
   expect(bad, `.btn with no visible focus ring:\n${bad.join('\n')}`).toEqual([]);
 }
-
-/**
- * The first-run tour, on FRESH storage (the shared fixture pre-seeds the "seen" flag, so this
- * one un-seeds it). Its two buttons — `tour-next`
- * and `tour-back` — are 2 of the 20 originally-affected sites and they are reachable with no
- * setup at all, which makes them the cheapest permanent canary in the pack.
- */
-test.describe('focus ring — the .btn recipe', () => {
-  test('tour buttons paint a real ring, not a transparent one', async ({ page }) => {
-    // Added AFTER the shared fixture's init script, so it runs after and un-seeds the flag.
-    await page.addInitScript(() => {
-      window.localStorage.removeItem('nepal_japan_first_run_tour_seen');
-    });
-    await page.goto('/', { waitUntil: 'load' });
-    await expect(page.getByTestId('tour-dialog')).toBeVisible({ timeout: 20_000 });
-
-    await armKeyboardModality(page);
-    const ring = await readRing(page.getByTestId('tour-next'));
-
-    // The regression, spelled out: this read `rgba(0, 0, 0, 0)` before the fix.
-    expect(ring.focusVisible, fmt(ring)).toBe(true);
-    expect(isTransparent(ring.outlineColor), fmt(ring)).toBe(false);
-    expect(parseFloat(ring.outlineWidth), fmt(ring)).toBeGreaterThanOrEqual(2);
-    expect(hasVisibleRing(ring), fmt(ring)).toBe(true);
-
-    await expectEveryBtnRinged(page, '[data-testid="tour-dialog"]');
-  });
-});
 
 /**
  * NOTE — do NOT add `emulateMedia({ reducedMotion: 'reduce' })` to these. Measured on the

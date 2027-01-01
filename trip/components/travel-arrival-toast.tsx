@@ -19,7 +19,7 @@ import { useEnterTravelMode } from '@/hooks/use-travel-mode';
  * EXACTLY ONCE across reloads (gateway key 19, `travelModeGate`): dismiss writes `'seen'` → the
  * `hasSeen()` key-presence check suppresses it forever; entering Travel Mode writes `'active'`
  * (also seen), so entry counts as "seen" too. Never shown on `/travel` itself. Mounted app-wide in
- * the itinerary provider (beside FirstRunTour) so it can greet the traveler on whatever route they
+ * the itinerary provider so it can greet the traveler on whatever route they
  * land.
  *
  * Reduced motion: the single `m.*` reveal is auto-neutralized by the app-wide
