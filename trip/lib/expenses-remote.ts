@@ -171,7 +171,10 @@ export function subscribeRemoteExpenses(onDead?: () => void): () => void {
   // #10: trip-scoped gate — the default pack is a local-only sample and never opens this.
   if (!isTripRemoteConfigured()) return () => {};
 
+  const tripId = getTripId();
   let cancelled = false;
+  // Every save below writes to the active trip, which can move while this listener is open (#1302).
+  const gone = () => cancelled || getTripId() !== tripId;
   let firestoreUnsub: (() => void) | null = null;
   let established = false;
   let settingUp = false;
@@ -252,7 +255,7 @@ export function subscribeRemoteExpenses(onDead?: () => void): () => void {
         } else {
           // Never synced for this leg → seed from local (push up), keep local as-is.
           result.push(...localLeg);
-          if (getTripId() !== SHARED_TRIP_ID) seedUp(leg, localLeg, others);
+          if (tripId !== SHARED_TRIP_ID) seedUp(leg, localLeg, others);
         }
       } else {
         // Steady-state (or a dirty leg on first snapshot): item-level merge so an unpushed local
@@ -265,17 +268,18 @@ export function subscribeRemoteExpenses(onDead?: () => void): () => void {
   };
 
   const attemptSetup = async () => {
-    if (cancelled || established || settingUp) return;
+    if (gone() || established || settingUp) return;
     settingUp = true;
     try {
       const { db, fs } = await getSharedRemote();
-      if (cancelled || established) return;
+      if (gone() || established) return;
       const { collection, onSnapshot } = fs;
-      const expensesCol = collection(db, 'trips', getTripId(), 'expenses');
+      const expensesCol = collection(db, 'trips', tripId, 'expenses');
 
       firestoreUnsub = onSnapshot(
         expensesCol,
         (snapshot) => {
+          if (gone()) return;
           // #345: any snapshot event reaching here proves this device's read is no longer
           // denied — clear whatever the error path below set (membership granted mid-session,
           // no reload needed). Mirrors itinerary-remote.ts's #271 handling.
@@ -299,7 +303,7 @@ export function subscribeRemoteExpenses(onDead?: () => void): () => void {
             applySnapshot(remoteByLeg, presentLegs, first, (leg, rows, others) => {
               // Seed an absent chunk, or rows only this device has, up. Best-effort; a failure
               // stays local-only (the local rows are kept, so nothing is lost).
-              void pushChunkMerged(db, fs, leg, rows, others).catch((err) =>
+              void pushChunkMerged(db, fs, leg, rows, others, tripId).catch((err) =>
                 console.warn('[expenses-remote] chunk seed failed, staying local-only:', err),
               );
             });
@@ -311,6 +315,7 @@ export function subscribeRemoteExpenses(onDead?: () => void): () => void {
           console.warn('[expenses-remote] snapshot stream error:', err);
           established = false;
           firestoreUnsub = null;
+          if (gone()) return;
           // #345: a permission-denied read answers IDENTICALLY on every retry — arming the
           // `online` retry here is the forever-loop, not resilience. Record it and stop; the
           // snapshot handler above clears the flag itself on a later working reconnect.
@@ -318,7 +323,7 @@ export function subscribeRemoteExpenses(onDead?: () => void): () => void {
             setReadDenied('expenses', true);
             return;
           }
-          if (!cancelled) retry();
+          retry();
         },
       );
 
@@ -331,7 +336,7 @@ export function subscribeRemoteExpenses(onDead?: () => void): () => void {
       }
     } catch (err) {
       console.warn('[expenses-remote] remote sync unavailable, staying local-only:', err);
-      if (!cancelled) retry();
+      if (!gone()) retry();
     } finally {
       settingUp = false;
     }
