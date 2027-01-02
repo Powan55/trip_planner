@@ -8,7 +8,7 @@ import { PLAN_LINKS } from '@/lib/nav-items';
 import { openPalette } from '@/lib/palette-open';
 
 const ITEM =
-  'inline-flex min-h-tap shrink-0 items-center gap-2 whitespace-nowrap px-[10px] text-t-body font-semibold text-ink-mid no-underline hover:text-ink-hi';
+  'inline-flex min-h-tap shrink-0 items-center gap-2 whitespace-nowrap px-[10px] text-t-body font-semibold text-ink-mid no-underline hover:text-ink-hi focus-visible:[outline-offset:-3px]';
 
 /** The trip's pages that have no tab of their own, and search: one row under Plan's title. */
 export default function PlanLinks() {

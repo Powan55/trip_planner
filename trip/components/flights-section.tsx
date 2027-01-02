@@ -64,8 +64,8 @@ export default function FlightsSection() {
 
   return (
     <section id="flights" aria-labelledby="flights-heading" className="pb-20">
-      {/* The running head. Solid --surface-1, no backdrop filter; it parks under the
-          fixed navbar (`--nav-h`) rather than at the viewport top. Below 440px the `f--drop` fields
+      {/* The running head. Solid --surface-1, no backdrop filter; it parks under
+          the status bar (`--nav-h`). Below 440px the `f--drop` fields
           are dropped rather than clipped, because a half-cut field reads as a bug.
 
           tabIndex=0 + a named group: `.head` is an overflow-x scroller with its scrollbar

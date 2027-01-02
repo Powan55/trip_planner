@@ -570,8 +570,7 @@ body:not(:has([data-shell], .travel-mode-root)) #main {
 .photo-header__duo-lo { mix-blend-mode: lighten; }
 .photo-header__duo-hi { mix-blend-mode: darken; }
 
-/* Ramp 1. The first layer is a flat top scrim under the transparent navbar, which is also
-   text over this photo. The band ramp starts at .52 and ends on the page colour so it
+/* Ramp 1. The first layer is a flat top scrim. The band ramp starts at .52 and ends on the page colour so it
    melts into the page. */
 .photo-header__scrim {
   background:

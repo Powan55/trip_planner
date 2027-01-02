@@ -159,7 +159,7 @@ for (const [where, viewport, link] of [
 test('a 60-character trip name fits 320px, online and off', async ({ page, context }) => {
   expect(LONG_NAME).toHaveLength(60);
   await seedTrip(page, { ...HARBOUR_LOOP, meta: { ...HARBOUR_LOOP.meta, name: LONG_NAME } });
-  for (const width of [320, 768, 1000, 1440]) {
+  for (const width of [320, 768, 1000, 1280, 1440]) {
     await page.setViewportSize({ width, height: 740 });
     await open(page, '/map/');
     await expect(page.getByTestId('concierge-trigger')).toBeVisible();

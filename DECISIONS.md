@@ -5682,7 +5682,7 @@ Members can be picked in a cost split before they have any expenses. Money is st
 
 **Decision.** The app has two levels. At the top: Trips, Log and the person's own page. Inside a trip: Plan, Map, Lists, Money and Journal. A phone shows the bar of the level you are on, never more than five tabs. A wide screen shows both in the header. The tabs are the same for every trip.
 
-**Where things live.** Flights and stays, the recap, shared links and Travel Mode belong to Plan. They sit in one row of links on `/plan/`, with Search; Guides and Safety are there on the built-in trip only. Map and Journal lost their photo. Pressing the tab you are on scrolls to the top. Packing and documents are Lists. Budget and expenses are Money and left `/plan/`. Passport and Profile became one page, `/log/`. The emergency card, sign-out and the rest of the account are in Settings. The More page and menu are gone, because nothing is left for them to hold. `/share/` stays a real address: the phone's share sheet opens it.
+**Where things live.** Flights and stays, the recap, shared links and Travel Mode belong to Plan. The first three sit in one row of links on `/plan/`, with Search; Travel Mode is a button in the trip's header; Guides and Safety are there on the built-in trip only. Map and Journal lost their photo. Pressing the tab you are on scrolls to the top. Packing and documents are Lists. Budget and expenses are Money and left `/plan/`. Passport and Profile became one page, `/log/`. The emergency card, sign-out and the rest of the account are in Settings. The More page and menu are gone, because nothing is left for them to hold. `/share/` stays a real address: the phone's share sheet opens it.
 
 **Header.** It is part of the page and scrolls away; the phone's tab bar stays. In a trip it carries the way back to Trips, the trip's name and a line in the trip's colour, double until the trip begins. `--nav-h` now means what is pinned at the top, which is only the phone's status bar; a strip in the page colour covers it. Below 1000 px the trip's name and the gaps are smaller, and the name is cut with an ellipsis. A box of the same height holds the header's place until it loads, so the page does not move.
 
@@ -5705,6 +5705,7 @@ Members can be picked in a cost split before they have any expenses. Money is st
 **Shipped.** Tour: #1298. New pages and old addresses: #1294. Header and tabs: the change that closes #1244.
 
 **Changes if:** a trip needs a sixth screen, which means folding two together, or the app moves to a host that cannot redirect.
+
 ### D-929 · Extends D-662 and D-912 · A trip is shared only by invite link, from the trip itself (issue #1304, 2027-01-02)
 
 **Decision.** Each trip has one view with its invite links and its members. Owners open it with "Invite" on the trip list or on the open trip, members with "Members". It works for any trip in the list, not only the open one. The trip's id and its bare `?trip=` link are no longer shown anywhere, and the forms that took a pasted trip id or a device code are gone. One box on the Trips page takes a whole invite link, because on a phone with the app installed a link usually opens in the browser.

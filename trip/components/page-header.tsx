@@ -63,7 +63,7 @@ export default function PageHeader({
   tab,
 }: PageHeaderProps) {
   return (
-    <header className={cn('px-gutter pb-[26px] pt-[14px] md:pb-[36px] md:pt-[28px]', tab && 'max-md:sr-only')}>
+    <header className={cn('px-gutter pb-[26px] pt-[14px] md:pb-[36px] md:pt-[28px]', tab && 'max-md:[@media_screen]:sr-only')}>
       {/* Printed stock, not glass, and no entrance — content is present when you arrive.
           `reveal` is kept in the props because eight route files pass it and this bundle
           does not change a public signature; it now selects nothing, which is the honest
