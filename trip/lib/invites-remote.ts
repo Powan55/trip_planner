@@ -12,18 +12,13 @@ import { formatShareToken } from '@/core/trips/registry';
 import { isRemoteConfigured } from './firebase-config';
 import { getRemote, isPermissionDenied } from './firebase-remote';
 import { withBasePath } from './base-path';
+import { isInviteToken } from './invite-link';
 import { readMembers } from './trips-remote';
 import { shareOwnName } from './people-remote';
 
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const PRUNE_BATCH = 25;
-
-const TOKEN_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-export function isInviteToken(token: unknown): token is string {
-  return typeof token === 'string' && TOKEN_RE.test(token);
-}
 
 export type TripInvite = { token: string; createdAt: number; expiresAt: number };
 export type RedeemResult = 'joined' | 'already' | 'invalid' | 'failed';

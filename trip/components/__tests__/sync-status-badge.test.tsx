@@ -134,14 +134,14 @@ describe('#1076 — a failed sync explains itself to sighted users', () => {
       setReadDenied('itinerary', true);
     });
     const c = await mount();
-    expect(hintOf(c)?.textContent).toMatch(/add this device/);
+    expect(hintOf(c)?.textContent).toMatch(/ask an owner/i);
     expect(hintOf(c)?.closest('.sr-only')).toBeNull();
     const link = c.querySelector('[data-testid="sync-status-badge"] a');
     expect(link?.getAttribute('href')).toMatch(/\/settings\/#trip-access$/);
     expect(link?.getAttribute('aria-label')).toBe('Not syncing, open Trip access');
     const described = link?.getAttribute('aria-describedby');
-    expect(c.querySelector(`[id="${described}"]`)?.textContent).toMatch(/Trip access/);
-    expect(c.querySelector('.sr-only')?.textContent).toMatch(/Trip access/);
+    expect(c.querySelector(`[id="${described}"]`)?.textContent).toMatch(/ask an owner for an invite link/);
+    expect(c.querySelector('.sr-only')?.textContent).toMatch(/ask an owner for an invite link/);
   });
 
   it('dead: visible hint, no link', async () => {

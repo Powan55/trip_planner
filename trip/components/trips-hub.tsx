@@ -3,14 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { Calendar, Check, Copy, NotebookPen, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
+import { Calendar, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   listKnownTrips,
   renameKnownTrip,
   removeKnownTrip,
   joinTrip,
-  isOwnAccountToken,
-  OWN_ACCOUNT_TOKEN_COPY,
   setTripConfig,
   getKnownTrip,
   readTripSyncQueue,
@@ -43,10 +41,12 @@ import { CREATE_PUSH_BUDGET_MS, publishNewTrip, pushMetaFor, pushSyncList, settl
 import { logPlaces } from '@/lib/travel-log';
 import { draftConfig, draftProblem, isoLocal, type TripDraft } from '@/lib/trip-draft';
 import { getNow } from '@/lib/trip-now';
+import { inviteQuery } from '@/lib/invite-link';
 import { addTyped, ProblemText } from '@/components/destination-picker';
 import LogTripForm from '@/components/log-trip-form';
 import TripFields from '@/components/trip-fields';
 import TripEdit from '@/components/trip-edit';
+import TripInviteButton from '@/components/trip-invite-button';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -60,7 +60,6 @@ import {
 
 const OpenBackup = dynamic(() => import('@/components/open-backup'), { ssr: false });
 
-/**
 /** Where a trip went: its countries, or its places as long as no country is known. */
 function whereLine(config: TripConfigBlock): string {
   const countries = logPlaces([{ config }]).flatMap((p) => (p.country ? [p.country] : []));
@@ -82,37 +81,27 @@ function findLoggedPlaces(onFound: () => void): void {
  * stacked cards, reusing the Settings TripGroup card/input/button styling verbatim so the
  * two surfaces read as one system:
  *
- * Every secret on this page is a **Trip Token** — one trip's capability, and the thing you share
- * to plan together. The account itself is a username + password (D-660) and never appears here.
- *
  * 1. YOUR TRIPS — `listKnownTrips()` rows (default pack always first). The current row
  * (id-equal `getActiveTripId()`) links Home; any other row's main action is the
  * switch primitive: `joinTrip(id)`, then a full navigation to Home only if the switch landed. Pencil =
- * inline rename via `renameKnownTrip`. Per-row "Copy link"
- * builds the same `?trip=` share URL as Settings: for a non-default pack the id
- * IS the capability token. The DEFAULT pack is a LOCAL-ONLY SAMPLE (#10 —
- * `NEXT_PUBLIC_TRIP_ID` is retired, `getTripId()` returns '' for it): it has no remote path,
- * so it has no shareable token, its copy buttons are never rendered, and its subtitle says
- * "Sample — on this device only".
+ * inline rename via `renameKnownTrip`. "Invite" or "Members" opens that trip's invite links and
+ * members (`trip-invite-button.tsx`); the default pack has neither.
  * 2. CREATE A TRIP — required name AND required destinations → `joinTrip(uuid,
  * name)`, then AWAIT the remote meta push under a budget, then navigate Home (the
  * navigation used to abort that push in flight and leave joiners with a contentless trip;
- * see `CREATE_PUSH_BUDGET_MS`). The minted uuid IS that trip's Trip Token.
- * 3. ADD A TRIP BY TRIP TOKEN — pasted Trip Token + optional name → `joinTrip(token, name)` +
- * navigate Home, with honest copy about the reality: a Trip Token cannot be
- * verified in advance.
+ * see `CREATE_PUSH_BUDGET_MS`).
+ * 3. GOT AN INVITE LINK? — a pasted link opens as if it had been tapped (`trip-join-handshake.tsx`).
  *
  * An old trip that was only added to the list (`listOnly`) opens its form instead of switching, because
  * switching to it creates its documents.
  *
- * LOGIN GATE: creating a trip and adding one
- * by Trip Token both require a LOGGED-IN user, as do rename / forget / switch and every share
- * affordance (a Trip Token, raw or in a `?trip=` URL, is a live write capability). With no guest
+ * LOGIN GATE: creating and joining a trip both require a LOGGED-IN user, as do rename / forget /
+ * switch and inviting. With no guest
  * mode, an unidentified visitor never visibly reaches this page at all — TokenGate's wall covers
  * it — so `canManage`'s false branch is defense-in-depth, not a real visitor-facing state.
  *
  * A11y: real list semantics, labels on every input, ≥44px touch targets, visible focus rings,
- * `aria-live` on the copy confirmation. No animation (utility page). Storage is read post-mount
+ * a status line for what was saved. No animation (utility page). Storage is read post-mount
  * only (ssr:false island; mount-gate mirrors settings-panel).
  */
 export default function TripsHub() {
@@ -132,11 +121,6 @@ export default function TripsHub() {
   const focusRow = useRef('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [copiedTokenId, setCopiedTokenId] = useState<string | null>(null);
-  /** #547 — clipboard write can reject (insecure origin / denied permission); when it does, show
-   * the raw value as selectable text instead of silently doing nothing. */
-  const [copyFailure, setCopyFailure] = useState<{ id: string; value: string } | null>(null);
   const [createName, setCreateName] = useState('');
   const [draft, setDraft] = useState<TripDraft>({
     undated: false,
@@ -152,9 +136,7 @@ export default function TripsHub() {
   /**: create now awaits its remote pushes (bounded) before navigating — so the button has a
    * real pending state, and a second submit during that window must not mint a second trip. */
   const [creating, setCreating] = useState(false);
-  const [joinKey, setJoinKey] = useState('');
-  const [joinName, setJoinName] = useState('');
-  /** D-546 — the one refusal this form can now make: a token that could never compose a path. */
+  const [joinLink, setJoinLink] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
   const [forgetId, setForgetId] = useState<string | null>(null);
   const [forgetLoss, setForgetLoss] = useState({ edits: 0, photos: 0 });
@@ -193,45 +175,6 @@ export default function TripsHub() {
     window.addEventListener('online', find);
     return () => window.removeEventListener('online', find);
   }, [canManage]);
-
-  /** The shareable capability token for a row, or null when none exists (see header). */
-  const shareTokenFor = (id: string): string | null => {
-    if (id !== DEFAULT_TRIP_ID) return id; // non-default pack: the id IS the token
-    return null; // default pack: the shared trip or a local-only sample — no token to hand out
-  };
-
-  const copyLink = async (id: string) => {
-    const token = shareTokenFor(id);
-    if (!token) return;
-    const url = `${window.location.origin}${withBasePath('/')}?trip=${encodeURIComponent(token)}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedId(id);
-      setCopyFailure(null);
-      setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 2000);
-    } catch {
-      // clipboard blocked (permissions / insecure context) — fall back to selectable text.
-      setCopyFailure({ id, value: url });
-    }
-  };
-
-  /**
-   * Copy the raw Trip Token (sharing a trip IS sharing its Trip Token — the `?trip=` link
-   * is just a nicer envelope for the same secret). Same clipboard idiom as `copyLink`.
-   */
-  const copyToken = async (id: string) => {
-    const token = shareTokenFor(id);
-    if (!token) return;
-    try {
-      await navigator.clipboard.writeText(token);
-      setCopiedTokenId(id);
-      setCopyFailure(null);
-      setTimeout(() => setCopiedTokenId((c) => (c === id ? null : c)), 2000);
-    } catch {
-      // clipboard blocked (permissions / insecure context) — fall back to selectable text.
-      setCopyFailure({ id, value: token });
-    }
-  };
 
   // switch primitive: register + write the pointer, then a FULL navigation to Home so the
   // pack re-hydrates fresh and the switcher lands oriented (same target as the ?trip= handshake).
@@ -363,26 +306,9 @@ export default function TripsHub() {
 
   const join = (e: React.FormEvent) => {
     e.preventDefault();
-    const id = joinKey.trim();
-    if (!id) return;
-    // D-546 — `joinTrip` resolves which namespace the token names (a `pack:` share id keeps the
-    // browser on the default pack with its legs, offsets and guides; anything else is a custom
-    // trip) and reports whether the pointer landed. Navigating regardless used to look like the
-    // paste had worked while leaving the browser exactly where it was.
-    if (!joinTrip(id, joinName.trim() || undefined)) {
-      setJoinError(
-        isOwnAccountToken(id)
-          ? OWN_ACCOUNT_TOKEN_COPY
-          : 'That Trip Token can’t be used. Check it was copied whole — chat apps often cut long codes short.',
-      );
-      return;
-    }
-    // same unawaited-push-then-navigate shape as create was, but NOT the defect —
-    // the trip-list push self-heals on the next load (subscribeTripList re-pushes local extras),
-    // and no peer depends on it. Left fire-and-forget deliberately; revisit only if that
-    // self-heal is ever shown not to fire.
-    void pushSyncList();
-    window.location.assign(withBasePath('/'));
+    const query = inviteQuery(joinLink);
+    if (query) window.location.assign(withBasePath('/') + query);
+    else setJoinError('That isn’t a whole invite link. Ask an owner of the trip to send you one.');
   };
 
   const today = isoLocal(getNow());
@@ -394,7 +320,7 @@ export default function TripsHub() {
       className="mx-auto w-full max-w-5xl pb-16"
     >
       <h2 id="trips-hub-title" className="sr-only">
-        Your trips: select one, create a trip, or add a trip by Trip Token
+        Your trips: select one, create a trip, or open an invite link
       </h2>
       <div className="flex flex-col gap-4">
         {/* 1 — Every trip this browser knows. */}
@@ -424,7 +350,6 @@ export default function TripsHub() {
           <ul data-testid="trips-hub-list" className="mt-3 flex flex-col gap-2">
             {(trips ?? []).map((t, i) => {
               const isCurrent = t.id === activeId;
-              const token = shareTokenFor(t.id);
               // The default pack is the shared trip on a build with sync, and a local-only sample
               // (nothing syncs, nothing to share) on one without.
               const subtitle =
@@ -542,53 +467,7 @@ export default function TripsHub() {
                           Note
                         </button>
                       )}
-                      {canManage && token !== null && !t.listOnly && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => copyToken(t.id)}
-                            data-testid={`trips-hub-copy-token-${i}`}
-                            aria-label={`Copy the Trip Token for ${t.name}`}
-                            className="btn btn--2 px-3"
-                          >
-                            {copiedTokenId === t.id ? (
-                              <Check className="h-4 w-4" aria-hidden="true" />
-                            ) : (
-                              <Copy className="h-4 w-4" aria-hidden="true" />
-                            )}
-                            {copiedTokenId === t.id ? 'Copied' : 'Trip Token'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => copyLink(t.id)}
-                            data-testid={`trips-hub-copy-${i}`}
-                            aria-label={`Copy share link for ${t.name}`}
-                            className="btn btn--2 px-3"
-                          >
-                            {copiedId === t.id ? (
-                              <Check className="h-4 w-4" aria-hidden="true" />
-                            ) : (
-                              <Share2 className="h-4 w-4" aria-hidden="true" />
-                            )}
-                            {copiedId === t.id ? 'Copied' : 'Copy link'}
-                          </button>
-                        </>
-                      )}
-                      {copyFailure?.id === t.id && (
-                        <div className="flex w-full flex-col gap-1.5 pt-1">
-                          <p role="alert" data-testid={`trips-hub-copy-error-${i}`} className="err text-t-sm">
-                            Couldn&rsquo;t copy automatically. Select the value below and copy it by hand.
-                          </p>
-                          <input
-                            readOnly
-                            value={copyFailure.value}
-                            onFocus={(e) => e.currentTarget.select()}
-                            aria-label={`Value to copy for ${t.name}`}
-                            data-testid={`trips-hub-copy-fallback-${i}`}
-                            className="min-h-tap w-full min-w-0 break-all rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 font-machine text-t-sm text-ink-hi focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-                          />
-                        </div>
-                      )}
+                      {canManage && <TripInviteButton trip={t} testId={`trips-hub-invite-${i}`} />}
                       {canManage && t.id !== DEFAULT_TRIP_ID && (
                         <button
                           type="button"
@@ -617,13 +496,6 @@ export default function TripsHub() {
               );
             })}
           </ul>
-          <div aria-live="polite" className="sr-only">
-            {copiedTokenId !== null
-              ? 'Trip Token copied to clipboard'
-              : copiedId !== null
-                ? 'Share link copied to clipboard'
-                : ''}
-          </div>
         </div>
 
         {/* no create / join / secrets while unidentified. With no guest mode this
@@ -636,8 +508,8 @@ export default function TripsHub() {
           >
             <h3 className="pr pr--l text-ink-hi">Log in to manage trips</h3>
             <p className="mt-1 max-w-2xl text-t-body text-ink-mid">
-              Creating a trip, adding one by Trip Token, renaming and sharing all belong to an
-              account &mdash; log in, or create an account in a few seconds.
+              Creating, renaming and sharing trips all belong to an account &mdash; log in, or
+              create an account in a few seconds.
             </p>
           </div>
         )}
@@ -673,8 +545,7 @@ export default function TripsHub() {
         <form onSubmit={create} className="border-y-2 border-border bg-surface-low px-gut py-4">
           <h3 className="pr pr--l text-ink-hi">Create a trip</h3>
           <p className="mt-1 max-w-2xl text-t-body text-ink-mid">
-            Starts a fresh, empty trip with its own Trip Token. You&rsquo;ll switch to it now; copy
-            that Trip Token (or its link) from the list above to invite anyone you want to plan with.
+            Starts a fresh, empty trip and switches to it.
           </p>
           <div className="mt-3 flex flex-col gap-3">
             <div className="flex flex-col gap-1">
@@ -741,56 +612,38 @@ export default function TripsHub() {
         </form>
         )}
 
-        {/* 3 — Join by pasted key, with an optional name for the row. */}
+        {/* 3 — An installed app on a phone opens links in the browser, so there is a place to paste one. */}
         {canManage && !editing && !logging && (
         <form onSubmit={join} className="border-y-2 border-border bg-surface-low px-gut py-4">
-          <h3 className="pr pr--l text-ink-hi">Add a trip by Trip Token</h3>
-          <p className="mt-1 max-w-2xl text-t-body text-ink-mid">
-            Paste the Trip Token a friend shared with you to add their trip to your list and switch
-            to it.
-          </p>
-          <div className="mt-3 flex flex-col gap-2">
-            <label htmlFor="trips-hub-join-key" className="sr-only">
-              Trip Token to add
-            </label>
+          <h3 className="pr pr--l text-ink-hi">Got an invite link?</h3>
+          <label htmlFor="trips-hub-join-key" className="mt-1 block text-t-body text-ink-mid">
+            Open it, or paste it here.
+          </label>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <input
               id="trips-hub-join-key"
               data-testid="trips-hub-join-key"
-              value={joinKey}
+              value={joinLink}
               onChange={(e) => {
-                setJoinKey(e.target.value);
+                setJoinLink(e.target.value);
                 setJoinError(null);
               }}
-              placeholder="Paste a Trip Token"
+              placeholder="Paste an invite link"
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
               aria-invalid={joinError !== null || undefined}
               aria-describedby={joinError ? 'trips-hub-join-error' : undefined}
-              className="min-h-tap min-w-0 flex-1 rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 font-machine text-t-body text-ink-hi placeholder:font-sans placeholder:text-ink-lo focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+              className="min-h-tap min-w-0 rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 text-t-body text-ink-hi placeholder:text-ink-lo focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 sm:flex-1"
             />
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <label htmlFor="trips-hub-join-name" className="sr-only">
-                Optional name for this trip
-              </label>
-              <input
-                id="trips-hub-join-name"
-                data-testid="trips-hub-join-name"
-                value={joinName}
-                onChange={(e) => setJoinName(firstChars(e.target.value, TRIP_NAME_MAX))}
-                placeholder="Shared trip"
-                autoComplete="off"
-                className="min-h-tap min-w-0 flex-1 rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-raised px-3 py-2.5 text-t-body text-ink-hi placeholder:text-ink-lo focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-              />
-              <button
-                type="submit"
-                disabled={!joinKey.trim()}
-                data-testid="trips-hub-join"
-                className="btn btn--2 px-4"
-              >
-                Add trip
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={!joinLink.trim()}
+              data-testid="trips-hub-join"
+              className="btn btn--2 px-4"
+            >
+              Open invite
+            </button>
           </div>
           {joinError && (
             <p
@@ -802,11 +655,6 @@ export default function TripsHub() {
               {joinError}
             </p>
           )}
-          <p className="mt-3 max-w-2xl text-t-sm text-ink-lo">
-            A Trip Token opens one trip &mdash; it is not a login, and your own key never goes
-            here. Trip Tokens can&rsquo;t be verified in advance: if the trip opens empty, it may be
-            mistyped or the trip is brand new.
-          </p>
         </form>
         )}
 
@@ -840,12 +688,12 @@ export default function TripsHub() {
                 'It goes from your list and your totals on every device where you are signed in. This cannot be undone.'
               ) : (
                 <>
-                  This removes the trip from your list on this browser (and your other synced devices). It
-                  does <strong className="font-semibold text-ink-hi">not</strong> delete the trip&rsquo;s
-                  cloud data &mdash; anyone holding its Trip Token can still open it, and pasting that
-                  Trip Token adds it back. Its photos are deleted from every signed-in device, and
-                  changes that haven&rsquo;t synced are lost. This device can&rsquo;t see unsynced
-                  changes on your other devices.
+                  This takes the trip off your list on this device and your other signed-in devices. It
+                  does <strong className="font-semibold text-ink-hi">not</strong> delete the trip for the
+                  others, and you stay a member. To open it again you need an invite link from an owner,
+                  so if you are the only owner you can&rsquo;t get it back. Its photos are deleted from
+                  every signed-in device, and changes that haven&rsquo;t synced are lost. This device
+                  can&rsquo;t see unsynced changes on your other devices.
                   {forgetLoss.edits > 0 && (
                     <span className="mt-2 block font-semibold text-ink-hi" data-testid="trips-hub-forget-unsynced">
                       {forgetLoss.edits} {forgetLoss.edits === 1 ? 'change' : 'changes'} on this device{' '}

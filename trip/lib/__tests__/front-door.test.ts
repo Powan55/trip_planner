@@ -148,7 +148,7 @@ describe('A1 → #70 — every landing CTA opens the auth card on the mode its l
     // The landing states the second half of the route BEFORE the click, and states it to assistive
     // tech too — the button's accessible description is that line, not loose text beside it.
     const note = view.container.querySelector('#landing-join-note');
-    expect(note?.textContent).toMatch(/Trip Token/);
+    expect(note?.textContent).toMatch(/invite link/);
     expect(note?.textContent).toMatch(/Trips page/);
     expect(
       view.container

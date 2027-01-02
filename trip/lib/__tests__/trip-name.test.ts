@@ -4,12 +4,12 @@ import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 
-const pushed = vi.hoisted(() => ({ meta: [] as string[], list: [] as string[][] }));
+const pushed = vi.hoisted(() => ({ meta: [] as string[] }));
 vi.mock('@/lib/trips-remote', async () => {
   const { listKnownTrips } = await import('@/core/trips/registry');
   return {
     pushTripMeta: async (_id: string, meta: { name: string }) => void pushed.meta.push(meta.name),
-    pushTripList: async () => void pushed.list.push(listKnownTrips().map((t) => t.name)),
+    pushTripList: async () => {},
     subscribeTripList: () => () => {},
     createTripDoc: async () => {},
   };
@@ -77,7 +77,7 @@ describe('on the trips page', () => {
     localStorage.setItem('tripPlannerUserName', 'Sam');
     localStorage.setItem('tripPlannerSyncCode', 'already-has-one');
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    pushed.meta.length = pushed.list.length = 0;
+    pushed.meta.length = 0;
   });
   afterEach(() => {
     act(() => root.unmount());
@@ -111,20 +111,9 @@ describe('on the trips page', () => {
     expect(getKnownTrip(ID)?.name).toBe('Trip to Lima');
   });
 
-  it('is tidied on join, and shared as stored', async () => {
-    await mount();
-    await fill('trips-hub-join-key', ID);
-    await fill('trips-hub-join-name', RAW);
-    await click('trips-hub-join');
-    await settled(pushed.list);
-    expect(pushed.list[0]).toContain('Trip to Lima');
-  });
-
   it('is cut in the box, never inside an emoji', async () => {
     await mount();
-    for (const id of ['trips-hub-create-name', 'trips-hub-join-name']) {
-      await fill(id, 'x'.repeat(39) + FAMILY + 'yz');
-      expect(at(id).value).toBe('x'.repeat(39) + FAMILY);
-    }
+    await fill('trips-hub-create-name', 'x'.repeat(39) + FAMILY + 'yz');
+    expect(at('trips-hub-create-name').value).toBe('x'.repeat(39) + FAMILY);
   });
 });

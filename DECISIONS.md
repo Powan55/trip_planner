@@ -5669,3 +5669,13 @@ Members can be picked in a cost split before they have any expenses. Money is st
 **Limits.** A new name reaches others once both have reloaded. Offline, the names come from the last visit. Until the rules in `firestore.next.rules` are live, any member can change or delete a name.
 
 **Changes if:** expenses are kept by account id, or people get a public profile.
+
+### D-929 · Extends D-662 and D-912 · A trip is shared only by invite link, from the trip itself (issue #1304, 2027-01-02)
+
+**Decision.** Each trip has one view with its invite links and its members. Owners open it with "Invite" on the trip list or on the open trip, members with "Members". It works for any trip in the list, not only the open one. The trip's id and its bare `?trip=` link are no longer shown anywhere, and the forms that took a pasted trip id or a device code are gone. One box on the Trips page takes a whole invite link, because on a phone with the app installed a link usually opens in the browser.
+
+**Why.** A bare link adds a trip to someone's list without letting them in. Device codes go because on the new site only an owner changes the member list, and an account already works on every device.
+
+**Limits.** The button's label comes from the role last seen on this device, so an owner on a new device first sees "Members". The view itself asks the server. A trip without a member list cannot invite anyone.
+
+**Changes if:** people can be added by name or email.

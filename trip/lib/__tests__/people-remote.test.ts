@@ -105,7 +105,7 @@ beforeEach(() => {
     setError: undefined,
   });
   fake.log.length = 0;
-  setTripPeople({ tripId: '', me: '', names: new Map() });
+  setTripPeople({ tripId: TRIP, me: '', names: new Map() });
   signIn('Alex');
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -122,7 +122,7 @@ describe('syncTripPeople: this person’s own name', () => {
     expect(writes()).toHaveLength(1);
 
     fake.log.length = 0;
-    setTripPeople({ tripId: '', me: '', names: new Map() });
+    setTripPeople({ tripId: TRIP, me: '', names: new Map() });
     fake.people = { me: 'Alex' };
     await syncTripPeople(TRIP);
     expect(lists()).toHaveLength(1);
@@ -214,6 +214,17 @@ describe('syncTripPeople: the other members', () => {
     fake.trip = trip;
     await syncTripPeople(TRIP);
     expect(fake.log).toEqual(['cache trip']);
+  });
+});
+
+describe.each([['the sample', ''], ['another trip', 'trip-other']])('syncTripPeople while %s is open', (_l, open) => {
+  it('loads the names of the trip that was asked for, and the open trip keeps its own', async () => {
+    gate.tripId = open;
+    setTripPeople({ tripId: 'trip-other', me: 'me', names: new Map([['me', 'Alex'], ['cy', 'Cy']]) });
+    fake.people = { me: 'Alex', pal: 'Bo' };
+    await syncTripPeople(TRIP);
+    expect(Object.fromEntries(getTripPeople(TRIP).names)).toEqual({ me: 'Alex', pal: 'Bo' });
+    expect(names()).toEqual(open ? { me: 'Alex', cy: 'Cy' } : {});
   });
 });
 

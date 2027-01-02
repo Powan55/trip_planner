@@ -15,7 +15,6 @@ const ID = vi.hoisted(() => ({
   ACCT: 'f973f973-0000-4000-8000-000000000003',
   INVITE: 'f973f973-0000-4000-8000-000000000004',
   UID: 'uid-f973-writer',
-  OTHER: 'uid-f973-other',
 }));
 
 type Data = Record<string, unknown>;
@@ -133,7 +132,6 @@ import { pushBudgetMerged } from '@/lib/budget-remote';
 import { pushChecklistMerged } from '@/lib/docs-remote';
 import { pushPlacesMerged } from '@/lib/places-remote';
 import {
-  addTripMember,
   createTripDoc,
   healAccountIdentity,
   pushAccountIdentity,
@@ -228,10 +226,6 @@ describe('#973: the docs each remote writer sends match the fixture rules-check 
       startPresence();
       await settle();
       stopPresence();
-    });
-    await capture(groups, 'trip doc: member adds a member (addTripMember)', 'member', async () => {
-      cap.store.set(`trips/${ID.TRIP}`, { schemaVersion: 1 });
-      await addTripMember(ID.TRIP, ID.OTHER);
     });
 
     // The trip doc and invites.

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Link2, X } from 'lucide-react';
+import { AlertTriangle, Copy, Link2, Share2, X } from 'lucide-react';
 import { useClipboardCopy } from '@/hooks/use-clipboard-copy';
 import { useOnline } from '@/hooks/use-online';
 import type { TripInvite } from '@/lib/invites-remote';
@@ -9,20 +9,8 @@ import type { TripInvite } from '@/lib/invites-remote';
 const fmt = (ms: number) =>
   new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-/**
- * Owner controls for single-use invite links (#641). The caller already knows the roster, so it
- * passes what it knows: `open` = a confirmed roster-less trip (invites need a gated one), and
- * `isOwner` = this device is the trip's owner. Renders nothing for anyone else.
- */
-export default function TripInvites({
-  tripId,
-  isOwner,
-  open,
-}: {
-  tripId: string;
-  isOwner: boolean;
-  open: boolean;
-}) {
+/** Single-use invite links (#641). Render it for an owner only: the rules refuse everyone else. */
+export default function TripInvites({ tripId }: { tripId: string }) {
   // `undefined` = loading, `null` = could not be read.
   const [invites, setInvites] = useState<TripInvite[] | null | undefined>(undefined);
   const [link, setLink] = useState<string | null>(null);
@@ -33,7 +21,6 @@ export default function TripInvites({
   const refocus = useRef(false);
   const online = useOnline();
   const { copy, error: copyError } = useClipboardCopy();
-  const active = Boolean(tripId) && isOwner && !open;
 
   const load = async () => {
     const { listInvites } = await import('@/lib/invites-remote');
@@ -41,9 +28,9 @@ export default function TripInvites({
   };
 
   useEffect(() => {
-    if (active) void load().catch(() => setInvites(null));
+    if (online) void load().catch(() => setInvites(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, tripId]);
+  }, [online, tripId]);
 
   // After a revoke the focused row is gone; focus Create once it is enabled again.
   useEffect(() => {
@@ -52,18 +39,6 @@ export default function TripInvites({
       createRef.current?.focus();
     }
   }, [busy]);
-
-  if (!tripId) return null;
-
-  if (open) {
-    return (
-      <p data-testid="trip-invites-open" className="max-w-2xl text-t-body text-ink-mid">
-        This trip has no member list, so it can&rsquo;t use invite links.
-      </p>
-    );
-  }
-
-  if (!isOwner) return null;
 
   const create = async () => {
     if (busy) return;
@@ -74,7 +49,7 @@ export default function TripInvites({
       const { createInvite } = await import('@/lib/invites-remote');
       const url = await createInvite(tripId);
       if (!url) {
-        setError('Couldn’t create an invite link. Check your connection and try again.');
+        setError('Couldn’t create an invite link. Only an owner can, and it needs a connection. Try again.');
         return;
       }
       setLink(url);
@@ -86,6 +61,19 @@ export default function TripInvites({
       await load();
     } finally {
       setBusy(false);
+    }
+  };
+
+  const copyLink = async () => {
+    setStatus(null);
+    if (link && (await copy(link))) setStatus('Invite link copied.');
+  };
+
+  const share = async () => {
+    try {
+      await navigator.share({ title: 'Trip invite', url: link! });
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') await copyLink();
     }
   };
 
@@ -126,31 +114,62 @@ export default function TripInvites({
         disabled={busy || !online}
         aria-busy={busy}
         data-testid="trip-invites-create"
-        className="btn btn--2 mt-3 px-4"
+        className="btn mt-3 px-4"
       >
         <Link2 className="h-4 w-4" aria-hidden="true" />
         Create invite link
       </button>
-      {!online && (
-        <p data-testid="trip-invites-offline" className="mt-2 text-t-body text-ink-mid">
-          You&rsquo;re offline. Creating or cancelling an invite needs a connection.
-        </p>
-      )}
 
       {link && (
-        <code
-          data-testid="trip-invites-link"
-          className="mt-3 block min-h-tap break-all rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-overlay px-3 py-2.5 font-machine text-t-body leading-[1.6] text-ink-hi"
+        <>
+          <code
+            data-testid="trip-invites-link"
+            className="mt-3 block min-h-tap break-all rounded-r1 border-hair border-[color:var(--border-ui)] bg-surface-overlay px-3 py-2.5 font-machine text-t-body leading-[1.6] text-ink-hi"
+          >
+            {link}
+          </code>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {typeof navigator.share === 'function' && (
+              <button type="button" onClick={share} data-testid="trip-invites-share" className="btn btn--2 px-4">
+                <Share2 className="h-4 w-4" aria-hidden="true" />
+                Share link
+              </button>
+            )}
+            <button type="button" onClick={copyLink} data-testid="trip-invites-copy" className="btn btn--2 px-4">
+              <Copy className="h-4 w-4" aria-hidden="true" />
+              Copy link
+            </button>
+          </div>
+        </>
+      )}
+
+      <div aria-live="polite" className="mt-2">
+        {status && (
+          <p data-testid="trip-invites-status" className="text-t-body text-ink-mid">
+            {status}
+          </p>
+        )}
+      </div>
+      {(error || copyError) && (
+        <p
+          role="alert"
+          data-testid="trip-invites-error"
+          className="err mt-1 flex items-center gap-2 text-t-body font-medium"
         >
-          {link}
-        </code>
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {error ?? copyError}
+        </p>
       )}
 
       {invites === null ? (
         <p data-testid="trip-invites-unknown" className="mt-3 text-t-body text-ink-mid">
-          Active invites aren&rsquo;t available right now &mdash; it needs a connection.
+          Couldn&rsquo;t load the invites you already sent.
         </p>
-      ) : invites && invites.length > 0 ? (
+      ) : invites?.length === 0 ? (
+        <p data-testid="trip-invites-none" className="mt-3 text-t-body text-ink-mid">
+          No invites waiting to be used.
+        </p>
+      ) : invites ? (
         <ul data-testid="trip-invites-list" className="mt-3 flex flex-col gap-2">
           {invites.map((inv) => (
             <li
@@ -180,24 +199,6 @@ export default function TripInvites({
           ))}
         </ul>
       ) : null}
-
-      <div aria-live="polite" className="mt-2 min-h-[1.25rem]">
-        {status && (
-          <p data-testid="trip-invites-status" className="text-t-body text-ink-mid">
-            {status}
-          </p>
-        )}
-      </div>
-      {(error || copyError) && (
-        <p
-          role="alert"
-          data-testid="trip-invites-error"
-          className="err mt-1 flex items-center gap-2 text-t-body font-medium"
-        >
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {error ?? copyError}
-        </p>
-      )}
     </div>
   );
 }

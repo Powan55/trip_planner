@@ -19,17 +19,14 @@ const setTripMemberRole = vi.fn(async (..._a: unknown[]) => 'ok');
 const leaveTrip = vi.fn(async (..._a: unknown[]): Promise<string> => 'ok');
 vi.mock('@/lib/trips-remote', () => ({
   fetchTripMembers: async () => ({ state: 'roster', members: roster }),
-  addTripMember: vi.fn(async () => 'ok'),
   removeTripMember: vi.fn(async () => 'ok'),
   setTripMemberRole: (...a: unknown[]) => setTripMemberRole(...a),
   leaveTrip: (...a: unknown[]) => leaveTrip(...a),
 }));
 vi.mock('@/lib/firebase-remote', () => ({ getRemote: async () => ({ uid: 'me' }) }));
-vi.mock('@/hooks/use-budget', () => ({
-  useBudget: () => ({ model: { version: 1, homeCurrency: 'USD', rates: {}, legBudgets: {}, categoryBudgets: {} }, commit: vi.fn(), setHomeCurrency: vi.fn() }),
-}));
+vi.mock('@/lib/invites-remote', () => ({ listInvites: async () => [] }));
 
-import { TripAccessGroup } from '@/components/settings-panel';
+import TripMembers from '@/components/trip-members';
 
 const q = (id: string) => document.body.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
 const must = (id: string) => {
@@ -50,7 +47,7 @@ let container: HTMLDivElement;
 async function mount(members: Record<string, string>) {
   roster = members;
   root = createRoot(container);
-  act(() => root.render(createElement(TripAccessGroup)));
+  act(() => root.render(createElement(TripMembers, { tripId: 'trip-key-1' })));
   await flush();
 }
 
@@ -65,7 +62,7 @@ afterEach(() => {
   container.remove();
 });
 
-describe('TripAccessGroup — owner roles (#858)', () => {
+describe('TripMembers — owner roles (#858)', () => {
   it('an owner can promote a member, behind a confirm', async () => {
     await mount({ me: 'owner', them: 'member' });
     click(must('settings-access-promote'));
@@ -102,7 +99,7 @@ describe('TripAccessGroup — owner roles (#858)', () => {
   });
 });
 
-describe('TripAccessGroup — leaving a trip (#859)', () => {
+describe('TripMembers — leaving a trip (#859)', () => {
   it('a member can leave, behind a confirm, and the card then says so', async () => {
     await mount({ me: 'member', them: 'owner' });
     click(must('settings-access-leave'));
@@ -114,7 +111,7 @@ describe('TripAccessGroup — leaving a trip (#859)', () => {
     expect(leaveTrip).toHaveBeenCalledWith('trip-key-1', 'me');
     expect(q('settings-access-left')).not.toBeNull();
     expect(q('settings-access-leave')).toBeNull();
-    expect(q('settings-access-add-submit')).toBeNull(); // nothing left to manage from here
+    expect(q('settings-access-list')).toBeNull(); // nothing left to manage from here
   });
 
   it('a sole owner is not offered Leave; an owner with a co-owner is', async () => {
@@ -123,7 +120,7 @@ describe('TripAccessGroup — leaving a trip (#859)', () => {
     act(() => root.unmount());
     root = createRoot(container);
     roster = { me: 'owner', them: 'owner' };
-    act(() => root.render(createElement(TripAccessGroup)));
+    act(() => root.render(createElement(TripMembers, { tripId: 'trip-key-1' })));
     await flush();
     expect(q('settings-access-leave')).not.toBeNull();
   });

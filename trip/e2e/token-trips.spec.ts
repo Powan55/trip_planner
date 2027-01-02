@@ -11,8 +11,7 @@ import AxeBuilder from '@axe-core/playwright';
  *      dormant build it admits locally, keeping or minting the account id on key 28. The display
  *      name is reused-from-device / defaults to "Traveler" at login; "Create an account" also
  *      collects a name. A `?trip=` invitation is HELD through login, then confirmed in the join dialog.
- *   2. Settings → Trip: a custom trip shows its Trip Token; the default pack shows the sample
- *      note instead (#10); Add-by-Trip-Token switches the active pack (pointer + reload).
+ *   2. Settings → Trip: the default pack says it is the sample (#10), and no trip shows a token.
  *   3. `?trip=` handshake for an IDENTIFIED user: Add switches + strips the param; Cancel strips the
  *      param and stays.
  *   4. axe clean on the front-door gate (both door states) and the Settings Trip surface, and no
@@ -176,21 +175,14 @@ test.describe('D-660 — front door: username + password', () => {
 });
 
 test.describe('Settings Trip group', () => {
-  test('the DEFAULT pack shows a note, not a Trip Token', async ({ page }) => {
+  test('the DEFAULT pack says it is the sample', async ({ page }) => {
     await gotoSignedIn(page);
     await expect(page.getByTestId('settings-panel')).toBeVisible({ timeout: 15_000 });
     await page.getByTestId('settings-group-trip-toggle').click();
-    // The default pack's id is the shared trip's (or the sample, on this sync-less build), so
-    // there is no token to copy; the card says what it is. This build has no sync configured.
-    await expect(page.getByTestId('settings-trip-key-default')).toBeVisible();
-    await expect(page.getByTestId('settings-trip-key-default')).toContainText('sample trip');
-    await expect(page.getByTestId('settings-trip-key')).toHaveCount(0);
-    await expect(page.getByTestId('settings-trip-key-copy')).toHaveCount(0);
-    await expect(page.getByTestId('settings-trip-link-copy')).toHaveCount(0);
+    await expect(page.getByTestId('settings-trip-default-note')).toContainText('sample trip');
   });
 
-  test('a CUSTOM trip still shows its Trip Token and the copy/share controls', async ({ page }) => {
-    // Seed the pointer to a custom trip — its id IS the capability token (D-205, unchanged).
+  test('a CUSTOM trip shows the way back, and never its id', async ({ page }) => {
     await page.addInitScript(
       ({ id }: { id: string }) => window.localStorage.setItem('tripPlannerActiveTrip', id),
       { id: A_UUID },
@@ -198,25 +190,9 @@ test.describe('Settings Trip group', () => {
     await gotoSignedIn(page);
     await expect(page.getByTestId('settings-panel')).toBeVisible({ timeout: 15_000 });
     await page.getByTestId('settings-group-trip-toggle').click();
-    await expect(page.getByTestId('settings-trip-key')).toHaveText(A_UUID);
-    await expect(page.getByTestId('settings-trip-key-copy')).toBeVisible();
-    await expect(page.getByTestId('settings-trip-link-copy')).toBeVisible();
-  });
-
-  test('Add-by-Trip-Token switches the active pack to the pasted token', async ({ page }) => {
-    await gotoSignedIn(page);
-    await expect(page.getByTestId('settings-panel')).toBeVisible({ timeout: 15_000 });
-    await page.getByTestId('settings-group-trip-toggle').click();
-
-    await page.getByTestId('settings-trip-join-input').fill(A_UUID);
-    await page.getByTestId('settings-trip-join-submit').click();
-
-    await expect(page.getByTestId('settings-panel')).toBeVisible({ timeout: 15_000 });
-    expect(await readActiveTrip(page)).toBe(A_UUID);
-
-    // The joined trip is REGISTERED in the known-trips list with the shared-trip name.
-    const known = await readKnownTrips(page);
-    expect(known).toContainEqual(expect.objectContaining({ id: A_UUID, name: 'Shared trip' }));
+    await expect(page.getByTestId('settings-trip-switch-main')).toBeVisible();
+    await expect(page.getByTestId('settings-trip-default-note')).toHaveCount(0);
+    await expect(page.getByTestId('settings-panel')).not.toContainText(A_UUID);
   });
 });
 
@@ -302,8 +278,7 @@ test.describe('axe', () => {
     await gotoSignedIn(page);
     await expect(page.getByTestId('settings-panel')).toBeVisible({ timeout: 15_000 });
     await page.getByTestId('settings-group-trip-toggle').click();
-    // On the default pack the token card renders the note, not the token itself.
-    await expect(page.getByTestId('settings-trip-key-default')).toBeVisible();
+    await expect(page.getByTestId('settings-trip-default-note')).toBeVisible();
     const results = await new AxeBuilder({ page }).include('[data-testid="settings-group-trip"]').analyze();
     const blocking = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(blocking, blocking.map((v) => `${v.id} [${v.impact}]`).join('; ')).toEqual([]);

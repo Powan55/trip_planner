@@ -11,11 +11,10 @@ import AxeBuilder from '@axe-core/playwright';
  *      pointer, and lands on the HOME dashboard.
  *   3. Tapping a non-current row is the D-172 switch primitive (pointer flipped + Home).
  *   4. Inline rename persists across a full reload (registry storage).
- *   5. Join-by-key registers the trip under the OPTIONAL custom name and lands Home.
+ *   5. A pasted invite link opens the join dialog; anything else is refused.
  *   6. axe: zero serious/critical violations on the hub.
- *   7. (D-239) This is the POST-LOGIN surface: select · create · add-by-**Trip Token**, the
- *      per-trip raw Trip Token is copyable, and a grandfathered traveler (identity but no User
- *      Token) is not locked out and can complete their account here.
+ *   7. This is the POST-LOGIN surface, and a traveler with an identity but no account id is not
+ *      locked out of it.
  */
 
 const ACTIVE_TRIP_KEY = 'tripPlannerActiveTrip';
@@ -58,9 +57,7 @@ test.describe('/trips/ hub', () => {
     await expect(row0).toContainText('Current');
     // #10: the default pack is a LOCAL-ONLY SAMPLE (NEXT_PUBLIC_TRIP_ID retired) and says so.
     await expect(row0).toContainText('Sample — on this device only');
-    // No remote path ⇒ no share token in ANY build ⇒ no copy buttons on the sample row.
-    await expect(page.getByTestId('trips-hub-copy-0')).toHaveCount(0);
-    await expect(page.getByTestId('trips-hub-copy-token-0')).toHaveCount(0);
+    await expect(page.getByTestId('trips-hub-invite-0')).toHaveCount(0);
   });
 
   test('exports a per-route document.title (server-component metadata)', async ({
@@ -125,8 +122,8 @@ test.describe('/trips/ hub', () => {
     await expect(row1).toBeVisible({ timeout: 15_000 });
     await expect(row1).toContainText('Trek crew');
     await expect(row1).toContainText('Current');
-    // Shared pack: the id IS the token (D-205) → the row is shareable even in a dormant build.
-    await expect(page.getByTestId('trips-hub-copy-1')).toBeVisible();
+    // This build has no sync, so nobody can be invited (settings-firebase.spec.ts has the button).
+    await expect(page.getByTestId('trips-hub-invite-1')).toHaveCount(0);
 
     await page
       .getByTestId('trips-hub-row-0')
@@ -158,21 +155,25 @@ test.describe('/trips/ hub', () => {
     );
   });
 
-  test('Join by key registers with the custom name, switches, and lands Home', async ({ page }) => {
+  test('a pasted invite link opens the join dialog; a trip id alone is refused', async ({ page }) => {
     await goto(page);
     const joinBtn = page.getByTestId('trips-hub-join');
     await expect(joinBtn).toBeVisible({ timeout: 15_000 });
-    await expect(joinBtn).toBeDisabled(); // key is required
+    await expect(joinBtn).toBeDisabled();
 
     await page.getByTestId('trips-hub-join-key').fill(A_UUID);
-    await page.getByTestId('trips-hub-join-name').fill('Annapurna crew');
+    await joinBtn.click();
+    await expect(page.getByTestId('trips-hub-join-error')).toContainText('isn’t a whole invite link');
+
+    const link = `https://elsewhere.test/?trip=${A_UUID}&invite=0f8b6c2e-1d3a-4b5c-8d7e-9f0a1b2c3d4e`;
+    await page.getByTestId('trips-hub-join-key').fill(link);
     await joinBtn.click();
 
-    await page.waitForURL(HOME_URL, { timeout: 15_000 });
-    expect(await readActiveTrip(page)).toBe(A_UUID);
-    expect(await readKnownTrips(page)).toContainEqual(
-      expect.objectContaining({ id: A_UUID, name: 'Annapurna crew' }),
-    );
+    await expect(page.getByTestId('trip-join-dialog')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('trip-join-invite-note')).toBeVisible();
+    // On this site, and with the one-time part gone from the address bar.
+    await expect(page).toHaveURL(new RegExp(`127\\.0\\.0\\.1:\\d+/\\?trip=${A_UUID}$`));
+    expect(await readActiveTrip(page)).toBe('nepal-japan-2026'); // nothing is opened before the confirm
   });
 
   test('Forget a trip removes it from the list and it stays gone after a full reload', async ({
@@ -227,15 +228,10 @@ test.describe('/trips/ hub', () => {
   });
 });
 
-test.describe('/trips is the post-login surface (D-239: select · create · add by Trip Token)', () => {
-  test('the three actions are named in two-token vocabulary; the raw Trip Token is copyable per trip', async ({
-    page,
-  }) => {
-    // Seed a shared trip so a row with a real Trip Token exists in the dormant build.
+test.describe('/trips is the post-login surface', () => {
+  test('an invite link is the only thing named for sharing a trip', async ({ page }) => {
     await page.addInitScript(
       ({ knownKey, id }: { knownKey: string; id: string }) => {
-        if (window.localStorage.getItem('__s338bSeeded')) return;
-        window.localStorage.setItem('__s338bSeeded', '1');
         window.localStorage.setItem(
           knownKey,
           JSON.stringify([{ id, name: 'Trek crew', joinedAt: 1750000000000 }]),
@@ -246,28 +242,9 @@ test.describe('/trips is the post-login surface (D-239: select · create · add 
     await goto(page);
     const hub = page.getByTestId('trips-hub');
     await expect(page.getByTestId('trips-hub-row-1')).toBeVisible({ timeout: 15_000 });
-
-    // Create a trip + add a trip BY TRIP TOKEN — and the retired names are gone from the surface.
     await expect(hub).toContainText('Create a trip');
-    await expect(hub).toContainText('Add a trip by Trip Token');
-    await expect(hub).not.toContainText('Trip Key');
-    await expect(hub).not.toContainText('sync code');
-    // RETIREMENT GUARD: "User Token" is retired from user-visible copy — the account
-    // credential is a username and password now (D-660). Same guard shape as the two above, scoped to the hub, which is
-    // where 6 of the 24 renamed sites live. Without it the rename has nothing behind it and the old
-    // term can silently return under a fully green suite. "Trip Token" is a DIFFERENT concept and
-    // is deliberately still asserted PRESENT two lines up.
-    await expect(hub).not.toContainText('User Token');
-    await expect(page.getByTestId('trips-hub-join-key')).toHaveAttribute(
-      'placeholder',
-      'Paste a Trip Token',
-    );
-
-    // Sharing a trip IS sharing its Trip Token (D-239): the raw token, next to the link.
-    const copyToken = page.getByTestId('trips-hub-copy-token-1');
-    await expect(copyToken).toBeVisible();
-    await expect(copyToken).toHaveAttribute('aria-label', 'Copy the Trip Token for Trek crew');
-    await expect(page.getByTestId('trips-hub-copy-1')).toBeVisible();
+    await expect(hub).toContainText('Got an invite link?');
+    await expect(hub).not.toContainText(/\b(token|code|trip key)\b/i);
   });
 
   test('a traveler with no account id on this device is not locked out, and is not asked to mint a key', async ({
