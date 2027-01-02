@@ -8,7 +8,7 @@ import { useBackOnline, useOnline } from '@/hooks/use-online';
  * App-wide connectivity announcer, mounted once at the root layout (`app/layout.tsx`).
  *
  * Only the live region lives here. The visible cue is `OfflineChip`, rendered inside the
- * navbar row: a pill floating over the page covered the title and the day tabs for the whole
+ * header: a pill floating over the page covered the title and the day tabs for the whole
  * offline spell. Travel Mode has no navbar, so its sync strip shows connectivity instead and
  * this region is the only thing that speaks there.
  *
@@ -44,7 +44,7 @@ export function OfflineBanner() {
 }
 
 /**
- * The visible cue, a chip in the navbar row beside the brand. It takes its own space in the
+ * The visible cue, a chip in the header beside the name. It takes its own space in the
  * flex row, so it can never overlay page content. Silent (`aria-hidden`): `OfflineBanner`
  * above does the announcing. The `m.*` reveal is neutralised under prefers-reduced-motion by
  * the app-wide `<MotionConfig reducedMotion="user">` in `components/theme-provider.tsx`.
@@ -67,13 +67,13 @@ export function OfflineChip() {
           aria-hidden="true"
           className="flex shrink-0 items-center gap-1.5 border-2 border-[hsl(var(--border))] bg-[rgb(var(--surface-low))] px-1.5 py-1 rounded-r1 sm:px-2"
         >
-          {/* Icon from sm up: at 360 the navbar row has ~88px between brand and buttons. */}
+          {/* Icon from lg up: at 320 the trip's name has about 60px beside this. */}
           {show === 'offline' ? (
-            <WifiOff className="hidden h-3 w-3 shrink-0 text-[color:var(--text-lo)] sm:block" />
+            <WifiOff className="hidden h-3 w-3 shrink-0 text-[color:var(--text-lo)] lg:block" />
           ) : (
-            <Wifi className="hidden h-3 w-3 shrink-0 text-[color:var(--text-lo)] sm:block" />
+            <Wifi className="hidden h-3 w-3 shrink-0 text-[color:var(--text-lo)] lg:block" />
           )}
-          <span className="pr whitespace-nowrap">{show === 'offline' ? 'Offline' : 'Online'}</span>
+          <span className="whitespace-nowrap text-t-micro font-semibold text-ink-mid">{show === 'offline' ? 'Offline' : 'Online'}</span>
         </m.div>
       )}
     </AnimatePresence>

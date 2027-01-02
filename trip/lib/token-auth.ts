@@ -240,8 +240,7 @@ export function getActiveTraveler(): Traveler | null {
  *
  * Deliberately does NOT reload here — mirrors (a trip-pointer switch's pure function doesn't
  * reload either; the UI CALLER does, after this returns) so this stays a plain, SSR-safe, always-
- * unit-testable function. Every call site (Settings identity row, the navbar desktop chip, the
- * mobile `/more/` row) confirms first via `<SignOutConfirm>`, which reloads after calling this
+ * unit-testable function. The one call site (the Settings identity row) confirms first via `<SignOutConfirm>`, which reloads after calling this
  * (Ruling 3 — the local domain stores only re-read on their own event or a cross-tab `storage`
  * event, which never fires in the tab that made the write, so a reload is what makes every mounted
  * store stop showing stale data).

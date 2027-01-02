@@ -370,10 +370,8 @@ test.describe('view transitions — route-fade suppression handshake', () => {
     expect(supported).toBe(true);
 
     await watchVtAttr(page);
-    // D-231: Nepal left the desktop top row (consolidated behind Guides); this VT
-    // test only needs any primary navbar link — retargeted to the Guides primary.
-    await page.locator('[data-testid="navbar-link-guides"]').click();
-    await expect(page).toHaveURL(/\/guides\//);
+    await page.locator('[data-testid="navbar-link-map"]').click();
+    await expect(page).toHaveURL(/\/map\//);
 
     // The supported rung set the bracket attribute (VT actually ran)…
     expect(await vtWasSeen(page)).toBe(true);
@@ -411,10 +409,8 @@ test.describe('view transitions — route-fade suppression handshake', () => {
     ).not.toBe('function');
 
     await watchVtAttr(page);
-    // D-231: Nepal left the desktop top row (consolidated behind Guides); this VT
-    // test only needs any primary navbar link — retargeted to the Guides primary.
-    await page.locator('[data-testid="navbar-link-guides"]').click();
-    await expect(page).toHaveURL(/\/guides\//);
+    await page.locator('[data-testid="navbar-link-map"]').click();
+    await expect(page).toHaveURL(/\/map\//);
 
     // Fallback = a plain router.push: navigation works, the attribute is NEVER set
     // (so the existing route fade plays exactly as it does today).
@@ -432,10 +428,8 @@ test.describe('view transitions — route-fade suppression handshake', () => {
     await settleSW(page);
 
     await watchVtAttr(page);
-    // D-231: Nepal left the desktop top row (consolidated behind Guides); this VT
-    // test only needs any primary navbar link — retargeted to the Guides primary.
-    await page.locator('[data-testid="navbar-link-guides"]').click();
-    await expect(page).toHaveURL(/\/guides\//);
+    await page.locator('[data-testid="navbar-link-map"]').click();
+    await expect(page).toHaveURL(/\/map\//);
 
     // Rung 1: reduced motion short-circuits to a plain push — NO view transition of
     // either kind is ever started, so the bracket attribute is never set…

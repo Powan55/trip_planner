@@ -106,15 +106,22 @@ function otherHosts(page: Page, urls: string[]) {
 
 /** Every place the navigation offers, the map last: it is the one that may load tiles. */
 async function walkDemo(page: Page, atEach: (route: string) => Promise<void>) {
-  await page.goto('/more/', { waitUntil: 'load' });
-  await expect(page.getByTestId('more-link-settings')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByTestId('tab-bar-plan')).toBeVisible();
-  const linked = await page
-    .locator('[data-testid^="more-link-"], [data-testid="tab-bar"] a')
-    .evaluateAll((links) => links.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
-  const routes = [...new Set(linked)].filter((route) => route !== '/map/');
-  expect(routes.length).toBeGreaterThan(9);
-  for (const route of [...routes, '/lists/documents/', '/map/']) {
+  const linked: string[] = [];
+  for (const [from, last] of [['/trips/', 'tab-bar-you'], ['/plan/', 'tab-bar-journal'], ['/lists/', 'lists-nav-documents']]) {
+    await page.goto(from, { waitUntil: 'load' });
+    await expect(page.getByTestId(last)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('navbar')).toBeVisible();
+    linked.push(
+      ...(await page
+        .locator(':is([data-testid="navbar"], [data-testid="tab-bar"], [data-testid="plan-links"], [aria-label="Lists"]) a')
+        .evaluateAll((links) => links.map((a) => new URL((a as HTMLAnchorElement).href).pathname))),
+    );
+  }
+  const routes = [...new Set(linked)].filter((route) => route !== '/map/').sort();
+  expect(routes).toEqual([
+    '/', '/flights/', '/journal/', '/lists/', '/lists/documents/', '/log/', '/money/', '/plan/', '/recap/', '/settings/', '/share/', '/trips/',
+  ]);
+  for (const route of [...routes, '/map/']) {
     await page.goto(route, { waitUntil: 'load' });
     await expect(page.getByTestId('navbar-demo'), route).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('h1').first(), route).toBeVisible({ timeout: 20_000 });

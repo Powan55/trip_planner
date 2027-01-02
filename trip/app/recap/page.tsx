@@ -5,8 +5,7 @@
 // (`components/trip-story-recap.tsx`). Localstorage-only — the island is lazy +
 // ssr:false, mirroring app/journal/. Next 15: the ssr:false dynamic import
 // lives in ./sections (a client module); this Server Component page exports metadata.
-// Reached as a companion in `lib/nav-items.ts` (the `/more/` page + the desktop "More" menu), the
-// command palette, or a direct URL.
+// Reached from the links on `/plan/`, the command palette, or a direct URL.
 import RecapHeader from '@/components/recap-header';
 import { TripStoryRecap, WrappedStory } from './sections';
 

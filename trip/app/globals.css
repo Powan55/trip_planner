@@ -7,7 +7,10 @@
     /* Installed iOS app (black-translucent + viewport-fit=cover): the status bar / island
        sits over the page. 0px everywhere else. */
     --safe-top: env(safe-area-inset-top, 0px);
-    --nav-h: calc(4rem + var(--safe-top));
+    /* What is pinned to the top of the screen: nothing but the status bar. Sticky strips dock here. */
+    --nav-h: var(--safe-top);
+    /* The header of a trip, which scrolls away with the page (components/navbar.tsx). */
+    --head-h: calc(74px + var(--safe-top));
     /* ---- Core colours (D-919) ----
        Controls are neutral: a button is the text colour with page-coloured text, and focus
        is blue. Keep in step with scripts/contrast-tokens.mjs, which mirrors these values and
@@ -431,7 +434,7 @@ html {
   /* 17px root; the whole rem scale follows. */
   font-size: 106.25%;
   scroll-behavior: smooth;
-  /* Focused elements clear the fixed navbar and, below md, the tab bar (WCAG 2.4.11). */
+  /* Focused elements clear the status bar and, below md, the tab bar (WCAG 2.4.11). */
   scroll-padding-top: calc(var(--nav-h) + 2px);
   scroll-padding-bottom: env(safe-area-inset-bottom);
   /* No grey tap flash; focus-visible still shows for keyboards. */
@@ -453,14 +456,39 @@ html:has(:focus-visible) {
   }
 }
 
+@media (min-width: 768px) {
+  :root {
+    --head-h: calc(148px + var(--safe-top));
+  }
+}
+
+/* Keeps text from running under the status bar. The 2px match the ones the sticky day strip
+   leaves above itself. Travel Mode clears its own top. */
+@media screen {
+  body:not(:has(.travel-mode-root))::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 45;
+    height: calc(var(--safe-top) + 2px);
+    background: hsl(var(--background));
+    pointer-events: none;
+  }
+}
+
+/* Signed out there is no header to clear it. */
+body:not(:has([data-shell], .travel-mode-root)) #main {
+  padding-top: var(--safe-top);
+}
+
 /* Labels are always 600. Unlayered so it wins on source order. */
 .font-machine {
   font-weight: 600;
 }
 
 /* ---- Surfaces ----
-   Despite the names, the .glass-* classes are opaque fills; translucency is only on the
-   navbar and tab bar. Each keeps a border, since the shadow alone draws no edge (F-8). */
+   Despite the names, the .glass-* classes are opaque fills. Each keeps a border, since the
+   shadow alone draws no edge (F-8). */
 .glass-card {
   background: rgb(var(--surface-raised));
   border: 1px solid hsl(var(--border));
@@ -991,7 +1019,7 @@ html[data-vt-active] .animate-route-fade {
   ::view-transition-new(vt-header),
   ::view-transition-old(vt-tabbar),
   ::view-transition-new(vt-tabbar) { animation: none; }
-  /* With the cross-fade gone the old snapshot would sit under a transparent navbar. */
+  /* With the cross-fade gone the old snapshot would show through the header. */
   ::view-transition-old(vt-header),
   ::view-transition-old(vt-tabbar) { display: none; }
   ::view-transition-old(root) { animation-duration: 100ms; }
@@ -1061,10 +1089,8 @@ html[data-vt-active] .animate-route-fade {
     animation: none !important;
   }
   /* Anything motion says must still be shown statically. Press: the button still moves,
-     instantly. Tab raise: the active tab is still lighter and raised. The countdown keeps
-     ticking because the number is the information. */
-  .btn,
-  .nav a {
+     instantly. The countdown keeps ticking because the number is the information. */
+  .btn {
     transition: none;
   }
   /* belt-and-braces: the useViewTransition() helper already short-
@@ -1164,10 +1190,8 @@ body .maplibregl-map {
    each section mounts), and Home's First Load JS budget is tight;
    a few short class names cost far fewer JS bytes than the equivalent Tailwind
    soup repeated in the page's own chunk. `position:sticky` reserves its own
-   space in normal flow (never overlaps content); `top` matches the fixed
-   navbar's height (`--nav-h`) so the strip docks directly under it once sticky;
-   `z-index:20` stays below the navbar (`z-50`) and its mobile-menu scrim
-   (`z-30`, `components/navbar.tsx`). No animation authored here — reduced
+   space in normal flow (never overlaps content); `top` is the status bar's height
+   (`--nav-h`), the only thing pinned above it. No animation authored here — reduced
    motion has nothing to neutralize. */
 .home-nav {
   position: sticky;
@@ -1182,13 +1206,13 @@ body .maplibregl-map {
    selector the @media print block hides this strip by. */
 
 /* Anchor-jump landing offset: a bare hash jump aligns the target's TOP edge flush with
-   the viewport top, which would land it UNDER the fixed navbar (--nav-h) and — for every
+   the viewport top, which would land it under the status bar (--nav-h) and — for every
    section below the hero — also under this sticky nav once it's docked (~3.5rem: 44px min-height
    link + 2×6px vertical padding). `scroll-margin-top` fixes the landing position for BOTH the
    native browser hash-jump this nav's anchors rely on AND any other in-page anchor targeting the
    same ids (the legacy `/#hash` redirect, the command palette). Scoped to exactly the ids
    this nav targets — no other route's anchors are affected. `#journey` and `#chapters` are
-   issue #92's two new bands; they take the same 7.5rem as every other below-hero target,
+   issue #92's two new bands; they take the same 3.5rem as every other below-hero target,
    and leaving them out is what would land them under the docked strip. */
 #hero {
   scroll-margin-top: var(--nav-h);
@@ -1197,7 +1221,7 @@ body .maplibregl-map {
 #dashboard,
 #chapters,
 #inspiration {
-  scroll-margin-top: calc(7.5rem + var(--safe-top));
+  scroll-margin-top: calc(3.5rem + var(--nav-h));
 }
 
 /* ── Travel Mode root — chrome-free `/travel` shell ──────────────
@@ -1280,20 +1304,11 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
    at breakpoints where the inset is 0, which would be a regression, not a fix. */
 
 /* ──/A6 · behavior 7 (reduced-transparency fallback) ─────────────────────
-   What is left to degrade is the navbar/tab-bar's own hand-rolled `backdrop-blur`.
+   Nothing is left to degrade: the header and the tab bar are opaque (D-920).
    `.sheet-surface`'s clause is GONE because the recipe itself is now an opaque solid at
    the same value this block degraded it to — the two paths converged, so the override
    was a no-op. Content is already de-glassed at the token layer and is NOT touched here,
-   so this can never reintroduce glass on content. Plain (unlayered) CSS, so it wins over
-   the Tailwind utility layer without needing `!important`. */
-@media (prefers-reduced-transparency: reduce) {
-  [data-testid="navbar"],
-  [data-testid="tab-bar"] {
-    background: rgb(var(--navy-900) / 0.98);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-}
+   so this can never reintroduce glass on content. */
 /* ============================================================================
    THE PRINTED INSTRUMENT — component recipes.
 
@@ -2127,71 +2142,33 @@ body:has(.travel-mode-root) a[href="#main"] { display: none; }
     .btn { max-width: 420px; }
   }
 
-  /* ---- 9.9 · .nav — file tabs ----
-     Each tab carries its own live number, so the nav is itself an instrument. MATERIAL
-     carries the active state — a lighter surface, raised 7px — so it does not depend on an
-     accent colour, which is what leaves the screen's one --accent fill free for the thing
-     that is actually live.
-
-     FIXED, NOT STATIC. The prototype ships `position: static` so a full-page screenshot
-     puts the nav at the foot of the capture instead of floating over the middle of it;
-     that is a capture artefact and the only place the prototype differs from what the app
-     builds. Do not copy it. */
+  /* ---- 9.9 · .nav — the phone's tab bar ----
+     A panel at the foot of the screen. The marker of the current tab is an element of its own
+     (components/bottom-tab-bar.tsx), so nothing here carries the state by colour alone. */
   .nav {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 60;
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    align-items: end;
-    padding: 0 4px env(safe-area-inset-bottom);
-    background: rgb(var(--surface));
-    border-top: 1px solid hsl(var(--border));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: rgb(var(--surface-low));
   }
   .nav a {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1px;
+    gap: 3px;
     min-height: var(--tap);
-    margin: 7px 2px 0;
-    padding: 0.26rem 0 0.32rem;
-    text-decoration: none;
-    background: rgb(var(--surface-low));
-    clip-path: polygon(9% 0, 91% 0, 100% 100%, 0 100%);
-    transition: translate var(--duration-raise) ease-out,
-      margin-top var(--duration-raise) cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .nav a .n {
-    font-family: var(--font-machine);
-    font-weight: 600;
-    font-size: var(--t-label);
-    font-variant-numeric: tabular-nums;
-    line-height: 1.05;
-    color: var(--text-lo);
-  }
-  .nav a .t {
-    font-weight: 600;
     font-size: var(--t-micro);
-    letter-spacing: 0.01em;
+    font-weight: 600;
+    line-height: 1.1;
+    text-decoration: none;
     color: var(--text-mid);
   }
-  .nav a:active { background: rgb(var(--surface-overlay)); }
-  .nav a[aria-current='page'] {
-    background: rgb(var(--surface-overlay));
-    margin-top: 0;
-  }
-  .nav a[aria-current='page'] .n,
-  .nav a[aria-current='page'] .t { color: var(--text-hi); }
-  @media (min-width: 900px) {
-    .nav {
-      grid-template-columns: repeat(5, minmax(0, 168px));
-      justify-content: center;
-    }
-  }
+  .nav a[data-active],
+  .nav a:active { color: var(--text-hi); }
 }
 
 /* ---- Focus, UNLAYERED, and SOURCE ORDER IS NOT ENOUGH ----

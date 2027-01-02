@@ -354,7 +354,7 @@ function dropMessage(code: DropCode): string {
 
 /**
  * The concierge panel — the client surface for the Cloudflare Worker's `POST` relay. Mounted once
- * in the persistent navbar chrome (`components/navbar.tsx`), next to the Travel Mode entry. It is
+ * in a trip's header (`components/navbar.tsx`), next to the Travel Mode entry. It is
  * a panel, not a route or a mode, so a trigger button plus `Sheet` open state is the whole thing —
  * no push/replace history machinery.
  *

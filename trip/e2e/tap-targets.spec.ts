@@ -93,11 +93,15 @@ test.describe('tap targets ≥44×44 outside /travel', () => {
     }
   });
 
-  test('navbar sign-out (traveler chip, desktop-only)', async ({ page }) => {
-    await goto(page, '/', DESKTOP);
-    const signOut = page.getByTestId('navbar-sign-out');
-    await expect(signOut).toBeVisible({ timeout: 20_000 });
-    await expectTapFloor(signOut, 'navbar-sign-out');
+  test('every control in the header, and Plan\'s links', async ({ page }) => {
+    for (const viewport of [PHONE, DESKTOP]) {
+      for (const path of ['/plan/', '/trips/']) {
+        await goto(page, path, viewport);
+        const controls = page.locator('[data-testid="navbar"] :is(a, button):visible, [data-testid="plan-links"] :is(a, button)');
+        await expect(controls.first()).toBeVisible({ timeout: 20_000 });
+        for (const control of await controls.all()) await expectTapFloor(control, `${path} ${await control.innerText()}`);
+      }
+    }
   });
 
   test('/map MapLibre control group + popup favourite heart', async ({ page }) => {

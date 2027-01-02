@@ -8,12 +8,13 @@ export const metadata = {
 
 export default function MoneyPage() {
   return (
-    <main className="min-h-screen bg-surface">
+    <main className="min-h-screen bg-surface max-md:pt-[14px]">
       <PageHeader
         eyebrow="Budget and expenses"
         title="Money"
         description="Set a budget, log what you spend, and see who owes whom."
         className="max-w-5xl"
+        tab
       />
       <BudgetPanel />
     </main>

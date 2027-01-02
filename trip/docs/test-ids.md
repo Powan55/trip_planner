@@ -48,21 +48,30 @@ above the grid reads "Countdown to day one".
 > reference below counts on the existing numbering, and this file already carries two
 > sections numbered 24.
 
-## 3. Top nav: `components/navbar.tsx` (desktop `md:` and up)
+## 3. Header: `components/navbar.tsx` (all routes but `/travel`)
+
+Part of the page, not pinned (D-920). `data-shell` is `trip` on a trip's pages and `top` elsewhere
+(`shellOf`, `lib/nav-routes.ts`); the placeholder in `app/chrome-islands.tsx` carries it too.
 
 | testid | element | notes |
 |---|---|---|
-| `navbar` | the `<nav>` root | |
-| `navbar-link-today` / `navbar-link-plan` / `navbar-link-map` / `navbar-link-guides` | desktop nav `<Link>`s | Derived from `item.label.toLowerCase()` via `primaryItemsForActiveTrip()` (`lib/nav-items.ts`); only visible `md:` and up. The top row is **four** primaries on the default trip (Today · Plan · Map · Guides). On a **custom** trip the `defaultTripOnly` `Guides` seat is dropped and refilled by the one `customPrimary` companion, so the fourth id becomes `navbar-link-journal`. Every other destination (Flights, Journal, Safety, Recap, Packing, Documents, Shared Links, Trips, Settings) lives behind the desktop "More" disclosure, see `navbar-more-toggle` below. Historical: this row read `navbar-link-home / -plan / -flights / -nepal / -japan / -map` until D-231 renamed Home→Today, fronted Nepal/Japan behind `/guides/`, and dropped Flights to a companion. |
+| `navbar` | the `<header>` | Holds `<nav aria-label="Main">` and, in a trip, `<nav aria-label="This trip">`. Both are displayed from `md` up only. |
+| `navbar-wordmark` | the app's name, a link to `/trips/` | In a trip it is shown from `md` up. |
+| `navbar-link-trips` / `-log` / `-you` | the top level's links | `-you` shows the person's name. |
+| `navbar-link-plan` / `-map` / `-lists` / `-money` / `-journal` | the trip's tabs | `aria-current="page"` on the page itself, `"true"` on the tab a page belongs under. |
+| `navbar-search` | the Search `<button>` | Opens the command palette. In a trip it is shown from `md` up; a phone has `plan-search`. |
+| `navbar-back` | the way back to `/trips/` | In a trip only. |
+| `navbar-brand` | the open trip's name, a link to `/` | In a trip only. |
+| `navbar-actions` | the trip's actions | `concierge-trigger` and `navbar-travel-mode`, each mounted once. |
+| `navbar-line` | the line in the trip's colour | Decoration. Double until the trip begins. |
 
-> The mobile full-screen hamburger (`navbar-menu-toggle` + the `#mobile-nav-menu` panel with its `navbar-link-mobile-*` links) was deleted, so the bottom tab bar (section 4) is the sole mobile nav. On `<md` the navbar renders only the brand, the desktop-hidden clusters, and the Travel Mode entry. Companion routes' mobile home is the `/more/` page (D-231).
-
-## 4. Bottom tab bar: `components/bottom-tab-bar.tsx` (all routes, `<md` only)
+## 4. Bottom tab bar: `components/bottom-tab-bar.tsx` (all routes but `/travel`, `<md` only)
 
 | testid | element | notes |
 |---|---|---|
-| `tab-bar` | the `<nav>` root | `md:hidden`. |
-| `tab-bar-today` / `tab-bar-plan` / `tab-bar-map` / `tab-bar-guides` / `tab-bar-more` | each tab `<Link>` | Derived the same way as the navbar (`item.label.toLowerCase()`), from `primaryItemsForActiveTrip()` plus a synthetic `MORE_TAB` (`components/bottom-tab-bar.tsx`, `{ label: 'More', href: '/more/' }`) appended last. **Five** tabs, which is what holds the D-071 ≥44px-at-360px floor. On a custom trip the fourth id is `tab-bar-journal` (the `Guides` seat is `defaultTripOnly`). Every other destination lives on the `/more/` page, which renders `navItemsForActiveTrip()` minus the primaries, and in the command palette. Build-output note: this id is a template literal (`` `tab-bar-${item.label.toLowerCase()}` ``) evaluated at render time, so a static grep of the emitted JS bundle finds the template expression, not the pre-concatenated string `"tab-bar-plan"`. The literal id is what actually lands in the DOM at runtime. Historical: this row read `tab-bar-home / -plan / -flights / -nepal / -japan / -map` (6 tabs) until D-231. |
+| `tab-bar` | the `<nav>` root | `md:hidden`. Named "This trip" in a trip, "Main" elsewhere. |
+| `tab-bar-trips` / `-log` / `-you` | the three tabs on a top-level screen | `-you` shows the person's name. |
+| `tab-bar-plan` / `-map` / `-lists` / `-money` / `-journal` | the five tabs in a trip | The same for every trip. `aria-current` as in the header. |
 
 ## 5. Quick-add FAB: `components/quick-add-fab.tsx` (most routes, `<md` only)
 
@@ -601,8 +610,8 @@ A dedicated route listing every persisted journal entry (the journal's localStor
 per-day text journal, `useJournal().entries`), newest-first, readable and editable. Mounted on
 `app/journal/page.tsx` via `dynamic({ ssr:false })` (localStorage-only, no meaningful server
 render, mirroring `BudgetPanel` on `/money`). Reached via a direct URL, the
-"View all entries" link on `journal-card.tsx`, the `/more/` page (mobile) or the desktop "More" dropdown, or the command
-palette (nav/tab/palette wiring landed later). Editing reuses the real `JournalCard` primitive: exactly
+"View all entries" link on `journal-card.tsx`, the trip's Journal tab, or the command
+palette. Editing reuses the real `JournalCard` primitive: exactly
 one instance is ever mounted at a time (its internal ids are not date-keyed, so more than one
 mounted at once would duplicate ids, an axe violation), so every other row renders as a
 read-only summary.
@@ -650,9 +659,8 @@ A self-owned route: an offline travel-safety reference covering emergency and
 embassy contacts, a Nepali/Japanese phrasebook, and a document checklist. It is all
 static content (`core/content/safety.ts`, D-088; zero fetch, zero persistence). Mounted on
 `app/safety/page.tsx` via `dynamic({ ssr:false })` (mirrors `app/journal/sections.tsx`'s
-island shape). Reached via a direct URL, the `/more/` page (mobile) or the desktop "More" dropdown, or the command palette
-(nav/tab/palette wiring landed later, same as `/journal`), and deliberately not on the
-bottom tab bar or the desktop top row (D-071 slot ceilings).
+island shape). Reached via a direct URL, the links on `/plan/` (section 48), or the
+command palette. The built-in trip only.
 
 | testid | element | notes |
 |---|---|---|
@@ -668,8 +676,8 @@ AA-at-rest floor; `tel:` links are ≥44px tall.
 ## 26. Offline banner: `components/offline-banner.tsx` (all routes, mounted in `app/layout.tsx`)
 
 An app-wide `navigator.onLine` indicator (`hooks/use-online.ts`). The always-mounted live region
-lives in `OfflineBanner`; the visible chip (`OfflineChip`) sits in the navbar row beside
-the brand (#1066), so it never floats over page content. Both render nothing visible
+lives in `OfflineBanner`; the visible chip (`OfflineChip`) sits in the header beside
+the name (#1066), so it never floats over page content. Both render nothing visible
 while online (including on the server and first client paint, no SSR mismatch); the
 chip appears the instant the browser goes offline and clears itself when connectivity
 returns. No dismiss control. Calm, not red/alert.
@@ -677,7 +685,7 @@ returns. No dismiss control. Calm, not red/alert.
 | testid | element | notes |
 |---|---|---|
 | `offline-banner-region` | `<div role="status" aria-live="polite">` | Always mounted, empty while online. `aria-label="You are offline"` only while offline; holds the `sr-only` full-sentence summary. |
-| `offline-banner` | the navbar chip (`aria-hidden`) | Present only while `useOnline()` reports offline; absent (`toHaveCount(0)`) online. Visible "Offline". |
+| `offline-banner` | the header chip (`aria-hidden`) | Present only while `useOnline()` reports offline; absent (`toHaveCount(0)`) online. Visible "Offline". |
 | `online-restored` | the same chip slot | "Online" for a few seconds after a real offline spell. |
 
 Deliberately not built: a per-guide or per-map stale-cache badge. Guides are
@@ -694,9 +702,7 @@ compact home `TripRecap` card island (`components/trip-recap.tsx`, section 20, u
 reuses the same pure data layer (`summarizePlan` / `elapsedTripDates` / `sumExpensesForDate`)
 and read hooks (itinerary/journal/expenses), read-only (D-018). Mounted on `app/recap/page.tsx`
 via `dynamic({ ssr:false })` (mirrors `app/journal/sections.tsx`'s island shape). Reached via a
-direct URL, the `/more/` page (mobile) or the desktop "More" dropdown, or the command palette (nav/tab/palette wiring landed
-later, same as `/journal` and `/safety`), and deliberately not on the bottom tab bar or the
-desktop top row (D-071 slot ceilings).
+direct URL, the links on `/plan/` (section 48), or the command palette.
 
 | testid | element | notes |
 |---|---|---|
@@ -773,8 +779,8 @@ behind Radix `AlertDialog` confirms). There is no notifications group (D-130 dec
 | `settings-panel` | the `<section>` root | Visibility is the E2E "panel is up" signal. |
 | `settings-group-identity` / `settings-group-currency` / `settings-group-data` | each `<details>` group | `-toggle` suffix = its `<summary>` disclosure button (≥44px, keyboard-toggled). Identity is open by default. |
 | `settings-identity-name` | the signed-in name `<p aria-live>` | The active traveler's name, or "Not signed in" as a defensive fallback; with no guest mode (D-241) this page is unreachable without a traveler in practice (`settings-panel.tsx`). |
-| `settings-sign-out` | the Sign out `<button>` (trigger) | D-249: sign-out is now a full local teardown (`wipeAllTripData()`) covering every trip-scoped domain in both namespaces plus `activeTrip`/`knownTrips`/`removedTrips`/`syncCode`/`travelMode`, including the User Token (key 28; this supersedes the old "stays on disk, lockout-safe" D-239 claim). Confirm-gated via the shared `<SignOutConfirm>` (`components/sign-out-confirm.tsx`), reused verbatim at the navbar desktop chip (`navbar-sign-out`) and the mobile `/more/` row (`more-sign-out`). |
-| `settings-sign-out-dialog` / `-cancel` / `-confirm` / `-backup` | the shared sign-out confirm dialog | `-confirm` runs `signOut()` then reloads (Ruling 3); `-backup` calls the extracted `downloadTripBackup()` and stays open (Ruling 2: an offer, not a forced step). Same 4 suffixes at `navbar-sign-out-*` and `more-sign-out-*`. |
+| `settings-sign-out` | the Sign out `<button>` (trigger) | D-249: sign-out is now a full local teardown (`wipeAllTripData()`) covering every trip-scoped domain in both namespaces plus `activeTrip`/`knownTrips`/`removedTrips`/`syncCode`/`travelMode`, including the User Token (key 28; this supersedes the old "stays on disk, lockout-safe" D-239 claim). Confirm-gated via the shared `<SignOutConfirm>` (`components/sign-out-confirm.tsx`). The only sign-out in the app. |
+| `settings-sign-out-dialog` / `-cancel` / `-confirm` / `-backup` | the shared sign-out confirm dialog | `-confirm` runs `signOut()` then reloads (Ruling 3); `-backup` calls the extracted `downloadTripBackup()` and stays open (Ruling 2: an offer, not a forced step). |
 | `settings-forget-device` / `-dialog` / `-cancel` / `-confirm` / `-backup` | the "Forget this device" `<button>` + its confirm dialog | Settings-only, strictly more destructive than plain sign-out: does everything sign-out does and clears every locally-stored photo blob (`defaultBlobStore.clear()`, IndexedDB). |
 | `settings-access-name` | a member's name in the trip access list | Absent when that person has no stored name; the row then shows the short code alone. Two members with one name show the code beside both. |
 | `budget-currency-toggle` / `budget-currency-<code>` | the home-currency chips | One for USD, each leg's currency and the current home currency, e.g. `budget-currency-npr`. |
@@ -928,7 +934,7 @@ toast shows exactly once per device, on-trip only, until entered or dismissed.
 
 | testid | element | notes |
 |---|---|---|
-| `navbar-travel-mode` | the persistent Travel Mode entry `<button>` in the nav chrome | On every page and trip phase, at both widths (not behind the hamburger); ≥44px; `aria-label="Enter Travel Mode"`, label "Travel Mode" collapses to icon-only below `sm:`. Sits inside the navbar bar (z-50), always above the sync pill (fixed `top-20`, z-40). Absent on `/travel` (navbar renders null there). |
+| `navbar-travel-mode` | the persistent Travel Mode entry `<button>` in the nav chrome | On every page of a trip, at every width and trip phase; ≥44px; `aria-label="Enter Travel Mode"`, icon only below `xl`. Absent on Trips, Log and Settings, where no trip is open, and on `/travel`. |
 | `hero-travel-entry` | removed | The Home hero collapsed to one state-aware CTA (pre/post-trip → "Open Planner" link → `/plan/`; in-trip → the in-trip card's Travel Mode button below). The always-present hero Travel Mode button is gone; Travel Mode entry pre-trip is the persistent `navbar-travel-mode` button. |
 | `home-intrip-travel-card` | the on-trip hero panel action row `<div>` | Only rendered inside the trip window (`todayInTrip` non-null); this is the in-trip "card", hidden off-trip. It was reduced to a single button (it was two, and "Open today's plan" was dropped). |
 | `home-intrip-travel` | the "Open Travel Mode" `<button>` inside the in-trip card | On-trip only. Now the in-trip card's sole action. |
@@ -986,7 +992,7 @@ The group is entirely absent (not just empty) when dormant
 
 A passive, live pill over the offline-push outbox (`core/sync/outbox.ts`, D-150) reporting a
 pending-chunk count or a calm "synced Xm ago" resting state (`hooks/use-sync-status.ts`). Fixed
-top-right, below the navbar (`PresenceBar` bottom-left, the
+top-right, below the header (`PresenceBar` bottom-left, the
 mobile FAB/Sonner toasts bottom-right). Entirely absent, not just empty, when dormant
 (`!isRemoteConfigured()`) or before a traveler is signed in (mirrors the
 `isRemoteConfigured() && getActiveTraveler()` gate used at `hooks/use-presence.ts:85` /
@@ -1060,19 +1066,6 @@ receiver and triage inbox. `{id}` is the generated item id (`share-<uuid>`).
 | `share-item-link-{id}` | the linkified url `<a>` | Present only for an `http(s)` url; carries `target="_blank"` + `rel="noopener noreferrer"`. |
 | `share-item-day-{id}` | the trip-day `<select>` | Options: "Unassigned" + one per `TRIP_DATES` ("Day N · Wed, Dec 10"). Value is the `YYYY-MM-DD` day or `''`. |
 | `share-item-delete-{id}` | the delete `<button>` | Removes the row; the last delete reveals `share-empty`. |
-
-A later change added the desktop "More" disclosure (`components/navbar.tsx`): a hand-rolled dropdown after
-the 6 primary desktop links (`hidden md:flex` cluster only, never below `md`; D-071 mobile chrome
-untouched). Lists the active trip's companion routes (`navItemsForActiveTrip()` minus the
-primary seats) plus a Search row that dispatches the `palette:open` window CustomEvent
-(listener in `components/command-palette.tsx`).
-
-| Testid | Element | Notes |
-|---|---|---|
-| `navbar-more-toggle` | the "More ▾" trigger `<button>` | `aria-expanded`/`aria-controls="navbar-more-menu"`/`aria-haspopup`. Escape/outside-click close returns focus here (D-021). Hidden below `md` (its whole cluster is `hidden md:flex`). |
-| `navbar-more-menu` | the dropdown panel `<div role="menu">` | Mounted only while open. Plain tab order inside (no roving tabindex, matching the mobile panel). |
-| `navbar-more-link-{label}` | each companion `<Link role="menuitem">` | `{label}` = `item.label.toLowerCase()` (default trip: `flights`/`journal`/`safety`/`recap`/`lists`/`money`/`shared links`/`trips`/`log`/`settings`). Active route gets `aria-current="page"`. |
-| `navbar-more-search` | the "Search ⌘K / Ctrl+K" row `<button role="menuitem">` | Closes the menu (focus → toggle) then dispatches `palette:open`; the palette opens as a second, clean action. |
 
 ## 39. Flights, Flighty-anatomy journey card + "Check live status" rail: `components/flight-journey-card.tsx` (route: `/flights`)
 
@@ -1189,18 +1182,18 @@ Deleted by D-660: `token-gate-user-token`, `token-gate-use-saved`, `trips-hub-fi
 `{testId}-key-value` / `-ack` / `-confirm` show-once step (`user-token-show-once.tsx`) only on a
 device with no password session yet.
 
-## Issue #3: `data-tier` marker, `components/page-hero.tsx` (routes: `/guides`, `/nepal`, `/japan`, `/map`, `/journal`, `/flights`)
+## Issue #3: `data-tier` marker, `components/page-hero.tsx` (routes: `/guides`, `/nepal`, `/japan`, `/flights`)
 
 Not a `data-testid` but a containment marker, the same idiom as `data-scroll-driven`
-above. Those six routes get exactly one loud surface — the full-bleed photographic page
+above. Those four routes get exactly one loud surface — the full-bleed photographic page
 header — and are calm everywhere below it. The attribute is what makes that checkable
 without judgement, because it names the subtree the allowance applies to instead of
 leaving it to a reviewer's eye.
 
 | attribute | element | notes |
 |---|---|---|
-| `data-tier="2-header"` | the `<header class="photo-header">` each of those six routes opens with | Exactly one per route. Duotone photography, the two scrim ramps, the country gradient and the route's accent are legal INSIDE this element; the same tokens anywhere else on the route are a defect. A route in that list with no such element has no allowance at all. `/plan` and `/more` render the same component's calm glass-panel branch, which carries no `data-tier` — so the attribute's absence is meaningful too. |
-| `data-country="np"` \| `"jp"` | the same `<header>` | Selects the duotone pair (`--duo-np-*` / `--duo-jp-*`) the grade uses. It follows the PHOTOGRAPH's country, not the route's: `/map`'s header photo is Shibuya, so `/map` is `jp` even though the route has no country of its own. |
+| `data-tier="2-header"` | the `<header class="photo-header">` each of those four routes opens with | Exactly one per route. Duotone photography, the two scrim ramps, the country gradient and the route's accent are legal INSIDE this element; the same tokens anywhere else on the route are a defect. A route in that list with no such element has no allowance at all. `/plan` renders the same component's calm glass-panel branch, which carries no `data-tier` — so the attribute's absence is meaningful too. |
+| `data-country="np"` \| `"jp"` | the same `<header>` | Selects the duotone pair (`--duo-np-*` / `--duo-jp-*`) the grade uses. It follows the PHOTOGRAPH's country, not the route's: `/guides`'s header photo is Sensō-ji, so `/guides` is `jp` even though the route has no country of its own. |
 
 There is deliberately no `data-testid` here. `header[data-tier="2-header"]` is already a
 stable, meaningful selector, and the existing visual baselines locate the masthead as
@@ -1332,7 +1325,16 @@ Above the settings panel, in a plain `<div id="emergency-card">` that `safety-ic
 |---|---|---|
 | `landing-cta-demo` | "Try the demo" `<button>` on the landing page | Third, so Log in keeps the entry focus. `disabled` + `aria-busy` while the file loads. |
 | `trips-demo` | "Look around the demo" `<button>` under the hub on `/trips` | For a signed-in person. |
-| `navbar-demo` | the "Demo" `<Link>` beside the brand | Only while the demo is open, on every page except `/travel`. Goes to `/trips/`. |
+| `navbar-demo` | the "Demo" `<Link>` beside the trip's name, or beside the wordmark | Only while the demo is open, on every page except `/travel`. Goes to `/trips/`. |
 | `demo-panel` | the `<section>` in place of the trips hub and the settings panel | Only while the demo is open. |
 | `demo-start-over` / `demo-leave` | its two `<button>`s | Both end in a full load of `/`. |
 | `demo-error` | the `role="alert"` `<p>` | The demo could not be opened or put back. |
+
+## 48. Plan's links: `components/plan-links.tsx` (route: `/plan`)
+
+| testid | element | notes |
+|---|---|---|
+| `plan-links` | `<nav aria-label="Also in this trip">` | One row that scrolls sideways. Hidden in print. |
+| `plan-search` | the Search `<button>` | Opens the command palette. |
+| `plan-link-flights` / `-recap` / `-share` | links | Every trip. |
+| `plan-link-guides` / `-safety` | links | The built-in trip only. |

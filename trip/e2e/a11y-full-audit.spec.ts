@@ -103,11 +103,9 @@ async function expectAxeClean(page: Page, label: string, testInfo: TestInfo) {
 // `/plan/` carries a viewport because a11y.spec.ts already scans it at desktop width. `/money/`
 // is scanned at desktop width too, and at phone widths, where the expense ledger scrolls.
 //
-// `/guides/`, `/more/` and `/trips/` (issue #351) are live nav routes that no pack scanned.
-// Two of them need a `ready` for the same reason `/plan/` needs a viewport — their real
-// surface is behind a client gate, and the server-rendered <h1> is up long before it:
-// MoreList holds an `aria-busy` placeholder until mounted, and TripsHub is an `ssr:false`
-// island. `/log/` gets one too (it had none): its VisitedPlaces island renders an
+// `/guides/` and `/trips/` (issue #351) are live nav routes that no pack scanned. `/trips/` needs
+// a `ready` for the same reason `/plan/` needs a viewport — its real surface is an `ssr:false`
+// island, and the server-rendered <h1> is up long before it. `/log/` gets one too (it had none): its VisitedPlaces island renders an
 // aria-hidden skeleton, then a "Loading…" branch that carries the panel's own testid, so the
 // form is the first state worth scanning. `/guides/` is server-rendered static content
 // (DefaultTripOnly renders children pre-mount), so the <h1> wait is enough.
@@ -123,7 +121,6 @@ const UNGATED_ROUTES: {
   { path: '/share/' },
   { path: '/log/', ready: 'visited-country-form' },
   { path: '/guides/' },
-  { path: '/more/', ready: 'more-link-settings' },
   { path: '/trips/', ready: 'trips-hub' },
   { path: '/plan/', viewport: { width: 390, height: 844 }, ready: 'calendar-toolbar' },
   { path: '/money/', ready: 'budget-ledger' },

@@ -14,10 +14,6 @@
 //
 // This Server Component owns the <h1>, the sheet and its copy so they are all in the
 // prerendered HTML; the device-dependent half is the ssr:false islands in ./sections.
-//
-// Reached as a companion in `lib/nav-items.ts` (the `/more/` page + the desktop "More" menu), the
-// command palette, or a direct URL. That catalog is pinned by `lib/__tests__/nav-items.test.ts`
-// down to the exact label list, so moving this entry fails there.
 import PageHeader from '@/components/page-header';
 import { Reveal } from '@/components/reveal';
 import { PassportStamps, VisitedPlaces } from './sections';

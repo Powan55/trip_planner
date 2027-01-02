@@ -63,7 +63,7 @@ describe('signed-out legal page', () => {
   });
 
   it('still withholds an app route', () => {
-    renderSignedOut('/more/');
+    renderSignedOut('/settings/');
     expect(container.textContent).not.toContain('What this app stores');
   });
 });

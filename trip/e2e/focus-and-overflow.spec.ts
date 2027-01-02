@@ -2,7 +2,7 @@ import { anonTest as test, expect, pinClock, stubRates } from './fixtures';
 import type { Page } from '@playwright/test';
 
 /**
- * #593 — Tab-focus must clear the fixed navbar and (below md) the fixed bottom tab bar
+ * #593 — Tab-focus must clear the status bar and (below md) the fixed bottom tab bar
  * (WCAG 2.4.11). #595 — a long visited-city chip must wrap instead of pushing the page wider
  * than the viewport.
  */
@@ -17,10 +17,8 @@ async function gotoAsTraveler(page: Page, path: string, token = 'Alex') {
   await page.goto(path, { waitUntil: 'load' });
 }
 
-test.describe('#593 — scroll-padding clears the fixed header and tab bar', () => {
-  test('/lists/ at 360: every Tab stop lands clear of the header and tab bar', async ({ browser }) => {
-    // reducedMotion: the navbar's mount entrance (`animate={{ y: 0 }}`) would otherwise
-    // still be mid-transition while this races through Tab presses, reading a false negative.
+test.describe('#593 — scroll-padding clears the status bar and tab bar', () => {
+  test('/lists/ at 360: every Tab stop lands clear of the status bar and tab bar', async ({ browser }) => {
     const context = await browser.newContext({
       viewport: { width: 360, height: 740 },
       reducedMotion: 'reduce',
@@ -31,11 +29,11 @@ test.describe('#593 — scroll-padding clears the fixed header and tab bar', () 
     await gotoAsTraveler(page, '/lists/');
     await expect(page.getByTestId('packing-checklist')).toBeVisible();
 
-    const navbarBox = (await page.getByTestId('navbar').boundingBox())!;
-    const headerBottom = navbarBox.y + navbarBox.height;
+    await page.addStyleTag({ content: ':root{--safe-top:59px !important}' });
+    const pinned = 59;
     const tabBarTop = (await page.getByTestId('tab-bar').boundingBox())!.y;
 
-    // Tab through the whole page; each stop must clear both fixed bars once it's scrolled to.
+    // Tab through the whole page; each stop must clear both pinned edges once it's scrolled to.
     let checked = 0;
     for (let i = 0; i < 60; i++) {
       await page.keyboard.press('Tab');
@@ -52,7 +50,7 @@ test.describe('#593 — scroll-padding clears the fixed header and tab bar', () 
       });
       if (!rect || rect.height === 0) continue;
       checked++;
-      expect(rect.bottom, `focus stop ${i} sits under the header`).toBeGreaterThan(headerBottom);
+      expect(rect.bottom, `focus stop ${i} sits under the status bar`).toBeGreaterThan(pinned);
       expect(rect.top, `focus stop ${i} sits under the tab bar`).toBeLessThan(tabBarTop);
     }
     // A wrong selector/page state would tab through nothing and pass vacuously.

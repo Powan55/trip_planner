@@ -67,9 +67,9 @@ function TripAccessLink(props: {
  * can arrive with nothing else pending — which is why `isBlocked` OR's the two rather than treating
  * `blocked` as the whole story.
  *
- * Position: fixed, top-right, below the navbar (bottom-left is the presence bar, bottom-right is
+ * Position: fixed, top-right, below the header (bottom-left is the presence bar, bottom-right is
  * the mobile quick-add FAB / Sonner toasts). `z-40`, same layer as those
- * two; never covers the navbar (`z-50`) or the token gate (`z-[70]`).
+ * two; never covers the header's tabs or the token gate (`z-[70]`).
  */
 export function SyncStatusBadge() {
   const { pending, blocked, readBlocked, readDead, lastAckAt, localOnly, signInRequired } = useSyncStatus();
@@ -202,7 +202,7 @@ export function SyncStatusBadge() {
           transition={{ duration: 0.3, ease: 'easeOut' }}
           data-testid="sync-status-badge"
           data-state={state}
-          className="fixed top-[calc(5rem+var(--safe-top))] right-4 z-40 max-w-[calc(100vw-2rem)]"
+          className="fixed top-[calc(var(--head-h)+8px)] right-4 z-40 max-w-[calc(100vw-2rem)]"
         >
           {/* Printed stock, not glass. The FILL grammar carries the state: a struck
               (solid) rule when synced, a hollow dashed one when the sync has not

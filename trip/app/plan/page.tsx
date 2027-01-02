@@ -1,4 +1,5 @@
 import PlanHero from '@/components/plan-hero';
+import PlanLinks from '@/components/plan-links';
 
 // PLAN: the calendar/itinerary planner. Its author-filter control
 // mounts inside CalendarPlanner (unchanged).
@@ -28,7 +29,7 @@ export const metadata = {
 
 export default function PlanPage() {
   return (
-    <main className="min-h-screen bg-surface pt-[var(--nav-h)] sm:pt-0">
+    <main className="min-h-screen bg-surface">
       {/* PlanHero supplies the page's <h1> ( pages shipped
           without one — a11y win). Section components keep their own <h2>s. */}
       {/* #223 — the `print:hidden` wrappers are BARE blocks: the Tailwind print variant
@@ -38,6 +39,7 @@ export default function PlanPage() {
           day-detail column at 1280 (e2e/plan-map-split.spec.ts). This one cannot: it declares no
           screen CSS at all. */}
       <div className="print:hidden"><PlanHero /></div>
+      <PlanLinks />
       <div className="print:hidden"><CalendarPlanner /></div>
       <PrintItinerary />
       {/* The wrapper is load-bearing: ActivityFeed has no horizontal padding of its own (the

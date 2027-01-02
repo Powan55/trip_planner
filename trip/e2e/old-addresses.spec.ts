@@ -7,6 +7,7 @@ const BODY: Record<string, string> = {
   '/lists/': 'packing-checklist',
   '/lists/documents/': 'preflight-checks',
   '/log/': 'visited-places-panel',
+  '/settings/': 'settings-panel',
 };
 
 const ROWS = Object.entries(oldAddresses);

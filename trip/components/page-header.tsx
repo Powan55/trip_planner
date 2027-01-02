@@ -25,12 +25,13 @@
  * strings to pass, the way `plan-hero.tsx` wraps PageHero.
  */
 
+import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 interface PageHeaderProps {
   eyebrow: string;
   title: string;
-  description: string;
+  description: ReactNode;
   /** Set only when something outside this header names the <h1> via `aria-labelledby`. */
   titleId?: string;
   /** A token from globals.css. Never a literal colour. */
@@ -48,6 +49,8 @@ interface PageHeaderProps {
    * below it so the two edges line up.
    */
   className?: string;
+  /** The phone's tab bar already names this page, so below `md` the header is for screen readers. */
+  tab?: boolean;
 }
 
 export default function PageHeader({
@@ -57,9 +60,10 @@ export default function PageHeader({
   titleId,
   accent = 'hsl(var(--accent-scroll))',
   className,
+  tab,
 }: PageHeaderProps) {
   return (
-    <header className="px-gutter pt-[calc(6rem+var(--safe-top))] pb-8 sm:pt-[calc(7rem+var(--safe-top))] sm:pb-10">
+    <header className={cn('px-gutter pb-[26px] pt-[14px] md:pb-[36px] md:pt-[28px]', tab && 'max-md:sr-only')}>
       {/* Printed stock, not glass, and no entrance — content is present when you arrive.
           `reveal` is kept in the props because eight route files pass it and this bundle
           does not change a public signature; it now selects nothing, which is the honest
@@ -67,6 +71,8 @@ export default function PageHeader({
       <div
         className={cn(
           'relative mx-auto max-w-[1200px] overflow-hidden border-2 border-[hsl(var(--border))] bg-[rgb(var(--surface-low))] rounded-r1 px-6 py-5 sm:px-10 sm:py-12',
+          // No room for padding in a 1px box: it would leave the title with no width at all.
+          tab && 'max-md:border-0 max-md:p-0',
           className,
         )}
       >

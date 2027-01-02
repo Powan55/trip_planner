@@ -50,7 +50,7 @@ import { walkLazySections } from './walk-lazy';
 
 const THRESHOLD_MS = 50;
 
-/** Every user-facing route: all 18 static content routes under app/, minus /travel/ (below). */
+/** Every user-facing route under app/ but the legal pages, minus /travel/ (below). */
 const ROUTES = [
   '/',
   '/plan/',
@@ -71,9 +71,8 @@ const ROUTES = [
   // <CelebrationBurst>, renders nothing at all under reduce (e2e/motion.spec.ts owns that half).
   '/log/',
   // Issue #351 — live nav routes that were never in this net. /guides/ is static content;
-  // the other three are client-gated and need READY below.
+  // the other two are client-gated and need READY below.
   '/guides/',
-  '/more/',
   '/trips/',
   '/money/',
   // /travel is handled separately below (needs an in-trip clock + seed to render its
@@ -82,13 +81,12 @@ const ROUTES = [
 
 /**
  * Routes whose real surface sits behind a client gate: an `ssr:false` island (/trips/,
- * /log/, /money/, /settings/) or a mount gate (/more/, /lists/documents/). Their server-rendered <h1>
+ * /log/, /money/, /settings/) or a mount gate (/lists/documents/). Their server-rendered <h1>
  * comes from a page-level header and is up long before the island is, and an empty shell has
  * nothing running — so without this wait the poll below passes on its first read and the
  * route is a free green. Keyed by path; absent = <h1> is enough.
  */
 const READY: Record<string, string> = {
-  '/more/': 'more-link-settings',
   '/trips/': 'trips-hub',
   '/log/': 'visited-country-form',
   '/money/': 'budget-ledger',

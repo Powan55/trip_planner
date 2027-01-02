@@ -352,7 +352,7 @@ test.describe('landing product shots', () => {
     await expect(page.getByTestId('map-shell').locator('.load')).toHaveCount(0, {
       timeout: 30_000,
     });
-    await frame(page, 'map-shell', 72); // just clear of the sticky navbar
+    await frame(page, 'map-shell', 72);
     await page.waitForTimeout(1200); // tiles + label paint, after the canvas exists
     await page.screenshot({ path: path.join(outDir, 'shot-3-map.png') });
   });

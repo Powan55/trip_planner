@@ -339,10 +339,6 @@ const ROUTE_BODY_ANCHOR: Record<string, RouteBodyAnchor> = {
     // bailout means the static export carries the SectionSkeleton, never this pane — so it
     // keeps the discriminating power every other anchor here is chosen for.
   },
-  '/more/': {
-    anchor: '[data-testid="more-link-flights"]',
-    what: 'the /more/ hub link list',
-  },
   '/nepal/': {
     anchor: '#nepal',
     what: 'the NepalSection island (app/nepal/sections.tsx -> @/components/nepal-section)',
@@ -497,10 +493,8 @@ test.describe('precache manifest present (D-073 shell contract)', () => {
     expect(summary.urls.some((u) => u.startsWith('/_next/static/'))).toBe(true);
     // The other route HTMLs are precached too (nav offline works for all routes).
     // gen-sw.mjs DISCOVERS routes by walking out/ (no hand-kept ROUTE_HTML), so
-    // every static route is precached automatically. D-231/D-170: the two new
-    // routes `/guides/` and `/more/` are asserted here so the 5-tab IA's Guides + More
-    // tabs resolve offline like every other route.
-    for (const route of ['/plan/', '/nepal/', '/japan/', '/map/', '/travel/', '/guides/', '/more/']) {
+    // every static route is precached automatically.
+    for (const route of ['/plan/', '/nepal/', '/japan/', '/map/', '/travel/', '/guides/', '/lists/documents/']) {
       expect(summary.urls).toContain(route);
     }
   });

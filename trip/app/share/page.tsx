@@ -3,9 +3,8 @@
 // which the island captures, persists (gateway key 23), and strips. The page then renders the
 // triage inbox — assign each shared link to a trip day or delete it. The island is lazy + ssr:false,
 // mirroring
-// app/packing/sections.tsx. Reached as a companion in `lib/nav-items.ts` (the `/more/` page + the
-// desktop "More" menu), the command palette's "Shared Links" entry, the OS Share sheet, or a
-// direct URL.
+// app/lists/sections.tsx. Reached from the links on `/plan/`, the command palette, the OS Share
+// sheet, or a direct URL.
 import PageHeader from '@/components/page-header';
 import { ShareInbox } from './sections';
 
