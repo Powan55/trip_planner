@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
-// #565 — the device add/remove form used `navigator.clipboard`/`updateDoc` with no offline gate:
-// offline, the write never settles and `busy` never clears, and remove had no confirm. #569 — the
+// #565 — removing a member had no offline gate and no confirm: offline, the write never settles and
+// `busy` never clears. #569 — the
 // home-currency toggle used role=radiogroup/radio with no arrow-key support, an incomplete
 // keyboard pattern; it is now plain buttons with aria-pressed.
 //
@@ -24,15 +24,14 @@ vi.mock('@/lib/firebase-config', () => ({
 }));
 
 const fetchTripMembers = vi.fn(async () => ({ state: 'roster', members: { me: 'owner', them: 'member' } }));
-const addTripMember = vi.fn(async () => 'ok');
 const removeTripMember = vi.fn(async () => 'ok');
 vi.mock('@/lib/trips-remote', () => ({
   fetchTripMembers: (...a: unknown[]) => fetchTripMembers(...(a as [])),
-  addTripMember: (...a: unknown[]) => addTripMember(...(a as [])),
   removeTripMember: (...a: unknown[]) => removeTripMember(...(a as [])),
 }));
 const getRemote = vi.fn(async () => ({ uid: 'me' }));
 vi.mock('@/lib/firebase-remote', () => ({ getRemote: () => getRemote() }));
+vi.mock('@/lib/invites-remote', () => ({ listInvites: async () => [] }));
 
 const commit = vi.fn();
 const setHomeCurrency = vi.fn();
@@ -44,7 +43,8 @@ vi.mock('@/hooks/use-budget', () => ({
   }),
 }));
 
-import { TripAccessGroup, CurrencyGroup } from '@/components/settings-panel';
+import { CurrencyGroup } from '@/components/settings-panel';
+import TripMembers from '@/components/trip-members';
 
 function q<T extends HTMLElement = HTMLElement>(testId: string): T | null {
   return document.body.querySelector<T>(`[data-testid="${testId}"]`);
@@ -67,7 +67,6 @@ beforeEach(() => {
   vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
   online = true;
   vi.clearAllMocks();
-  Object.assign(navigator, { clipboard: { writeText: vi.fn(async () => {}) } });
   container = document.createElement('div');
   document.body.appendChild(container);
 });
@@ -77,21 +76,23 @@ afterEach(() => {
   container.remove();
 });
 
-describe('TripAccessGroup — #565 offline gate + confirm-before-remove', () => {
-  it('disables add/remove and shows an alert while offline', async () => {
-    online = false;
+describe('TripMembers — #565 offline gate + confirm-before-remove', () => {
+  it('disables the controls and shows an alert when the connection goes', async () => {
     root = createRoot(container);
-    act(() => root.render(createElement(TripAccessGroup)));
+    act(() => root.render(createElement(TripMembers, { tripId: 'trip-key-1' })));
     await flush();
+    online = false;
+    act(() => root.render(createElement(TripMembers, { tripId: 'trip-key-1' })));
 
     const banner = must('settings-access-offline');
     expect(banner.getAttribute('role')).toBe('alert');
-    expect(must<HTMLButtonElement>('settings-access-add-submit').disabled).toBe(true);
+    expect(must<HTMLButtonElement>('settings-access-remove').disabled).toBe(true);
+    expect(must<HTMLButtonElement>('trip-invites-create').disabled).toBe(true);
   });
 
   it('requires a confirm dialog before removeTripMember is called, and busy always clears', async () => {
     root = createRoot(container);
-    act(() => root.render(createElement(TripAccessGroup)));
+    act(() => root.render(createElement(TripMembers, { tripId: 'trip-key-1' })));
     await flush();
 
     const removeBtn = must<HTMLButtonElement>('settings-access-remove');
@@ -106,25 +107,7 @@ describe('TripAccessGroup — #565 offline gate + confirm-before-remove', () => 
     await flush();
 
     expect(removeTripMember).toHaveBeenCalledWith('trip-key-1', 'them');
-    // try/finally cleared busy: the add form is usable again (not permanently disabled by busy).
-    expect(must<HTMLButtonElement>('settings-access-add-submit').disabled).toBe(true); // still empty input
-  });
-
-  it('shows the clipboard fallback message when writeText rejects', async () => {
-    Object.assign(navigator, {
-      clipboard: { writeText: vi.fn(async () => { throw new Error('blocked'); }) },
-    });
-    root = createRoot(container);
-    act(() => root.render(createElement(TripAccessGroup)));
-    await flush();
-
-    const copyBtn = must<HTMLButtonElement>('settings-access-uid-copy');
-    act(() => copyBtn.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    await flush();
-
-    const err = must('settings-access-uid-copy-error');
-    expect(err.getAttribute('role')).toBe('alert');
-    expect(err.textContent).toMatch(/blocked the clipboard/i);
+    expect(must<HTMLButtonElement>('settings-access-remove').disabled).toBe(false); // busy cleared
   });
 });
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// #1303: members by name in the trip access list and in the expense split and payer pickers.
+// #1303: members by name in a trip's member list and in the expense split and payer pickers.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createElement, type ReactElement } from 'react';
@@ -22,6 +22,7 @@ vi.mock('@/lib/trips-remote', () => ({
 }));
 const syncTripPeople = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@/lib/people-remote', () => ({ syncTripPeople }));
+vi.mock('@/lib/invites-remote', () => ({ listInvites: async () => [] }));
 vi.mock('@/lib/firebase-remote', () => ({ getRemote: async () => ({ uid: 'me-uid-long' }) }));
 vi.mock('@/components/photo-attach', () => ({ default: () => null }));
 const addExpense = vi.hoisted(() => vi.fn());
@@ -29,7 +30,7 @@ vi.mock('@/hooks/use-expenses', () => ({
   useExpenses: () => ({ addExpense, updateExpense: vi.fn(), expenses: [] }),
 }));
 
-import { TripAccessGroup } from '@/components/settings-panel';
+import TripMembers from '@/components/trip-members';
 import ExpenseDialog from '@/components/expense-dialog';
 import { setTripPeople } from '@/lib/trip-people';
 import { signIn } from '@/lib/token-auth';
@@ -53,7 +54,7 @@ async function mount(el: ReactElement, people: Record<string, string>) {
   act(() => root.render(el));
   await flush();
 }
-const access = (people: Record<string, string>) => mount(createElement(TripAccessGroup), people);
+const access = (people: Record<string, string>) => mount(createElement(TripMembers, { tripId: 'trip-key-1' }), people);
 const split = async (people: Record<string, string>) => {
   await mount(createElement(ExpenseDialog, { open: true, presetLeg: 'nepal', onClose: () => {} }), people);
   click(must('expense-split-toggle'));
@@ -82,7 +83,7 @@ afterEach(() => {
   container.remove();
 });
 
-describe('the trip access list', () => {
+describe('the member list', () => {
   it('shows names first, marks you, and falls back to the short code', async () => {
     await access({ 'me-uid-long': 'Stale Alex', 'bo-uid-long': 'Bo', 'quiet-uid-long': '' });
     const rows = all('settings-access-row').map((r) => r.textContent ?? '');
@@ -105,10 +106,12 @@ describe('the trip access list', () => {
     await flush();
     const dialog = must('settings-access-remove-dialog').textContent;
     expect(dialog).toContain('Remove Bo?');
-    expect(dialog).toContain("can't open this trip again unless someone adds them back or they use an invite link");
+    expect(dialog).toContain('They can’t open this trip again unless they use an invite link.');
     click(must('settings-access-remove-confirm'));
     await flush();
-    expect(must('settings-access-status').textContent).toContain('unless someone adds them back or they use an invite link');
+    expect(must('settings-access-status').textContent).toBe(
+      'Removed from the member list. They can’t open this trip unless they use an invite link.',
+    );
   });
 
   it('two people with one name both show their code', async () => {

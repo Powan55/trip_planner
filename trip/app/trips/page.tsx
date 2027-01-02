@@ -11,7 +11,7 @@ import { TripsHub } from './sections';
 export const metadata = {
   title: 'Trips · Trip Journey',
   description:
-    'Switch between the trips this browser knows, start a brand-new one with its own shareable key, or join a trip someone shared with you.',
+    'Switch between the trips this browser knows, start a new one, or join a trip you were invited to.',
 };
 
 export default function TripsPage() {
@@ -20,7 +20,7 @@ export default function TripsPage() {
       <PageHeader
         eyebrow="Plan together"
         title="Trips"
-        description="Switch between the trips this browser knows, start a brand-new one with its own shareable key, or join a trip someone shared with you."
+        description="Switch between the trips this browser knows, start a new one, or join a trip you were invited to."
         className="max-w-5xl"
       />
       <TripsHub />

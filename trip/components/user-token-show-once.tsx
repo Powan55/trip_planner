@@ -149,8 +149,7 @@ export default function UserTokenShowOnce({
         />
         <span>
           <strong className="font-semibold text-ink-hi">Never share it:</strong> it opens your
-          whole account. To share a single trip, share that trip&rsquo;s Trip Token instead
-          &mdash; a different key, for one trip, and safe to hand out.
+          whole account. To share a single trip, send an invite link for that trip instead.
         </span>
       </p>
 

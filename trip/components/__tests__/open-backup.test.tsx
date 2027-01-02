@@ -265,6 +265,16 @@ describe('a file that is known here', () => {
     expect(el('open-backup-go').textContent).toBe('Go to Coast');
     expect(slot('journal')).toBeNull();
   });
+
+  it('asks again when another trip was opened and the file matches neither', async () => {
+    const other = '33333333-3333-4333-8333-333333333333';
+    await choose({ ...FROZEN, trip: { name: 'Coast' } });
+    await click(el('open-backup-mine'));
+    app.joinTrip(other);
+    await submit();
+    expect(focused()).toBe('Your trips changed in the meantime. Check what is chosen and try again.');
+    expect([slot('journal'), localStorage.getItem(`trip:${other}:journal`)]).toEqual([null, null]);
+  });
 });
 
 describe('my things', () => {

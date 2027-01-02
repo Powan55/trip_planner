@@ -154,7 +154,7 @@ export function SyncStatusBadge() {
           ? `Synced · ${audience} here`
           : `Saved ${relative ?? 'recently'}`;
   const hint = isBlocked
-    ? 'Ask a member to add this device.'
+    ? 'Ask an owner for an invite link.'
     : isDead
       ? 'Check your connection.'
       : null;
@@ -165,8 +165,8 @@ export function SyncStatusBadge() {
     ? `Sign in to sync. ${pending > 0 ? `${pending} change${pending === 1 ? ' is' : 's are'} saved here and will` : 'Changes stay on this device and'} upload once you sign in with your username and password.`
     : isBlocked
     ? blocked > 0
-      ? `The shared trip refused ${blocked} change${blocked === 1 ? '' : 's'}, so ${blocked === 1 ? 'it is' : 'they are'} saved on this device only and will not upload on their own. If you were just added to this trip, reload the page; otherwise ask a member to add this device in Settings, under Trip access.`
-      : `The shared trip refused to send this device its latest data. If you were just added to this trip, reload the page; otherwise ask a member to add this device in Settings, under Trip access.`
+      ? `The shared trip refused ${blocked} change${blocked === 1 ? '' : 's'}, so ${blocked === 1 ? 'it is' : 'they are'} saved on this device only and will not upload on their own. If you were just added to this trip, reload the page; otherwise ask an owner for an invite link.`
+      : `The shared trip refused to send this device its latest data. If you were just added to this trip, reload the page; otherwise ask an owner for an invite link.`
     : isDead
       ? `This device is not receiving updates from the shared trip, so other travellers' changes may be missing. It keeps retrying on its own${pending > 0 ? `, and ${pending} change${pending === 1 ? '' : 's'} of yours ${pending === 1 ? 'is' : 'are'} still waiting to upload` : ''}. Check your connection.`
     : isPending

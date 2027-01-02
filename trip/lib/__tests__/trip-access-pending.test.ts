@@ -129,7 +129,7 @@ describe('runTripMembership — when enrolment runs (#10)', () => {
 });
 
 describe('runTripMembership — a refusal is ONE actionable toast (#10)', () => {
-  it('turns trip:access-pending into a single toast naming where to fix it', async () => {
+  it('turns trip:access-pending into a single toast saying what to do', async () => {
     setActiveTripId(TRIP);
     signIn('Alex');
 
@@ -142,7 +142,7 @@ describe('runTripMembership — a refusal is ONE actionable toast (#10)', () => 
     expect(toastMock).toHaveBeenCalledTimes(1);
     const [message] = toastMock.mock.calls[0] as [string];
     expect(message).toContain('don’t have access to this trip yet');
-    expect(message).toContain('Settings → Trip access');
+    expect(message).toContain('Ask an owner for an invite link');
     cleanup();
   });
 

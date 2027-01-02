@@ -380,7 +380,7 @@ export function evaluateSync(
       state: 'attention',
       headline: `${blocked} change${blocked === 1 ? '' : 's'} the shared trip refused`,
       detail:
-        "They're saved on this device and nothing is lost, but they will not upload on their own. If you were just added to this trip, reload the page; otherwise ask a member to add this device in Settings, under Trip access.",
+        "They're saved on this device and nothing is lost, but they will not upload on their own. If you were just added to this trip, reload the page; otherwise ask an owner for an invite link.",
     };
   }
   if (status.pending > 0) {

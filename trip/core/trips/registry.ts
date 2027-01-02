@@ -707,7 +707,7 @@ export function isOwnAccountToken(raw: string): boolean {
 
 /** What a paste field says when `isOwnAccountToken` is why the join was refused. */
 export const OWN_ACCOUNT_TOKEN_COPY =
-  'That’s your own key. It signs you in and can’t be added as a trip. Ask whoever owns the trip for its Trip Token.';
+  'That’s your own key. It signs you in and can’t be added as a trip. Ask whoever owns the trip for an invite link.';
 
 /**
  * Resolve a token and point the browser at the trip it names. A sample-pack token sets the

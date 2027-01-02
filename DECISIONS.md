@@ -5396,7 +5396,7 @@ An item with no zone of its own takes the leg offset; on a leg-arrival day (Dec 
 
 ### D-917 · Changes D-790, extends D-227 · One backup format that carries the trip (issue #1222, 2026-12-25)
 
-**Decision.** The backup file gains optional top-level keys: `trip` (name and stored config), `history` (visited cities, countries and confirmations, without the last-check day), `ice`, and `log` (past trips, used by the demo file only, no trip ids; D-907, D-926). `version` stays 1 and the keys stay outside `domains`, so v7.10.3 restores the file for the same trip and refuses it for another without writing anything. The built-in trip writes `trip` only once it was renamed or configured. No other trip's id goes in the file. The new keys count towards the size budget, ahead of the photos. Restore ignores them; opening the file as a new trip uses them (D-910).
+**Decision.** The backup file gains optional top-level keys: `trip` (name and stored config), `history` (visited cities, countries and confirmations, without the last-check day), `ice`, and `log` (past trips, used by the demo file only, no trip ids; D-907, D-926). `version` stays 1 and the keys stay outside `domains`, so v7.10.3 restores the file for the same trip and refuses it for another without writing anything. The built-in trip writes `trip` only once it was renamed or configured. No other trip's id goes in the file. The new keys count towards the size budget, ahead of the photos. Restore ignores them; opening the file another way uses them (D-910).
 
 **Changes D-790.** The emergency card may go in a backup, only when its box is ticked for that file. The box starts off and is never stored. The sign-out backup and the account export never include it, and the export also skips a quarantined file that holds one. Deleting the card does not reach such a quarantined copy; it goes with sign-out or with forgetting the trip.
 
@@ -5705,3 +5705,12 @@ Members can be picked in a cost split before they have any expenses. Money is st
 **Shipped.** Tour: #1298. New pages and old addresses: #1294. Header and tabs: the change that closes #1244.
 
 **Changes if:** a trip needs a sixth screen, which means folding two together, or the app moves to a host that cannot redirect.
+### D-929 · Extends D-662 and D-912 · A trip is shared only by invite link, from the trip itself (issue #1304, 2027-01-02)
+
+**Decision.** Each trip has one view with its invite links and its members. Owners open it with "Invite" on the trip list or on the open trip, members with "Members". It works for any trip in the list, not only the open one. The trip's id and its bare `?trip=` link are no longer shown anywhere, and the forms that took a pasted trip id or a device code are gone. One box on the Trips page takes a whole invite link, because on a phone with the app installed a link usually opens in the browser.
+
+**Why.** A bare link adds a trip to someone's list without letting them in. Device codes go because on the new site only an owner changes the member list, and an account already works on every device.
+
+**Limits.** The button's label comes from the role last seen on this device, so an owner on a new device first sees "Members". The view itself asks the server. A trip without a member list cannot invite anyone.
+
+**Changes if:** people can be added by name or email.

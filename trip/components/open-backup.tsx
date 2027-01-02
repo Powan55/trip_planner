@@ -127,7 +127,7 @@ function MyThings({ result }: { result: MyThingsResult }) {
       <Lines
         lines={[
           journalKept.length > 0 &&
-            `The file says something else than your journal on these days. Your journal stays as it is: ${journalKept
+            `The file differs from your journal on these days. Your journal stays as it is: ${journalKept
               .map(formatDateLong)
               .join('; ')}.`,
           when(
@@ -215,7 +215,12 @@ function ChosenFile({
     e.preventDefault();
     if (busy.current || !mode) return;
     const now = recognise(preview);
-    if (now.sameFile?.id !== sameFile?.id || now.sameTrip?.id !== sameTrip?.id || now.isOpen !== isOpen) {
+    if (
+      getActiveTripId() !== openId ||
+      now.sameFile?.id !== sameFile?.id ||
+      now.sameTrip?.id !== sameTrip?.id ||
+      now.isOpen !== isOpen
+    ) {
       setPicked(null);
       return refuse('form', 'Your trips changed in the meantime. Check what is chosen and try again.');
     }
@@ -387,8 +392,8 @@ function ChosenFile({
               </label>
               <div id="open-backup-mine-about" className={`flex flex-col gap-1 pl-8 ${SMALL}`}>
                 <p>
-                  Journal, photos, packing list, favourites and emergency card. The plan, money, documents and saved
-                  places stay as they are.
+                  Journal, photos, packing list, favourites and emergency card. The plan, money, documents, saved
+                  places, shared links and map anchors stay as they are.
                 </p>
                 {!match && !isOpen && (
                   <p className="text-ink-hi">
@@ -558,6 +563,7 @@ function ChosenFile({
         <p role="status" data-testid="open-backup-progress" className="mt-2 text-t-body text-ink-hi">
           {run && run.total > 0 ? `Photo ${run.done} of ${run.total}` : ''}
         </p>
+        {run && <p className="text-t-body text-ink-mid">Keep this page open until it is done.</p>}
       </form>
     </div>
   );
@@ -614,7 +620,6 @@ export default function OpenBackup({
     <div
       ref={boxRef}
       data-testid="open-backup"
-      aria-busy={reading}
       className="border-y-2 border-border bg-surface-low px-gut py-4"
     >
       <h3 className="pr pr--l text-ink-hi">Open a backup</h3>
@@ -625,6 +630,7 @@ export default function OpenBackup({
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={running}
+        aria-busy={reading}
         data-testid="open-backup-choose"
         className="btn btn--2 mt-3 px-4"
       >

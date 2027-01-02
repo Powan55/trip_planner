@@ -376,19 +376,6 @@
     ]
   },
   {
-    "name": "trip doc: member adds a member (addTripMember)",
-    "as": "member",
-    "writes": [
-      {
-        "op": "update",
-        "path": "trips/$TRIP",
-        "data": {
-          "members.$OTHER": "member"
-        }
-      }
-    ]
-  },
-  {
     "name": "trip doc create (createTripDoc)",
     "as": "creator",
     "writes": [

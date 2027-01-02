@@ -46,12 +46,10 @@ test.describe('D-660 — no key surfaces', () => {
     await gotoSettings(page);
     await expect(page.getByTestId('settings-group-sync')).toHaveCount(0);
     await page.getByTestId('settings-group-trip-toggle').click();
-    // The default pack renders a note in place of a Trip Token value.
-    await expect(page.getByTestId('settings-trip-key-default')).toBeVisible();
-    await expect(page.getByTestId('settings-trip-key')).toHaveCount(0);
+    await expect(page.getByTestId('settings-trip-default-note')).toBeVisible();
 
     const panel = page.getByTestId('settings-panel');
-    await expect(panel).toContainText('Trip Token');
+    await expect(panel).not.toContainText('Trip Token');
     await expect(panel).not.toContainText('Your key');
     await expect(panel).not.toContainText('User Token');
     await expect(panel).not.toContainText('Trip Key');

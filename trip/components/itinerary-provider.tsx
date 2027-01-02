@@ -368,7 +368,7 @@ export function runTripMembership(): () => void {
 
   const onAccessPending = () => {
     const msg =
-      'You don’t have access to this trip yet — ask a member to add this device (Settings → Trip access).';
+      'You don’t have access to this trip yet. Ask an owner for an invite link.';
     // One toast, even if the event were ever to fire twice in a load (a dev double-mount).
     toast(msg, { id: 'trip-access-pending', duration: readMs(msg) });
   };

@@ -352,7 +352,7 @@ describe('#20 · trip data (outbox, per D-193 — not Firestore hasPendingWrites
     expect(check.state).toBe('attention');
     expect(check.headline).toBe('1 change the shared trip refused');
     expect(check.detail).not.toContain('will upload on their own next time');
-    expect(check.detail).toContain('Trip access'); // says what to do about it
+    expect(check.detail).toContain('ask an owner for an invite link'); // says what to do about it
     expect(evaluateSync({ pending: 3, blocked: 2, lastAckAt: null }).headline).toBe(
       '2 changes the shared trip refused',
     );
