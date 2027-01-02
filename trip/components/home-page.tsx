@@ -95,9 +95,8 @@ export default function HomePage() {
     <main className="min-h-screen bg-surface">
       {/* Content first: in-trip agenda and recap sit above the dashboard sections. */}
       {/* Strip and hero share one viewport-tall column; the hero fills what's left so its
-          CTA clears the fold down to 320px. Navbar clearance lives here because the strip
-          renders null when signed out. */}
-      <div className="flex min-h-[calc(100svh-var(--tab-bar-h,64px)-env(safe-area-inset-bottom))] flex-col pt-[var(--nav-h)] md:min-h-[100svh]">
+          CTA clears the fold down to 320px. */}
+      <div className="flex min-h-[calc(100svh-var(--head-h)-var(--tab-bar-h,64px)-env(safe-area-inset-bottom))] flex-col md:min-h-[calc(100svh-var(--head-h))]">
         {/* Reserved on the parent: the island's first real render is null, so reserving
             inside it would still shift. */}
         {!isDemo() && (

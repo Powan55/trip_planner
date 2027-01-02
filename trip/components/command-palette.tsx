@@ -42,7 +42,8 @@ import { searchPlanItems } from '@/lib/search-plan';
 import { formatDate, type DayPlan } from '@/lib/trip-data';
 import { parseConversionQuery, convertCurrency, type ConversionResult } from '@/lib/currency-convert';
 import { isDefaultTrip } from '@/core/trips';
-import { normalizePath, routeLabel } from '@/lib/nav-items';
+import { routeLabel } from '@/lib/nav-items';
+import { normalizePath } from '@/lib/nav-routes';
 import { prefersReducedMotion } from '@/lib/motion';
 import { markPaletteMounted, consumePendingPaletteOpen } from '@/lib/palette-open';
 import { useDialogOpenFlag } from '@/hooks/use-dialog-open-flag';
@@ -120,7 +121,7 @@ type Section = {
   route: string; // canonical trailing-slash route ('/', '/plan/', …)
   hash?: string; // optional sub-anchor WITH the leading '#'
   label: string;
-  group: 'Plan' | 'Destinations' | 'Guides' | 'More';
+  group: 'This trip' | 'Guides' | 'Outside this trip';
   keywords?: string[]; // extra alias terms for fuzzy matching
   icon: React.ComponentType<{ className?: string }>;
 };
@@ -131,36 +132,29 @@ type Section = {
 // Home's photo-gallery section (id stays `inspiration`, as it has through every
 // rename of that slot).
 const SECTIONS: Section[] = [
-  { route: '/', hash: '#dashboard', label: 'Dashboard', group: 'Plan', keywords: ['countdown', 'timer', 'days', 'home'], icon: Gauge },
-  // (#94) "Trip Timeline" (`/#timeline`) was removed: the section left Home for /plan
-  // — so this entry had been landing on Home with no `#timeline` to scroll to — and #94 deleted
-  // the section outright as a duplicate of the planner. "Itinerary Planner" below is the target
-  // it should have pointed at, and it already carries the `days` keyword.
-  { route: '/plan/', label: 'Itinerary Planner', group: 'Plan', keywords: ['calendar', 'plan', 'events', 'schedule', 'days', 'timeline'], icon: Calendar },
-  { route: '/flights/', label: 'Flights', group: 'Plan', keywords: ['airport', 'travel', 'arrivals', 'departures'], icon: Plane },
-  { route: '/nepal/', label: 'Nepal', group: 'Destinations', keywords: ['kathmandu', 'himalaya', 'pokhara'], icon: Mountain },
-  { route: '/japan/', label: 'Japan', group: 'Destinations', keywords: ['tokyo', 'kyoto', 'osaka'], icon: Compass },
+  { route: '/', hash: '#dashboard', label: 'Dashboard', group: 'This trip', keywords: ['countdown', 'timer', 'days', 'home', 'today'], icon: Gauge },
+  { route: '/plan/', label: 'Itinerary Planner', group: 'This trip', keywords: ['calendar', 'plan', 'events', 'schedule', 'days', 'timeline'], icon: Calendar },
+  { route: '/map/', label: 'Map', group: 'This trip', keywords: ['locations', 'pins', 'regions'], icon: MapIcon },
+  { route: '/lists/', label: 'Packing', group: 'This trip', keywords: ['lists', 'checklist', 'luggage', 'gear', 'clothes'], icon: Backpack },
+  { route: '/lists/documents/', label: 'Documents', group: 'This trip', keywords: ['passport', 'visa', 'insurance', 'tickets', 'checklist', 'readiness', 'documents'], icon: FileCheck2 },
+  { route: '/money/', label: 'Money', group: 'This trip', keywords: ['budget', 'expenses', 'spending', 'costs', 'split', 'settle up'], icon: Wallet },
+  { route: '/journal/', label: 'Journal', group: 'This trip', keywords: ['diary', 'notes', 'entries'], icon: BookOpen },
+  { route: '/flights/', label: 'Flights and stays', group: 'This trip', keywords: ['airport', 'travel', 'arrivals', 'departures', 'hotels'], icon: Plane },
+  { route: '/recap/', label: 'Recap', group: 'This trip', keywords: ['story', 'summary', 'post-trip'], icon: Scroll },
+  { route: '/share/', label: 'Shared links', group: 'This trip', keywords: ['share', 'inbox', 'links', 'shared', 'triage'], icon: Inbox },
+  { route: '/share/', label: 'Import a place', group: 'This trip', keywords: ['import', 'place', 'google', 'maps', 'link', 'paste'], icon: MapPin },
+  { route: '/nepal/', label: 'Nepal', group: 'Guides', keywords: ['kathmandu', 'himalaya', 'pokhara'], icon: Mountain },
+  { route: '/japan/', label: 'Japan', group: 'Guides', keywords: ['tokyo', 'kyoto', 'osaka'], icon: Compass },
   { route: '/nepal/', hash: '#photography', label: 'Photography Guide', group: 'Guides', keywords: ['camera', 'photos', 'gear', 'spots'], icon: Camera },
   { route: '/nepal/', hash: '#nightlife', label: 'Nightlife & Bars', group: 'Guides', keywords: ['clubs', 'drinks', 'bars', 'night'], icon: Wine },
-  { route: '/map/', label: 'Map', group: 'Guides', keywords: ['locations', 'pins', 'regions'], icon: MapIcon },
   { route: '/', hash: '#inspiration', label: 'Travel Inspiration', group: 'Guides', keywords: ['inspiration', 'ideas', 'photos', 'highlights', 'gallery'], icon: Sparkles },
-  // the 3 companion routes — deliberately kept off the desktop top row (
-  // width ceiling) and off the mobile tab bar; the palette is
-  // their desktop discoverability path (the mobile hamburger panel is the other).
-  { route: '/journal/', label: 'Journal', group: 'More', keywords: ['diary', 'notes', 'entries'], icon: BookOpen },
-  { route: '/safety/', label: 'Safety', group: 'More', keywords: ['emergency', 'embassy', 'phrasebook'], icon: ShieldCheck },
-  { route: '/lists/', label: 'Packing', group: 'More', keywords: ['lists', 'checklist', 'luggage', 'gear', 'clothes'], icon: Backpack }, //
-  { route: '/lists/documents/', label: 'Documents', group: 'More', keywords: ['passport', 'visa', 'insurance', 'tickets', 'checklist', 'readiness', 'documents'], icon: FileCheck2 }, //
-  { route: '/money/', label: 'Money', group: 'More', keywords: ['budget', 'expenses', 'spending', 'costs', 'split', 'settle up'], icon: Wallet },
-  { route: '/share/', label: 'Shared Links', group: 'More', keywords: ['share', 'inbox', 'links', 'shared', 'triage'], icon: Inbox }, //
-  { route: '/share/', label: 'Import a place', group: 'More', keywords: ['import', 'place', 'google', 'maps', 'link', 'paste'], icon: MapPin }, //
-  { route: '/recap/', label: 'Recap', group: 'More', keywords: ['story', 'summary', 'post-trip'], icon: Scroll },
-  { route: '/trips/', label: 'Trips', group: 'More', keywords: ['switch', 'create', 'join', 'share', 'key', 'manage'], icon: Luggage }, //
-  { route: '/log/', label: 'Log', group: 'More', keywords: ['passport', 'profile', 'visited', 'countries', 'cities', 'been there', 'travel history', 'lifetime', 'stamps', 'collection', 'souvenir', 'keepsake'], icon: Stamp },
-  { route: '/settings/', label: 'Settings', group: 'More', keywords: ['emergency card', 'identity', 'currency', 'rates', 'sign out', 'clear', 'backup', 'export', 'import'], icon: Settings }, //
+  { route: '/safety/', label: 'Safety', group: 'Guides', keywords: ['emergency', 'embassy', 'phrasebook'], icon: ShieldCheck },
+  { route: '/trips/', label: 'Trips', group: 'Outside this trip', keywords: ['switch', 'create', 'join', 'share', 'key', 'manage'], icon: Luggage },
+  { route: '/log/', label: 'Log', group: 'Outside this trip', keywords: ['passport', 'profile', 'visited', 'countries', 'cities', 'been there', 'travel history', 'lifetime', 'stamps', 'collection', 'souvenir', 'keepsake'], icon: Stamp },
+  { route: '/settings/', label: 'Settings', group: 'Outside this trip', keywords: ['emergency card', 'identity', 'currency', 'rates', 'sign out', 'clear', 'backup', 'export', 'import'], icon: Settings },
 ];
 
-const GROUP_ORDER: Section['group'][] = ['Plan', 'Destinations', 'Guides', 'More'];
+const GROUP_ORDER: Section['group'][] = ['This trip', 'Guides', 'Outside this trip'];
 
 // The row and group recipes, once. `[--lead:22px]` is the sanctioned custom-property hatch
 // for the icon column and `!items-center` the sanctioned `!` — `.list .r` is (0,2,0) and a
@@ -418,13 +412,8 @@ export default function CommandPalette() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [snapshotTrigger]);
 
-  // the desktop navbar's "More" menu Search row has no DOM trigger of its own
-  // to snapshot-focus-then-click (Radix normally wants a real `<button>` in the DOM to
-  // treat as opener) — it closes ITS OWN menu first (returning focus to the More
-  // toggle), then fires this plain `window` CustomEvent so the palette opens as a
-  // clean second action. Snapshot the opener the same way the ⌘K path does, since by
-  // the time this fires `document.activeElement` is already back on the More toggle
-  // (closeMore's synchronous focus-return runs before the event dispatch).
+  // The Search buttons (header, Plan) live outside this tree and fire this window event.
+  // Snapshot the opener the same way the ⌘K path does.
   React.useEffect(() => {
     const onPaletteOpen = () => {
       snapshotTrigger();

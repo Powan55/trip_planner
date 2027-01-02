@@ -14,16 +14,16 @@ test('skip link has a target when signed in, and is absent on the wall', async (
   await ctx.close();
 });
 
-test('map header collapses on phones and keeps its subtitle on desktop', async ({ page }) => {
-  const body = page.locator('.photo-header__body');
-  const sub = body.locator('p').last();
+test('on phones the Plan, Map and Money titles are for screen readers only', async ({ page }) => {
+  const title = page.locator('main h1');
+  for (const path of ['/plan/', '/map/', '/money/']) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(path);
+    await expect(title).toHaveCount(1);
+    await expect(title).toBeVisible();
+    expect((await page.locator('main > header, main > div > header').first().boundingBox())!.height).toBeLessThanOrEqual(1);
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/map/');
-  await expect(body).toBeAttached();
-  await expect(sub).toBeHidden();
-  expect(await body.evaluate((e) => parseFloat(getComputedStyle(e).paddingBottom))).toBeLessThan(14);
-
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(sub).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    expect((await title.boundingBox())!.height).toBeGreaterThan(20);
+  }
 });

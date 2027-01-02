@@ -51,9 +51,8 @@ import { useTripDay } from '@/hooks/use-trip-day';
  * SEARCH (#221): a month of entries is not browsable by scrolling, and the question is nearly
  * always "which day was that". The filter is a plain substring match over `entries` — data this
  * component already holds in memory — so there is no index, no dependency and no second read
- * path. It lives HERE rather than in the command palette because the palette has no mobile
- * trigger at all (the hamburger was removed; the bottom tab bar and `/more/` carry no Search
- * row), and the journal is written and re-read on a phone mid-trip. Photos are reachable through
+ * path. It lives HERE rather than in the command palette because the palette has no
+ * trigger on this page on a phone, and the journal is written and re-read on a phone mid-trip. Photos are reachable through
  * their day's text/date only — blobs are never searched.
  */
 

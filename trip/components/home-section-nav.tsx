@@ -22,9 +22,8 @@ import { isDefaultTrip } from '@/core/trips';
  * mounts; a short bounded poll attaches the observer to each target once it exists in the DOM.
  *
  * `position:sticky` (not `fixed`) reserves its own space in normal flow, so it can never
- * overlap page content on any breakpoint; `.home-nav`'s `top: var(--nav-h)` matches the fixed navbar so this
- * strip docks directly under it once it scrolls into sticky range. `z-20` — below the navbar
- * (`z-50`) AND below its mobile-menu scrim (`z-30`), so an open hamburger menu still overlays it.
+ * overlap page content on any breakpoint; `.home-nav`'s `top: var(--nav-h)` docks it under the
+ * status bar once it scrolls into sticky range.
  *
  * Kept a deliberately small, plain (non-`dynamic`) component: it must be present immediately
  * (its observer needs to attach as each section mounts) and Home's First Load JS budget is

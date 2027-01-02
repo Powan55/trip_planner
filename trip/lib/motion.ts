@@ -38,11 +38,12 @@ export type MotionKind = 'entrance' | 'loop' | 'state' | 'tick' | 'pop' | 'burst
 /** Tier 1: the front door and keepsake surfaces. */
 export const TIER_1_SURFACES: readonly string[] = ['/', '/recap', '/trips', '/log'];
 
+/** The built-in trip's guide pages. Also read by lib/nav-routes.ts and the quick-add button. */
+export const GUIDE_SURFACES: readonly string[] = ['/guides', '/nepal', '/japan'];
+
 /** Tier 2: content routes. */
 export const TIER_2_SURFACES: readonly string[] = [
-  '/guides',
-  '/nepal',
-  '/japan',
+  ...GUIDE_SURFACES,
   '/map',
   '/journal',
   '/flights',
@@ -57,7 +58,6 @@ export const TIER_3_SURFACES: readonly string[] = [
   '/lists',
   '/money',
   '/settings',
-  '/more',
   '/safety',
   '/share',
   '/travel',

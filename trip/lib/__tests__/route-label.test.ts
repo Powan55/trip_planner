@@ -2,23 +2,24 @@
 // lowercase typo of the row's own title once the type pull-back put both in sentence-case sans.
 
 import { describe, it, expect } from 'vitest';
-import { NAV_ITEMS, routeLabel } from '@/lib/nav-items';
+import { PLAN_LINKS, TRIP_TABS, routeLabel } from '@/lib/nav-items';
 
 describe('routeLabel', () => {
-  it('uses the nav catalog name for every route the catalog knows', () => {
-    for (const item of NAV_ITEMS) {
+  it('uses the name the navigation uses', () => {
+    for (const item of [...TRIP_TABS, ...PLAN_LINKS]) {
       expect(routeLabel(item.href)).toBe(item.label);
     }
+    expect(routeLabel('/settings/')).toBe('Settings');
   });
 
-  it('names the routes the catalog dropped when /guides/ replaced them', () => {
+  it('names the routes the navigation has no entry for', () => {
     expect(routeLabel('/nepal/')).toBe('Nepal');
     expect(routeLabel('/japan/')).toBe('Japan');
   });
 
   it('appends a sub-anchor as a section name', () => {
-    expect(routeLabel('/', '#dashboard')).toBe('Today · Dashboard');
-    expect(routeLabel('/', '#inspiration')).toBe('Today · Inspiration');
+    expect(routeLabel('/', '#dashboard')).toBe('Home · Dashboard');
+    expect(routeLabel('/', '#inspiration')).toBe('Home · Inspiration');
     expect(routeLabel('/nepal/', '#photography')).toBe('Nepal · Photography');
     expect(routeLabel('/nepal/', '#nightlife')).toBe('Nepal · Nightlife');
   });

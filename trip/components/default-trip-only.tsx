@@ -68,7 +68,7 @@ export default function DefaultTripOnly({
   return (
     <div
       data-testid="default-trip-only-empty-state"
-      className="mx-auto max-w-[1200px] px-4 pb-16 pt-[calc(var(--nav-h)+4rem)] text-center sm:px-6"
+      className="mx-auto max-w-[1200px] px-4 pb-16 pt-16 text-center sm:px-6"
     >
       {/* NOT ON THIS TRIP is a true statement about a real section and it points forward:
           the two ways out are named right underneath it. Nothing here is captioned as

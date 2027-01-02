@@ -84,6 +84,17 @@ test.describe('#223 the print stylesheet', () => {
     });
   }
 
+  // A page's printable width is below 768px, where these titles are for screen readers only.
+  for (const path of ['/map/', '/money/']) {
+    test(`${path} prints its title, within the page width`, async ({ page }) => {
+      await gotoPrint(page, path);
+      await page.setViewportSize({ width: 688, height: 1000 });
+      const title = page.locator('#main h1').first();
+      expect((await title.boundingBox())?.height ?? 0).toBeGreaterThan(10);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(688);
+    });
+  }
+
   test('the screen layout is untouched — the block cannot match at screen', async ({ page }) => {
     await gotoPrint(page, '/plan/');
     await page.emulateMedia({ media: 'screen' });

@@ -5,14 +5,10 @@ import AxeBuilder from '@axe-core/playwright';
 /**
  * Conditional nav + N×J route gating for custom trips (D-071 LOCKED).
  *
- * On a CUSTOM (non-default-pack) trip, the N×J-specific surfaces (Nepal/Japan/Flights)
- * disappear from every nav surface (navbar desktop row, bottom tab bar, command
- * palette; the mobile hamburger was removed). D-231: the tab bar is the
- * 5-tab custom set Today·Plan·Map·Journal·More (Guides is defaultTripOnly → dropped, its
- * seat refilled by the promoted Journal; Packing/Trips fell to the `/more/` page), and a
- * direct visit to a gated route shows an honest empty-state card (no redirect — static
- * export). The default trip's nav is proven unchanged (spot-check only; the full net is
- * `nav-consolidation.spec.ts`).
+ * The five tabs are the same for every trip (D-920). On a CUSTOM (non-default-pack) trip the
+ * N×J-specific pages leave Plan's links and the command palette, and a direct visit to one shows
+ * an honest empty-state card (no redirect — static export). The full net over the bars is
+ * `navigation.spec.ts`.
  */
 
 const PHONE = { width: 390, height: 844 } as const;
@@ -40,7 +36,7 @@ async function openPalette(page: Page) {
 }
 
 test.describe('custom trip — nav gating', () => {
-  test('navbar desktop row shows the custom four, brand is the trip name, N×J links are gone', async ({
+  test('the header shows the five tabs and the trip name, and Plan offers no N×J links', async ({
     page,
   }) => {
     await seedTrip(page);
@@ -49,15 +45,11 @@ test.describe('custom trip — nav gating', () => {
 
     await expect(page.getByTestId('navbar-brand')).toHaveText('Harbour Loop');
 
-    // D-231: custom-trip primaries = Today · Plan · Map · Journal (Guides is
-    // defaultTripOnly → dropped; the vacated seat is refilled by the promoted Journal).
-    for (const slug of ['today', 'plan', 'map', 'journal']) {
+    for (const slug of ['plan', 'map', 'lists', 'money', 'journal']) {
       await expect(page.getByTestId(`navbar-link-${slug}`)).toBeVisible();
     }
-    // N×J-specific routes are gone; Guides too; Packing/Trips fell to the "More" dropdown.
-    for (const slug of ['nepal', 'japan', 'flights', 'guides', 'packing', 'trips']) {
-      await expect(page.getByTestId(`navbar-link-${slug}`)).toHaveCount(0);
-    }
+    await goto(page, '/plan/');
+    await expect(page.getByTestId('plan-links').getByRole('link')).toHaveText(['Flights and stays', 'Recap', 'Shared links']);
     // The concierge assertion that used to live here moved to its own test below — it is
     // BUILD-dependent (see that test), and folding it in here would have made this
     // build-independent nav proof skip on an unwired build.
@@ -84,7 +76,7 @@ test.describe('custom trip — nav gating', () => {
    * could not tell the difference.
    *
    * So this test PROBES which build it met first — the same enabled-probe pattern as
-   * "default trip — nav unchanged" below and `travel-day-map.spec.ts`'s probe test — reading
+   * "default trip" below and `travel-day-map.spec.ts`'s probe test — reading
    * the reference mount on the DEFAULT trip, where presence depends only on the build. Then:
    *   wired build   → assert the trigger is PRESENT on the custom trip (the real proof), and
    *   unwired build → SKIP WITH A REASON, never a silent pass.
@@ -128,11 +120,8 @@ test.describe('custom trip — nav gating', () => {
     await expect(page.getByTestId('concierge-trigger')).toBeVisible();
   });
 
-  // The "mobile hamburger panel drops N×J" test was removed with the hamburger.
-  // Custom-trip mobile gating is now proven on the bottom tab bar (next test); the
-  // companion routes' mobile home is the tab bar's More page.
 
-  test('the bottom tab bar is the 5-tab custom set: Today/Plan/Map/Journal/More (D-231)', async ({
+  test('the bottom tab bar has the same five tabs as any trip', async ({
     page,
   }) => {
     await seedTrip(page);
@@ -142,15 +131,10 @@ test.describe('custom trip — nav gating', () => {
     const tabBar = page.getByTestId('tab-bar');
     await expect(tabBar).toBeVisible();
 
-    for (const slug of ['today', 'plan', 'map', 'journal', 'more']) {
+    for (const slug of ['plan', 'map', 'lists', 'money', 'journal']) {
       await expect(page.getByTestId(`tab-bar-${slug}`)).toBeVisible();
     }
     await expect(tabBar.locator('li')).toHaveCount(5);
-
-    // N×J routes + Guides gone; Packing/Trips fell to the More page (no longer tabs).
-    for (const slug of ['nepal', 'japan', 'flights', 'guides', 'packing', 'trips']) {
-      await expect(page.getByTestId(`tab-bar-${slug}`)).toHaveCount(0);
-    }
 
     // Axe pass on the gated tab bar (an acceptance requirement).
     const results = await new AxeBuilder({ page })
@@ -161,7 +145,7 @@ test.describe('custom trip — nav gating', () => {
     expect(relevant, JSON.stringify(relevant, null, 2)).toEqual([]);
   });
 
-  test('the command palette lacks Nepal/Japan/Flights (and their sub-anchors) on a custom trip', async ({
+  test('the command palette lacks Nepal/Japan (and their sub-anchors) on a custom trip', async ({
     page,
   }) => {
     await seedTrip(page);
@@ -227,16 +211,16 @@ test.describe('custom trip: expense split roster is derived, not the hardcoded N
   });
 });
 
-test.describe('default trip — nav unchanged', () => {
-  test('navbar top row + tab bar show the 4 shared primaries (consolidated IA)', async ({
+test.describe('default trip', () => {
+  test('the header and the tab bar show the five tabs, and Plan offers the guides', async ({
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
     await goto(page, '/');
-    for (const slug of ['today', 'plan', 'map', 'guides']) {
+    for (const slug of ['plan', 'map', 'lists', 'money', 'journal']) {
       await expect(page.getByTestId(`navbar-link-${slug}`)).toBeVisible();
     }
-    await expect(page.getByTestId('navbar-brand')).toHaveText('Trip Journey');
+    await expect(page.getByTestId('navbar-brand')).toHaveText('Nepal × Japan');
 
     // Concierge present on the default pack, but ONLY in a build where the
     // Worker URL was configured (NEXT_PUBLIC_CONCIERGE_URL at build time). The standing net
@@ -257,11 +241,11 @@ test.describe('default trip — nav unchanged', () => {
     await goto(page, '/');
     const tabBar = page.getByTestId('tab-bar');
     await expect(tabBar.locator('li')).toHaveCount(5);
-    for (const slug of ['today', 'plan', 'map', 'guides', 'more']) {
+    for (const slug of ['plan', 'map', 'lists', 'money', 'journal']) {
       await expect(page.getByTestId(`tab-bar-${slug}`)).toBeVisible();
     }
-
-    // The mobile hamburger is gone — no toggle, no mobile panel links.
-    await expect(page.getByTestId('navbar-menu-toggle')).toHaveCount(0);
+    await goto(page, '/plan/');
+    await expect(page.getByTestId('plan-link-guides')).toBeAttached();
+    await expect(page.getByTestId('plan-link-safety')).toBeAttached();
   });
 });

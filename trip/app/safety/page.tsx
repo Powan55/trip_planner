@@ -2,9 +2,9 @@
 // numbers, a romanized phrasebook, and a document checklist (`core/content/safety.ts`,
 // static-only). The island is lazy + ssr:false, mirroring app/journal/sections.tsx; Next 15
 // the ssr:false dynamic import lives in ./sections (a client module); this
-// Server Component page exports metadata. It is wired into `lib/nav-items.ts` (a companion, not
-// a primary) and the command palette; on a custom trip the nav flag hides it and the
-// DefaultTripOnly wrapper below covers the typed-URL path.
+// Server Component page exports metadata. Reached from the links on `/plan/` and the command
+// palette; on a custom trip both hide it and the DefaultTripOnly wrapper below covers the
+// typed-URL path.
 import PageHeader from '@/components/page-header';
 import DefaultTripOnly from '@/components/default-trip-only';
 import PrintButton from '@/components/print-button';

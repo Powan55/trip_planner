@@ -3,6 +3,7 @@
 import { useCallback, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useReducedMotion } from 'framer-motion';
+import { normalizePath } from '@/lib/nav-routes';
 
 /**
  * useViewTransition — manual
@@ -11,6 +12,8 @@ import { useReducedMotion } from 'framer-motion';
  * bare `<Link>` click.
  *
  * The ladder (each rung short-circuits the next):
+ * 0. The page you are already on → scroll to the top. A transition would wait out SAFETY_MS for
+ * a path change that never comes, with the page frozen meanwhile.
  * 1. Reduced motion → plain `router.push(href)`. No `startViewTransition`, no
  * attribute. template.tsx's own reduced-motion branch then renders the plain
  * `<div>` → total motion is NONE of either kind.
@@ -22,7 +25,7 @@ import { useReducedMotion } from 'framer-motion';
  * transition, and resolve the transition's promise when the new pathname
  * COMMITS (the standard manual App-Router pattern — a usePathname effect
  * settles a module-level resolver). Cleanup: remove the attribute on
- * `finished` PLUS a ~1500ms safety timeout so a missed/same-path commit can
+ * `finished` PLUS a ~1500ms safety timeout so a missed commit can
  * never leave the attribute stuck (which would permanently kill route fades).
  *
  * template.tsx itself is untouched: the remount happens
@@ -66,6 +69,13 @@ export function useViewTransition(): (href: string) => void {
 
   return useCallback(
     (href: string) => {
+      // Rung 0 — same page. globals.css decides whether the scroll is smooth.
+      if (normalizePath(href.replace(/[?#].*$/, '')) === normalizePath(pathname)) {
+        if (/[?#]/.test(href)) router.push(href);
+        else window.scrollTo(0, 0);
+        return;
+      }
+
       // Rung 1 — reduced motion: plain push, NO transition of either kind.
       if (prefersReducedMotion) {
         router.push(href);
@@ -94,8 +104,7 @@ export function useViewTransition(): (href: string) => void {
           new Promise<void>((resolve) => {
             commitResolve = resolve;
             router.push(href);
-            // Bound the promise itself: a same-path push (no pathname change) or a
-            // missed commit must never hang the transition in its captured state.
+            // Bound the promise itself: a missed commit must never hang the transition in its captured state.
             window.setTimeout(() => {
               if (commitResolve === resolve) {
                 commitResolve = null;
@@ -109,6 +118,6 @@ export function useViewTransition(): (href: string) => void {
       // Belt-and-braces: a stuck attribute must never permanently kill route fades.
       window.setTimeout(clearAttr, SAFETY_MS + 100);
     },
-    [router, prefersReducedMotion],
+    [router, pathname, prefersReducedMotion],
   );
 }

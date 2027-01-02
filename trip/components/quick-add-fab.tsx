@@ -6,68 +6,21 @@ import { Plus } from 'lucide-react';
 import { TRIP_DATES } from '@/lib/trip-data';
 import { getTodayInTripForWrite } from '@/lib/trip-now';
 import { getSelectedDay } from '@/lib/selected-day';
-import { isTravelRoute } from '@/lib/travel-route';
+import { GUIDE_SURFACES } from '@/lib/motion';
+import { isRouteActive } from '@/lib/nav-routes';
 
 /**
- * `/plan` owns its own always-visible sticky composer as the primary add
- * affordance, so the FAB would be a SECOND, redundant add button on that one route.
- * Suppressed there.
- *
- * Boundary-checked (`/plan/` prefix, not a bare `startsWith('/plan')`) exactly like
- * `isTravelRoute`, so a hypothetical sibling like `/planner` never matches; `/plan` is
- * currently a flat route with no children. Deliberately LOCAL rather than a
- * `lib/plan-route.ts`: `isTravelRoute` is a shared module because SIX chrome islands must
- * agree on that match rule, whereas this one has exactly one consumer — and importing
- * `lib/nav-items.ts`'s `isRouteActive` would pull 13 lucide icons into this
- * `dynamic(ssr:false)` chunk to compute one boolean.
+ * The only pages with the button: adding to the plan is a real intent there, and they have no add
+ * button of their own. Anywhere else it covers a row (#353), on `/safety/` an emergency number.
  */
-function isPlannerRoute(pathname: string | null | undefined): boolean {
-  if (!pathname) return false;
-  return pathname === '/plan' || pathname.startsWith('/plan/');
-}
-
-/**
- * Routes where "add to plan" is not the primary action, so a floating add button is both
- * redundant and in the way: `/trips/` is the trip switcher, `/lists/` is a checklist.
- * Measured at 375x667 and 390x844, the FAB obscured "Rename Nepal × Japan" on `/trips/` and
- * "Remove Water purification tablets" on `/lists/` at first paint (#353). Same
- * boundary-checked match as `isPlannerRoute` above.
- *
- * The read-only reference routes carry the same defect and nothing reserves the 56px band the
- * FAB sits in — on `/safety/` it lands over the emergency numbers, which is the worst place in
- * the app to cover a row. `/guides/` keeps the FAB: adding from it is a real
- * intent, so it needs a clearance reservation rather than suppression.
- */
-const NON_ADD_ROUTES = [
-  '/trips',
-  '/lists',
-  '/money',
-  '/safety',
-  '/more',
-  '/recap',
-  '/flights',
-  '/settings',
-  '/log',
-  '/journal',
-  '/map',
-  '/privacy',
-  '/terms',
-  '/contact',
-] as const;
-
-function isNonAddRoute(pathname: string | null | undefined): boolean {
-  if (!pathname) return false;
-  return NON_ADD_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`));
-}
+const ADD_ROUTES = ['/', '/share/', ...GUIDE_SURFACES];
 
 /**
  * Quick-add FAB.
  *
  * A phone-only floating "add to plan" button that opens the custom-add dialog for a sensible
- * preset date. Shown only `<md`, and only on routes that do not already carry their own add
- * affordance — suppressed under `/travel` and, since under `/plan` (which has the
- * sticky composer). Parked at the bottom-right, above the tab bar and clear of the home
- * indicator.
+ * preset date. Shown only `<md`, and only on ADD_ROUTES. Parked at the bottom-right, above the
+ * tab bar and clear of the home indicator.
  *
  * SEAMS (build against the contract; graceful no-op until the sibling lane merges):
  * - SEAM 1 — emit: on click we `window.dispatchEvent(new CustomEvent('quickadd:open', { detail:
@@ -96,9 +49,6 @@ function isNonAddRoute(pathname: string | null | undefined): boolean {
  * movement. SSR-guarded throughout.
  */
 export default function QuickAddFab() {
-  // chrome-free Travel Mode — suppressed under `/travel`; adds `/plan`
-  // (declared with the other hooks; the actual early return is below, after all hooks,
-  // unconditional order).
   const pathname = usePathname();
   // Seam 2: hidden while any dialog is open (body[data-dialog-open]).
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -120,7 +70,7 @@ export default function QuickAddFab() {
     window.dispatchEvent(new CustomEvent('quickadd:open', { detail: { date } }));
   };
 
-  if (isTravelRoute(pathname) || isPlannerRoute(pathname) || isNonAddRoute(pathname)) return null;
+  if (!ADD_ROUTES.some((route) => isRouteActive(pathname, route))) return null;
 
   return (
     <>

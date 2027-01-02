@@ -459,24 +459,15 @@ test.describe('navigation — bottom tab bar (phone) + navbar (desktop)', () => 
     const tabBar = page.getByTestId('tab-bar');
     await expect(tabBar).toBeVisible();
 
-    // D-231: the 5-tab IA — Today · Plan · Map · Guides · More. Today tab is current on '/'.
-    await expect(page.getByTestId('tab-bar-today')).toHaveAttribute('aria-current', 'page');
+    // No tab is current on the trip's overview.
+    await expect(tabBar.locator('[aria-current]')).toHaveCount(0);
 
-    // Tap Guides → route changes to /guides/ and that tab becomes current.
-    await page.getByTestId('tab-bar-guides').click();
-    await expect(page).toHaveURL(/\/guides\/?$/);
-    await expect(page.getByTestId('tab-bar-guides')).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByTestId('tab-bar-today')).not.toHaveAttribute('aria-current', 'page');
-
-    // Tap Plan → /plan/.
-    await page.getByTestId('tab-bar-plan').click();
-    await expect(page).toHaveURL(/\/plan\/?$/);
-    await expect(page.getByTestId('tab-bar-plan')).toHaveAttribute('aria-current', 'page');
-
-    // Tap More → /more/ (the synthetic 5th tab).
-    await page.getByTestId('tab-bar-more').click();
-    await expect(page).toHaveURL(/\/more\/?$/);
-    await expect(page.getByTestId('tab-bar-more')).toHaveAttribute('aria-current', 'page');
+    for (const slug of ['money', 'plan', 'journal']) {
+      await page.getByTestId(`tab-bar-${slug}`).click();
+      await expect(page).toHaveURL(`/${slug}/`);
+      await expect(page.getByTestId(`tab-bar-${slug}`)).toHaveAttribute('aria-current', 'page');
+      await expect(tabBar.locator('[aria-current]')).toHaveCount(1);
+    }
   });
 
   test('desktop navbar links navigate between routes and reflect aria-current', async ({
@@ -486,34 +477,15 @@ test.describe('navigation — bottom tab bar (phone) + navbar (desktop)', () => 
     await goto(page, '/');
 
     await expect(page.getByTestId('navbar')).toBeVisible();
-    // D-231: desktop top row consolidated to Today · Plan · Map · Guides.
-    await expect(page.getByTestId('navbar-link-today')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('navbar-link-trips')).toHaveAttribute('aria-current', 'true');
 
-    await page.getByTestId('navbar-link-guides').click();
-    await expect(page).toHaveURL(/\/guides\/?$/);
-    await expect(page.getByTestId('navbar-link-guides')).toHaveAttribute('aria-current', 'page');
+    await page.getByTestId('navbar-link-money').click();
+    await expect(page).toHaveURL(/\/money\/?$/);
+    await expect(page.getByTestId('navbar-link-money')).toHaveAttribute('aria-current', 'page');
 
     await page.getByTestId('navbar-link-map').click();
     await expect(page).toHaveURL(/\/map\/?$/);
     await expect(page.getByTestId('navbar-link-map')).toHaveAttribute('aria-current', 'page');
-  });
-
-  // The mobile hamburger was deleted — the bottom tab bar is the sole mobile
-  // nav. Retargeted from the old "hamburger opens the panel and its links navigate".
-  test('mobile nav is the bottom tab bar (no hamburger); a tab navigates', async ({ page }) => {
-    await page.setViewportSize(PHONE);
-    await goto(page, '/');
-
-    // The hamburger toggle is gone (deleted, not hidden).
-    await expect(page.getByTestId('navbar-menu-toggle')).toHaveCount(0);
-
-    // The bottom tab bar is the mobile nav, and its tabs navigate. D-231: Nepal is
-    // no longer a tab (consolidated behind Guides) — exercise the Guides tab instead.
-    await expect(page.getByTestId('tab-bar')).toBeVisible();
-    const guidesTab = page.getByTestId('tab-bar-guides');
-    await expect(guidesTab).toBeVisible();
-    await guidesTab.click();
-    await expect(page).toHaveURL(/\/guides\/?$/);
   });
 });
 

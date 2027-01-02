@@ -178,7 +178,11 @@ The hero countdown's display fields (`months`/`weeks`/`days`/`hours`/`minutes`/`
 
 ### D-070 · LOCKED · moved to DECISIONS-older.md
 
+Superseded by D-920.
+
 ### D-071 · LOCKED · moved to DECISIONS-older.md
+
+Superseded by D-920, except the z-ladder and the quick-add button's place.
 
 ### D-072 · Superseded by D-919 · moved to DECISIONS-older.md
 
@@ -515,6 +519,8 @@ The hero countdown's display fields (`months`/`weeks`/`days`/`hours`/`minutes`/`
 ### D-230 · (S316, 2026-07-25, proposed) · moved to DECISIONS-older.md
 
 ### D-231 · (S320, 2026-07-25, proposed) · moved to DECISIONS-older.md
+
+Superseded by D-920.
 
 ### D-232 · (S330, 2026-07-25) · moved to DECISIONS-older.md
 
@@ -3696,6 +3702,8 @@ Three moves cleared the standing violations. The nine `*_CHANGED_EVENT` constant
 
 ### D-430 · (issue #244, 2026-08-24) · The first-run tour is trip-aware, not gated
 
+Ended by D-920.
+
 **Decision.** The tour's Plan blurb derives its day count and destinations from the active trip config. It is not wrapped in the default-trip gate.
 
 **Why not gated.** All five stops exist on a custom trip — the destinations are primaries or a panel on `/plan`, none is default-trip-only. Gating would either render a "this belongs to another trip" notice inside a welcome modal, or delete onboarding entirely for the traveller whose app is emptiest. The leak was one string literal, not the feature.
@@ -5669,6 +5677,34 @@ Members can be picked in a cost split before they have any expenses. Money is st
 **Limits.** A new name reaches others once both have reloaded. Offline, the names come from the last visit. Until the rules in `firestore.next.rules` are live, any member can change or delete a name.
 
 **Changes if:** expenses are kept by account id, or people get a public profile.
+
+### D-920 · Replaces D-070, D-231 and the tab and top bar clauses of D-071; ends D-430; amends D-164, D-194, D-196, D-249, D-346, D-352; keeps D-021, D-208, D-360 and the z-ladder of D-071 · Trips and Log at the top level, five tabs inside a trip (issue #1244, 2027-01-02)
+
+**Decision.** The app has two levels. At the top: Trips, Log and the person's own page. Inside a trip: Plan, Map, Lists, Money and Journal. A phone shows the bar of the level you are on, never more than five tabs. A wide screen shows both in the header. The tabs are the same for every trip.
+
+**Where things live.** Flights and stays, the recap, shared links and Travel Mode belong to Plan. The first three sit in one row of links on `/plan/`, with Search; Travel Mode is a button in the trip's header; Guides and Safety are there on the built-in trip only. Map and Journal lost their photo. Pressing the tab you are on scrolls to the top. Packing and documents are Lists. Budget and expenses are Money and left `/plan/`. Passport and Profile became one page, `/log/`. The emergency card, sign-out and the rest of the account are in Settings. The More page and menu are gone, because nothing is left for them to hold. `/share/` stays a real address: the phone's share sheet opens it.
+
+**Header.** It is part of the page and scrolls away; the phone's tab bar stays. In a trip it carries the way back to Trips, the trip's name and a line in the trip's colour, double until the trip begins. `--nav-h` now means what is pinned at the top, which is only the phone's status bar; a strip in the page colour covers it. Below 1000 px the trip's name and the gaps are smaller, and the name is cut with an ellipsis. A box of the same height holds the header's place until it loads, so the page does not move.
+
+**Old addresses.** `lib/old-addresses.json` is the only list. The build writes the host's redirect file and the service worker's table from it, so a moved address works online and offline. The build fails if an old address still has a page, or leads to one that does not exist. The redirects are temporary (302), because a browser never forgets a permanent one.
+
+**Why.** There were fifteen destinations and eleven of them sat behind More, with the trip list among them. That suited one trip. With many trips, the first question is which one, and the tools make sense only inside it.
+
+**Rejected.** Stub pages for old addresses: each is another page to build, cache and test, and it flashes. A menu sheet: it hides what the tabs show. A header that stays on screen: it takes height from the plan and the map. The trip in the address: which trip is open belongs to the device, and a link would show an id that opens the trip.
+
+**The first-run tour is removed.** It explained a layout that no longer exists. Key 17 is retired and never reused. The install hint no longer waits for it.
+
+**Limits.**
+- `/` still shows the open trip's overview, inside that trip. The trip list is at `/trips/` until it moves there (#1246).
+- Flights and stays is still its own page, reached from Plan (#1247).
+- Bars switch at 768 px, like the rest of the app.
+- On a wide screen the trip's tabs are out of sight once you scroll down.
+- From Trips, a page that hangs under a tab is three presses away until opening a trip lands on Plan (#1246).
+- On phones under 700 px high the day strip moves up under Plan's links, so the first plan stays in view.
+
+**Shipped.** Tour: #1298. New pages and old addresses: #1294. Header and tabs: the change that closes #1244.
+
+**Changes if:** a trip needs a sixth screen, which means folding two together, or the app moves to a host that cannot redirect.
 
 ### D-929 · Extends D-662 and D-912 · A trip is shared only by invite link, from the trip itself (issue #1304, 2027-01-02)
 

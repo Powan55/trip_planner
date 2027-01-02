@@ -8,7 +8,7 @@ import { walkLazySections } from './walk-lazy';
 
 const ROUTES = [
   '/', '/plan/', '/map/', '/journal/', '/recap/', '/log/', '/money/', '/trips/', '/settings/',
-  '/travel/', '/flights/', '/lists/', '/lists/documents/', '/share/', '/more/', '/privacy/', '/terms/', '/contact/',
+  '/travel/', '/flights/', '/lists/', '/lists/documents/', '/share/', '/privacy/', '/terms/', '/contact/',
 ];
 // The trip list names the built-in trip.
 const NAMES_BUILT_IN_TRIP = ['/', '/trips/'];
@@ -31,7 +31,8 @@ function readPage(page: Page): Promise<string[]> {
       }
     }
     for (const attr of ['aria-label', 'placeholder', 'title', 'alt']) {
-      for (const el of document.querySelectorAll(`[${attr}]`)) out.push(el.getAttribute(attr) ?? '');
+      // Not the bars' own names: one of them is "Main", which is also a leg id.
+      for (const el of document.querySelectorAll(`[${attr}]:not(nav)`)) out.push(el.getAttribute(attr) ?? '');
     }
     return out.map((s) => s.trim()).filter(Boolean);
   });
@@ -86,16 +87,13 @@ test('legs show their names, and downloads are named after the trip', async ({ p
   expect(text).toContain('2027-03-16,Merrow Isles,transportation,JPY,3200');
 });
 
-test('the photo band keeps its height without a photo, and Home links only to its own sections', async ({ page }) => {
-  await page.goto('/journal/', { waitUntil: 'load' });
-  const band = page.locator('.photo-header');
-  await expect(band.locator('img').first()).toBeAttached();
-  const before = (await band.boundingBox())!.height;
-
+test('no tab has a photo of another place, and Home links only to its own sections', async ({ page }) => {
   await seedTrip(page);
-  await page.goto('/journal/', { waitUntil: 'load' });
-  await expect(band.locator('img')).toHaveCount(0);
-  expect((await band.boundingBox())!.height).toBe(before);
+  for (const route of ['/map/', '/journal/']) {
+    await page.goto(route, { waitUntil: 'load' });
+    await expect(page.locator('main h1')).toBeVisible();
+    await expect(page.locator('main img')).toHaveCount(0);
+  }
 
   await page.goto('/', { waitUntil: 'load' });
   await expect(page.getByTestId('home-section-nav').getByRole('link')).toHaveText([/Overview/, /Journey/, /Dashboard/]);

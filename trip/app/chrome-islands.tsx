@@ -7,9 +7,11 @@
 // into the layout. Behavior is unchanged: same `dynamic({ssr:false})` island
 // pattern, same tree positions in the layout.
 import dynamic from 'next/dynamic';
+import { usePathname } from 'next/navigation';
 import { openPalette, isPaletteMounted } from '@/lib/palette-open';
 import { isDemo } from '@/core/storage/gateway';
 import { isRemoteConfigured } from '@/lib/firebase-config';
+import { shellOf } from '@/lib/nav-routes';
 
 // The demo trip sends nothing to other sites, map tiles aside. AbortError, because any other failure
 // reads as being offline (hooks/use-online.ts).
@@ -45,7 +47,21 @@ if (typeof window !== 'undefined') {
 
 // the Navbar + Footer are app-wide chrome — one persistent instance
 // around all routes (client-side route transitions keep layout state).
-export const Navbar = dynamic(() => import('@/components/navbar'), { ssr: false });
+export const Navbar = dynamic(() => import('@/components/navbar'), { ssr: false, loading: HeaderBox });
+
+/** Holds the header's place until its chunk is here, so the page does not move (D-920). */
+function HeaderBox() {
+  const shell = shellOf(usePathname());
+  if (!shell) return null;
+  return (
+    <div
+      data-shell={shell}
+      className={
+        shell === 'trip' ? 'h-[var(--head-h)]' : 'h-[calc(60px+var(--safe-top))] md:h-[calc(68px+var(--safe-top))]'
+      }
+    />
+  );
+}
 export const Footer = dynamic(() => import('@/components/footer'), { ssr: false });
 
 // mobile bottom tab bar + quick-add FAB

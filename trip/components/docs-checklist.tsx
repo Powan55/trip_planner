@@ -289,8 +289,8 @@ export default function DocsChecklist() {
           const sec = completion.perSection[section];
           return (
             <div key={section} data-testid={`docs-section-${section}`}>
-              {/* The running-head field strip, deliberately NOT sticky: the app already ships a
-                  fixed navbar at top:0, and a second sticky bar per group would stack under it. */}
+              {/* The running-head field strip, deliberately NOT sticky: one pinned bar per
+                  group would stack up. */}
               <div className="head static flex-wrap">
                 <span className="f">
                   <span className="k">Section</span>

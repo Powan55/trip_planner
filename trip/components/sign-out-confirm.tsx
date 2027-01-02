@@ -23,9 +23,7 @@ import {
 } from '@/components/ui/alert-dialog';
 
 /**
- * Shared sign-out confirm dialog — the ONE teardown-confirm UI landed at all three
- * sign-out controls (`settings-panel.tsx`'s Identity row, `navbar.tsx`'s desktop traveler chip,
- * `app/more/more-list.tsx`'s mobile row), so the root-cause fix — `signOut()`'s full local teardown,
+ * The sign-out confirm dialog, used by `settings-panel.tsx`, so the root-cause fix — `signOut()`'s full local teardown,
  * `core/storage/gateway.ts`'s `wipeAllTripData()` — is never a one-click-destructive surprise.
  *
  * Ruling 1's exact copy (sign-out is unrecoverable data loss in this window:

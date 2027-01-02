@@ -8,7 +8,7 @@ import { act } from 'react-dom/test-utils';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-let path = '/';
+let path = '/plan/';
 vi.mock('next/navigation', () => ({ usePathname: () => path }));
 vi.mock('@/hooks/use-view-transition', () => ({ useViewTransition: () => vi.fn() }));
 
@@ -32,7 +32,7 @@ const fire = (el: HTMLElement, type: string, button = 0) =>
 afterEach(() => {
   act(() => root?.unmount());
   host?.remove();
-  path = '/';
+  path = '/plan/';
 });
 
 describe('BottomTabBar pending highlight', () => {
@@ -51,9 +51,9 @@ describe('BottomTabBar pending highlight', () => {
   it('a pathname change clears pending', () => {
     mount();
     fire(tab('map'), 'pointerdown');
-    path = '/guides/';
+    path = '/money/';
     act(() => root!.render(createElement(BottomTabBar)));
     expect(tab('map').dataset.active).toBeUndefined();
-    expect(tab('guides').getAttribute('aria-current')).toBe('page');
+    expect(tab('money').getAttribute('aria-current')).toBe('page');
   });
 });

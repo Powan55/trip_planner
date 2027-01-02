@@ -31,7 +31,7 @@ export default function TripBookings() {
     <section
       aria-labelledby="trip-bookings-title"
       data-testid="trip-bookings"
-      className="mx-auto max-w-2xl px-4 pb-16 pt-[calc(var(--nav-h)+2rem)] sm:px-6"
+      className="mx-auto max-w-2xl px-4 pb-16 pt-8 sm:px-6"
     >
       <h1 id="trip-bookings-title" className="pr">Flights and stays</h1>
       {form ? (
